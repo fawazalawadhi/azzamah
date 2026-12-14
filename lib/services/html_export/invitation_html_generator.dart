@@ -1,0 +1,2396 @@
+import 'dart:convert';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:intl/intl.dart';
+import '../../models/invitation_draft.dart';
+import '../../models/invitation_section.dart';
+import '../../models/overlay_element.dart';
+import '../../models/plan_limits.dart';
+import '../../models/program_item.dart';
+import '../../theme/app_fonts.dart';
+import '../supabase_config.dart';
+
+/// يحوّل [InvitationDraft] إلى صفحة HTML كاملة جاهزة للرفع على Supabase
+/// Storage وفتحها من أي متصفح بدون أي حاجة لفلاتر إطلاقاً.
+///
+/// === تحديث "المطابقة الكاملة" ===
+/// المرجع الوحيد للتصميم والسلوك هو كود فلاتر الفعلي:
+/// lib/widgets/live_preview.dart (الغلاف + الكشف + الأزرار العائمة +
+/// التذييل + العناصر المتحركة فوق الفيديو + التساقط) و
+/// lib/widgets/detail_sections.dart (الأقسام A-F + RSVP).
+///
+/// الإصلاحات/الإضافات بهذا التحديث (كانت ناقصة أو خاطئة سابقاً):
+/// 1. ترتيب/تفعيل الأقسام صار يتبع `draft.enabledSectionsInOrder` الفعلي
+///    (كان الترتيب ثابت بالكود A,B,C,D,F,RSVP بدون احترام تفعيل/ترتيب
+///    المستخدم الحقيقي، وقسم E كان مفقوداً تماماً).
+/// 2. قسم E (نص + عرض شرائح صور) أُضيف من الصفر - كان غير موجود إطلاقاً.
+/// 3. صورة خلفية خاصة لكل قسم (`sectionBackgroundImage`) أُضيفت - كانت
+///    غير موجودة إطلاقاً.
+/// 4. صورة الخلفية العامة للدعوة (`backgroundImagePath`، تمتد خلف كل
+///    المحتوى) أُضيفت - كانت غير موجودة إطلاقاً.
+/// 5. فيديو الكشف (`revealVideoPath`) + الضغط على الغلاف لتشغيله + تلميح
+///    الضغط النابض + تلميح السكرول + السكرول التلقائي بعد ٨ ثواني، كلها
+///    أُضيفت - كانت غير موجودة إطلاقاً (الغلاف كان صورة ثابتة فقط).
+/// 6. العناصر المتحركة فوق الفيديو (`overlayElements`) أُضيفت.
+/// 7. تأثير التساقط (`fallingAnimationEnabled`/`fallingParticles`/
+///    `fallingParticleImagePath`) أُضيف.
+/// 8. الموسيقى الخلفية (`backgroundAudioPath`/`backgroundAudioEnabled`)
+///    أُضيفت (تُشغَّل بنفس لفتة الضغط لفتح الغلاف، بسبب سياسة المتصفحات).
+/// 9. تذييل "صنع بواسطة عزّامة" الإجباري أُضيف - كان غير موجود إطلاقاً.
+/// 10. إصلاح خطأ: `titleDesignFontSize` كان مُتجاهَل تماماً (حجم الخط
+///     ثابت 60px بالـ CSS بدل قيمة `draft` الفعلية).
+/// 11. نصوص RSVP صُححت لتطابق فلاتر حرفياً: أزرار الاختيار "سأحضر"/
+///     "أعتذر" (كانت "سيسعدنا الحضور"/"يؤسفنا الاعتذار")، رسالة النجاح
+///     "تم تأكيد حضوركم، شكراً لكم"، وبطاقة "تم الحفظ" صارت تعرض
+///     الاسم/الهاتف/عدد الحضور + زر "تعديل البيانات" (كانت جملة واحدة
+///     فقط + زر "تعديل الرد").
+/// 12. نافذة الهدايا صارت تستخدم نفس تأثير الزجاج المصنفر (blur 16 +
+///     شفافية 0.55) بدل خلفية شبه معتمة بدون Blur.
+/// 13. حركة الخط الزمني الحية (القسم D): كل محطة تُرسم تدريجياً
+///     (الخط يمتد من 0->100% مع توهج/لمعان مستمر بعد اكتمال الرسم عبر
+///     IntersectionObserver + CSS keyframes)، مع نبضة ضوئية على النقطة
+///     عند وصولها وتكشّف تدريجي لبطاقة الوقت/الوصف - يشتغل أول مرة
+///     تدخل الخط الزمني منطقة الرؤية أثناء السكرول.
+/// 14. الحركة السينمائية الكاملة لـ RSVP: لمعان يمرّ مرة واحدة على
+///     العنوان عند ظهور القسم، كشف تدريجي للحقول واحداً تلو الآخر بعد
+///     اختيار الحضور/الاعتذار (اسم -> هاتف -> [عدد الحضور] -> زر
+///     الإرسال)، نبض تنفّس هادئ لزر الإرسال أثناء الانتظار، كونفيتي
+///     بسيط + ارتداد لأيقونة النجاح عند التأكيد.
+///
+/// === تم إلغاؤها بطلبك (بند رقم 1 بالمحادثة) ===
+/// - زر تصدير PDF العائم (`showPdfButton`) - غير منقول لـ HTML لأن
+///   آلية فلاتر (التقاط الشجرة كصورة) غير قابلة للنقل مباشرة لصفحة
+///   ثابتة، ولم تُطلب أي بديلة له.
+Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimits limits}) async {
+  final title = draft.titleText.isEmpty ? 'دعوة' : draft.titleText;
+  final accent = _toHex(draft.primaryColorValue);
+  final bgColor = _toHex(draft.backgroundColorValue);
+  final textColor = _toHex(draft.textColorValue);
+  final mutedColor = _toHex(draft.mutedTextColorValue);
+  final hasVideo = (draft.revealVideoPath ?? '').trim().isNotEmpty;
+  final hasSectionsBelow = draft.enabledSectionsInOrder.isNotEmpty;
+  final hasOverlay = draft.overlayElements.isNotEmpty;
+  // allowParticles/allowMusic هنا لنفس سبب تعليقهما بـ live_preview.dart:
+  // تأثير/صوت محفوظ بالدعوة فوق حد الباقة الحالية (بعد انخفاضها) ما لازم
+  // يظهر/يشتغل للضيف - بند 9، خطة تنفيذ نظام الباقات.
+  final hasFalling = draft.fallingAnimationEnabled &&
+      (draft.fallingParticles.isNotEmpty || (draft.fallingParticleImagePath ?? '').isNotEmpty) &&
+      limits.allowParticles;
+  final hasBgAudio = draft.backgroundAudioEnabled &&
+      (draft.backgroundAudioPath ?? '').trim().isNotEmpty &&
+      limits.allowMusic;
+  // صورة الخلفية العامة ميزة مدفوعة (allowPdf) - نفس مبدأ hasFalling/hasBgAudio
+  // أعلاه: محفوظة بالمسودة لا يكفي، لازم الباقة الحالية تسمح فيها فعلياً.
+  final hasGeneralBg = limits.allowPdf && (draft.backgroundImagePath ?? '').trim().isNotEmpty;
+  // خطوط محلية (غير متوفرة على Google Fonts) مستخدمة فعلياً بهذي الدعوة
+  // (الأسماء/العناوين/النصوص) - تُضمَّن كـ base64 مباشرة بالـ HTML، لأنها
+  // غير مستضافة على أي CDN، تماماً متل ما فلاتر يشحنها مرفقة بالتطبيق.
+  final localFontFaceCss = await _localFontFacesCss(draft);
+
+  return '''
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${_esc(title)}</title>
+  ${_googleFontsLinkTag(draft)}
+  <style>
+    ${_titleDesignFontFaceCss(draft)}
+    $localFontFaceCss
+    :root {
+      --accent: $accent;
+      --bg: $bgColor;
+      --text: $textColor;
+      --muted: $mutedColor;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg);
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      color: var(--text);
+    }
+    body { min-height: 100vh; overflow-x: hidden; }
+    .page { max-width: 480px; margin: 0 auto; position: relative; }
+
+    /* -------- صورة خلفية عامة للدعوة (تمتد خلف كل المحتوى) -------- */
+    .page-bg { position: absolute; inset: 0; z-index: 0; }
+    .page-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* -------- الغلاف -------- */
+    .cover {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      min-height: 480px;
+      overflow: hidden;
+      background: #EADFC8;
+    }
+    .cover-img, .cover-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: opacity .5s ease;
+    }
+    .cover-video { opacity: 0; pointer-events: none; }
+    .cover.revealed .cover-video.is-ready { opacity: 1; }
+    .cover.revealed .cover-video.is-ready + .cover-img { opacity: 0; }
+    .cover-tap-area { position: absolute; inset: 0; z-index: 2; cursor: pointer; background: transparent; border: none; padding: 0; }
+    .cover.revealed .cover-tap-area { cursor: default; }
+
+    .tap-hint {
+      position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%);
+      width: 44px; height: 44px; border-radius: 999px;
+      background: rgba(255,255,255,.28); display: flex; align-items: center; justify-content: center;
+      animation: tapPulse 1s ease-in-out infinite alternate; z-index: 3;
+    }
+    .tap-hint svg { width: 24px; height: 24px; color: #fff; }
+    @keyframes tapPulse { from { transform: translateX(-50%) scale(1); opacity: .75; } to { transform: translateX(-50%) scale(1.12); opacity: 1; } }
+    .cover.revealed .tap-hint { display: none; }
+
+    .scroll-hint {
+      position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%);
+      display: none; animation: scrollBounce 1.2s ease-in-out infinite alternate; z-index: 3;
+    }
+    .scroll-hint svg { width: 26px; height: 26px; color: rgba(255,255,255,.7); }
+    @keyframes scrollBounce { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(6px); } }
+    .cover.revealed.has-more .scroll-hint { display: block; }
+
+    .overlay-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+    .overlay-el { position: absolute; opacity: 0; text-align: center; white-space: pre-line; }
+
+    /* -------- قسم A (وأي قسم لاحق يستخدم نفس البطاقة الزجاجية) -------- */
+    .section-shell {
+      position: relative;
+      margin: 20px 16px;
+      padding: 24px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      text-align: center;
+      /* حركة "انبثاق" القسم عند دخوله منطقة الرؤية أثناء السكرول (تلاشي +
+         انزلاق بسيط للأعلى) - مطابقة لـ ScrollRevealSection بفلاتر. تُطبَّق
+         على البطاقة نفسها فقط، أما الخلفية (section-bg-img/page-bg) فتبقى
+         ثابتة بدون أي حركة دايماً - نفس سلوك buildSectionWidget بفلاتر
+         بالضبط (الحركة تُلف حول child قبل ما يوضع فوق الخلفية). */
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity .9s ease-out, transform .9s ease-out;
+    }
+    .section-shell.revealed { opacity: 1; transform: translateY(0); }
+    .section-shell > * + * { margin-top: 18px; }
+
+    /* -------- صورة خلفية خاصة بقسم واحد -------- */
+    .section-bg-wrapper {
+      position: relative;
+      min-height: 280px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .section-bg-img { position: absolute; inset: 0; background: rgba(0,0,0,0.03); overflow: hidden; }
+    .section-bg-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .title-decorative { color: var(--accent); }
+    .title-plain {
+      font-family: ${_cssFontStack(draft.namesFontFamily)};
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .welcome-note {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: ${draft.welcomeNoteFontSize}px;
+      /* أُزيل font-style: italic القديم - الخط يُعرض الآن بشكل مستقيم
+         احترافي. المحاذاة (يمين/وسط/يسار/ضبط) تُحقن Inline حسب
+         draft.welcomeNoteAlign - شوف _sectionAInner بالأسفل. */
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre-line;
+      display: block;
+      width: 100%;
+    }
+    .host-intro {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: ${draft.hostIntroFontSize}px;
+      color: var(--text);
+      white-space: pre-line;
+    }
+    .family-names {
+      font-family: ${_cssFontStack(draft.namesFontFamily)};
+      font-size: ${draft.hostFamilyLine1FontSize}px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .family-names .amp { font-size: 16px; margin: 6px 0; display: block; }
+    .family-names .line2 { font-size: ${draft.hostFamilyLine2FontSize}px; }
+    .attendance-note {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: ${draft.attendanceNoteFontSize}px;
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre-line;
+    }
+
+    /* -------- قسم B: اسم/أسماء صاحب المناسبة -------- */
+    .closing-names {
+      font-family: ${_cssFontStack(draft.namesFontFamily)};
+      font-size: ${draft.closingNamesFontSize}px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .extra-note {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: ${draft.extraNoteFontSize}px;
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre-line;
+    }
+
+    /* -------- قسم C: الموعد والقاعة -------- */
+    .venue-note {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre-line;
+    }
+    .event-info-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.06)};
+      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.18)};
+      text-align: right;
+    }
+    .event-info-card .info-icon {
+      flex: none;
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.14)};
+      color: var(--accent);
+    }
+    .event-info-card .info-icon svg { width: 20px; height: 20px; }
+    .event-info-card .info-text { flex: 1; min-width: 0; }
+    .event-info-card .info-label {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 11px;
+      font-weight: 600;
+      color: ${_accentRgba(draft.primaryColorValue, 0.85)};
+    }
+    .event-info-card .info-value {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 2px;
+    }
+    .map-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 10px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .map-button svg { width: 18px; height: 18px; }
+
+    /* -------- قسم D: عنوان القسم + برنامج الحفل + قواعد وتعليمات -------- */
+    .section-header-label {
+      font-family: ${_cssFontStack(draft.titlesFontFamily)};
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .section-shell > .section-header-label + * { margin-top: 0 !important; }
+    .section-shell > .timeline + .rules-list { margin-top: 24px; }
+
+    .timeline { width: 100%; }
+    .timeline-row { display: flex; align-items: flex-start; width: 100%; }
+    .timeline-side { flex: 1; min-width: 0; display: flex; }
+    .timeline-side.side-a { justify-content: flex-end; }
+    .timeline-side.side-b { justify-content: flex-start; }
+    .timeline-center {
+      flex: none;
+      width: 46px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      align-self: stretch;
+    }
+    .timeline-dot {
+      flex: none;
+      width: 30px;
+      height: 30px;
+      margin-top: 3px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(.4);
+      transition: opacity .5s ease-out, transform .5s ease-out;
+      box-shadow: 0 0 14px ${_accentRgba(draft.primaryColorValue, 0.5)};
+    }
+    .timeline-dot.revealed { opacity: 1; transform: scale(1); }
+    .timeline-dot.pulse { animation: tlDotPulse .5s ease-out; }
+    @keyframes tlDotPulse { 0% { box-shadow: 0 0 14px ${_accentRgba(draft.primaryColorValue, 0.5)}; } 45% { box-shadow: 0 0 0 10px ${_accentRgba(draft.primaryColorValue, 0.28)}; } 100% { box-shadow: 0 0 14px ${_accentRgba(draft.primaryColorValue, 0.5)}; } }
+    .timeline-dot svg { width: 15px; height: 15px; }
+    .timeline-dot .dot-plain {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #fff;
+      display: block;
+    }
+    /* الخط الزمني: يُرسم تدريجياً من الأعلى للأسفل (طول 0 -> 100%) مع
+       توهج/لمعان متحرك مستمر بعد اكتمال الرسم - مطابق لـ _GlowingLine
+       بفلاتر (draw-in + shimmer). */
+    .timeline-line-wrap {
+      flex: 1;
+      min-height: 30px;
+      width: 3px;
+      margin: 4px 0;
+      position: relative;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .timeline-line-bg {
+      position: absolute; inset: 0; border-radius: 2px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.12)};
+    }
+    .timeline-line-fill {
+      position: absolute; left: 0; top: 0; width: 100%; height: 0%;
+      border-radius: 2px;
+      background: linear-gradient(${_accentRgba(draft.primaryColorValue, 0.55)}, rgba(255,255,255,.95), ${_accentRgba(draft.primaryColorValue, 0.55)});
+      background-size: 100% 260%;
+      box-shadow: 0 0 8px ${_accentRgba(draft.primaryColorValue, 0.55)};
+      transition: height 1s cubic-bezier(.33,1,.68,1);
+    }
+    .timeline-line-fill.revealed { height: 100%; animation: tlLineShimmer 1.8s linear infinite; }
+    @keyframes tlLineShimmer { from { background-position: 0 -160%; } to { background-position: 0 160%; } }
+    .timeline-card {
+      --tl-dir: 1;
+      max-width: 220px;
+      margin-bottom: 30px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.35);
+      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.25)};
+      box-shadow: 0 6px 16px ${_accentRgba(draft.primaryColorValue, 0.18)};
+      opacity: 0;
+      transform: scale(.78) translateX(calc(var(--tl-dir) * 26px));
+      transition: opacity .8s ease-out, transform .8s cubic-bezier(.22,.9,.32,1.18);
+    }
+    .timeline-card.revealed { opacity: 1; transform: scale(1) translateX(0); }
+    .timeline-row:last-child .timeline-card { margin-bottom: 0; }
+    .timeline-card.align-start { text-align: right; }
+    .timeline-card.align-end { text-align: left; }
+    .time-badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 30px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.14)};
+      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.4)};
+      color: var(--accent);
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .timeline-label {
+      margin-top: 6px;
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 14.5px;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--text);
+    }
+
+    .rules-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+    .rule-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.08)};
+      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.25)};
+      text-align: right;
+    }
+    .rule-item .rule-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent); }
+    .rule-item .rule-text {
+      flex: 1;
+      min-width: 0;
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text);
+    }
+
+    /* -------- قسم E: نص + عرض شرائح صور -------- */
+    .slideshow-caption {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .slideshow-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .slideshow-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity .7s ease;
+    }
+    .slideshow-img.active { opacity: 1; }
+    .slideshow-dots { display: flex; justify-content: center; gap: 3px; margin-top: 10px; }
+    .slideshow-dot {
+      width: 6px; height: 6px; border-radius: 3px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.25)};
+      transition: width .3s ease, background .3s ease;
+    }
+    .slideshow-dot.active { width: 18px; background: var(--accent); }
+
+    /* -------- قسم F: معرض الصور + العداد التنازلي -------- */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+    .gallery-grid img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 12px;
+      display: block;
+    }
+    .section-shell > .gallery-grid + .countdown { margin-top: 28px; }
+
+    .countdown { width: 100%; text-align: center; }
+    .countdown-title {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 18px;
+    }
+    .countdown-units { display: flex; justify-content: space-evenly; gap: 8px; }
+    .countdown-unit { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .countdown-unit .value-box {
+      width: 56px;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 14px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.1)};
+      color: var(--accent);
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .countdown-unit .unit-label { font-size: 11px; color: var(--muted); }
+    /* بديل ثابت للعداد الحي (بند 7) - نفس بطاقات الوحدات لكن بعرض مرن
+       يتّسع للنص (تاريخ/وقت) بدل رقمين فقط. */
+    .countdown-unit .value-box.wide { width: auto; min-width: 56px; padding: 0 10px; white-space: nowrap; }
+
+    /* -------- قسم تأكيد الحضور (RSVP) -------- */
+    /* ملاحظة: أُزيل مؤخراً إجبار القسم على ارتفاع الشاشة كاملة
+       (min-height: 100vh) لأنه كان يخلي مساحة القسم فاضية ومبالغ فيها -
+       بطاقة RSVP بفلاتر مقاسها حسب محتواها فقط (بدون أي فرض ارتفاع)،
+       فصار القسم هنا نفس الشي - يتبع نفس بطاقة .section-shell العادية. */
+    /* عنوان RSVP - نص عادي بلون accent بدون أي تأثير لمعان (تمت
+       إزالة اللمعان المتدرّج rsvpShimmer بناءً على طلب صريح؛ حجم الخط
+       يبقى مكبّر شوي عن باقي عناوين الأقسام). */
+    #rsvp .section-header-label {
+      display: inline-block;
+      font-size: 16px;
+      color: var(--accent);
+    }
+
+    /* الكشف التدريجي لحقول نموذج RSVP واحداً تلو الآخر بعد اختيار
+       الحضور/الاعتذار - مطابق لتتابع الظهور بفلاتر (اسم -> هاتف -> عدد
+       الحضور -> زر الإرسال). */
+    .rsvp-reveal { opacity: 0; transform: translateY(14px); transition: opacity .38s ease-out, transform .38s ease-out; }
+    .rsvp-reveal.reveal-in { opacity: 1; transform: translateY(0); }
+
+    /* نبض تنفّس هادئ لزر الإرسال أثناء الانتظار - مطابق لحركة الزر
+       بفلاتر (breathing scale). يتوقف تلقائياً أثناء الإرسال (disabled)
+       أو بعد نجاح العملية. */
+    .rsvp-submit { animation: rsvpBreathe 1.6s ease-in-out infinite; }
+    .rsvp-submit:disabled { animation: none; }
+    @keyframes rsvpBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+
+    /* ظهور أيقونة النجاح بارتداد خفيف (elastic) - مطابق لحركة أيقونة
+       _RsvpSuccessView بفلاتر. */
+    .rsvp-success.play svg, .rsvp-saved.play .rsvp-saved-icon svg {
+      animation: rsvpIconPop .5s cubic-bezier(.34,1.56,.64,1) 1;
+    }
+    @keyframes rsvpIconPop { from { transform: scale(0); } 60% { transform: scale(1.12); } to { transform: scale(1); } }
+
+    /* كونفيتي عند نجاح تأكيد الحضور - مطابق حرفياً لـ _RsvpSuccessView
+       بفلاتر: نفس الألوان الأربعة (accent/ذهبي/أبيض/accent شفاف)، نفس
+       عدد القطع (20)، ونفس مسار الانفجار الفيزيائي (زاوية انطلاق للأعلى
+       + تسارع جاذبية للأسفل تدريجياً via المرحلة الوسطى apex). */
+    .rsvp-confetti { position: relative; width: 100%; height: 0; overflow: visible; }
+    .confetti-piece {
+      position: absolute; top: 0; left: 50%; width: 7px; height: 4px;
+      opacity: 0; animation: confettiBurst 1.1s ease-out forwards;
+    }
+    @keyframes confettiBurst {
+      0% { opacity: 1; transform: translate(-50%, 0) rotate(0deg); }
+      45% { opacity: 1; transform: translate(var(--mx, 0), var(--my, -40px)) rotate(calc(var(--cr, 200deg) * 0.45)); }
+      100% { opacity: 0; transform: translate(var(--cx, 0), var(--cy, 90px)) rotate(var(--cr, 200deg)); }
+    }
+
+    .rsvp-note {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre-line;
+    }
+    .rsvp-choices { display: flex; gap: 10px; width: 100%; justify-content: center; }
+    .rsvp-choice {
+      flex: 1;
+      max-width: 140px;
+      padding: 14px 8px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.5);
+      background: rgba(255,255,255,.35);
+      color: var(--accent);
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .rsvp-choice svg { width: 24px; height: 24px; }
+    .rsvp-choice.active {
+      background: ${_accentRgba(draft.primaryColorValue, 0.14)};
+      border-color: var(--accent);
+    }
+    .rsvp-choice[data-value="no"].active { color: #757575; border-color: #9e9e9e; }
+    .rsvp-form { display: none; flex-direction: column; gap: 12px; width: 100%; text-align: right; }
+    .rsvp-field {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.3)};
+      background: rgba(255, 255, 255, 0.5);
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 14px;
+      color: var(--text);
+    }
+    .rsvp-field:focus { outline: none; border-color: var(--accent); }
+    .rsvp-guest-stepper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.08)};
+      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.25)};
+    }
+    .rsvp-guest-stepper .stepper-label {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .rsvp-guest-stepper .stepper-row { display: flex; align-items: center; gap: 16px; }
+    .rsvp-guest-stepper button {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .rsvp-guest-count { font-weight: 800; font-size: 18px; color: var(--accent); min-width: 24px; text-align: center; }
+    .rsvp-submit {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .rsvp-submit:disabled { opacity: 0.6; cursor: default; }
+    .rsvp-error {
+      display: none;
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 13px;
+      color: #C0392B;
+      text-align: center;
+    }
+    .rsvp-success, .rsvp-saved {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+      width: 100%;
+    }
+    .rsvp-success svg, .rsvp-saved .rsvp-saved-icon svg { width: 38px; height: 38px; color: var(--accent); }
+    .rsvp-success div, .rsvp-saved div {
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 14.5px;
+      color: var(--text);
+    }
+    .rsvp-saved-header { display: flex; align-items: center; gap: 10px; width: 100%; text-align: right; }
+    .rsvp-saved-header .rsvp-saved-icon {
+      flex: none; width: 44px; height: 44px; border-radius: 999px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.12)};
+      display: flex; align-items: center; justify-content: center;
+    }
+    .rsvp-saved-title { font-weight: 700; color: var(--accent); font-size: 14.5px; }
+    .rsvp-saved-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: right; font-size: 13.5px; }
+    .rsvp-saved-row .rsvp-saved-label { color: var(--muted); font-weight: 600; font-size: 13px; }
+    .rsvp-saved-row span:last-child { font-weight: 700; color: var(--text); }
+    .rsvp-saved-edit {
+      margin-top: 4px;
+      background: none;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 8px 14px;
+      color: var(--accent);
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* -------- الأزرار العائمة (الهدايا + واتساب) -------- */
+    .fab-container {
+      position: fixed;
+      left: 14px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 40;
+    }
+    .fab {
+      width: 48px;
+      height: 48px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .fab svg { width: 22px; height: 22px; color: #fff; }
+    .fab-whatsapp { background: #25D366; box-shadow: 0 4px 14px rgba(37, 211, 102, 0.45); }
+    .fab-gifts { background: var(--accent); box-shadow: 0 4px 14px ${_accentRgba(draft.primaryColorValue, 0.45)}; }
+    .fab-pdf { background: #6B6B6B; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+
+    /* -------- نافذة الهدايا -------- */
+    .gifts-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.4);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+    .gifts-overlay.open { display: flex; }
+    .gifts-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: rgba(255, 255, 255, 0.55);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 26px 26px 0 0;
+      padding: 14px 22px 22px;
+      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.25)};
+    }
+    .gifts-handle {
+      width: 40px;
+      height: 4px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.3)};
+      border-radius: 4px;
+      margin: 0 auto 16px;
+    }
+    .gifts-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent);
+      font-family: ${_cssFontStack(draft.titlesFontFamily)};
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .gifts-title svg { width: 20px; height: 20px; }
+    .gifts-text {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 14px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.08)};
+      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.2)};
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-line;
+      text-align: center;
+      color: var(--text);
+    }
+    .gifts-copy {
+      margin-top: 14px;
+      width: 100%;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.5)};
+      background: transparent;
+      color: var(--accent);
+      font-family: ${_cssFontStack(draft.bodyFontFamily)};
+      font-weight: 600;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .gifts-copy svg { width: 17px; height: 17px; }
+
+    /* -------- تذييل "صنع بواسطة عزّامة" -------- */
+    .azzamah-footer { position: relative; display: flex; justify-content: center; margin: 6px 0 16px; z-index: 1; }
+    .azzamah-footer a {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 14px;
+      border-radius: 20px;
+      background: rgba(255,255,255,.45);
+      border: 1px solid rgba(255,255,255,.5);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 11px;
+      color: rgba(0,0,0,.6);
+      letter-spacing: .3px;
+      text-decoration: none;
+    }
+
+    /* -------- العلامة الإجبارية للباقة المجانية (بند 9): تُلحَق بشارة
+       "azzamah-footer" بالأسفل نفسها (تظهر/تختفي حسب الباقة عبر limits
+       بمكان الحقن بالأسفل) - **مو** نمط متكرر يغطي الصفحة كاملة كما كان
+       مطبّقاً سابقاً بالخطأ؛ العلامة المقصودة أصلاً كانت الشارة الواحدة
+       هذي فقط. -------- */
+
+    /* -------- تأثير التساقط -------- */
+    .falling-layer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }
+    .falling-particle {
+      position: absolute;
+      top: -10%;
+      will-change: transform, opacity;
+      animation-name: fallDown, fallSway;
+      animation-timing-function: linear, ease-in-out;
+      animation-iteration-count: infinite, infinite;
+    }
+    .falling-particle img { display: block; }
+    @keyframes fallDown {
+      0% { transform: translateY(-10vh); opacity: 0; }
+      6% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateY(110vh); opacity: 0; }
+    }
+    @keyframes fallSway {
+      0%, 100% { margin-left: 0; }
+      25% { margin-left: 14px; }
+      50% { margin-left: 0; }
+      75% { margin-left: -14px; }
+    }
+
+    /* -------- تنسيق الطباعة (زر PDF): يفرض ظهور كل شي كامل بدون انتظار
+       حركات السكرول، ويخفي العناصر التفاعلية اللي ما لها معنى بورقة
+       مطبوعة (أزرار عائمة، تلميحات، تساقط، نافذة الهدايا). -------- */
+    @media print {
+      /* الشارة الإجبارية (azzamah-footer) عمداً غير مذكورة هنا بأي قاعدة
+         إخفاء - يجب أن تبقى ظاهرة بالمطبوع/PDF بالضبط متل الشاشة (نفس
+         سبب الثغرة المُصلَحة سابقاً بالمرحلة 6: أي طباعة متصفح مباشرة
+         يجب ما تسمح بتحايل على علامة الباقة المجانية). */
+      .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer,
+      .cover-tap-area, .rsvp-submit { animation: none !important; }
+      .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer { display: none !important; }
+      .cover { height: auto !important; min-height: 0 !important; page-break-after: always; }
+      .section-shell, .timeline-dot, .timeline-line-fill, .timeline-card,
+      .rsvp-reveal, .slideshow-img, .overlay-el {
+        opacity: 1 !important;
+        transform: none !important;
+        height: auto !important;
+        animation: none !important;
+        transition: none !important;
+        display: revert !important;
+      }
+      .timeline-line-fill { height: 100% !important; }
+      .rsvp-form { display: none !important; }
+      body, html { background: #fff !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    ${hasGeneralBg ? '<div class="page-bg"><img src="${_esc(draft.backgroundImagePath!)}" alt="" decoding="async"></div>' : ''}
+    ${_buildCover(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay)}
+    ${_buildSections(draft, limits)}
+    ${limits.allowWatermarkRemoval ? '' : _buildFooter()}
+  </div>
+  ${hasFalling ? '<div class="falling-layer" id="falling-layer"></div>' : ''}
+  ${_buildFloatingButtons(draft, limits)}
+  ${_buildGiftsModal(draft, limits)}
+  ${hasBgAudio ? '<audio id="bg-audio" preload="none" loop src="${_esc(draft.backgroundAudioPath!)}"></audio>' : ''}
+  ${_buildCountdownScript(draft)}
+  ${_buildSlideshowScript(draft)}
+  ${_buildRevealScript(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay, hasBgAudio: hasBgAudio)}
+  ${_buildFallingScript(draft, hasFalling: hasFalling)}
+  ${_buildScrollAnimationsScript(draft)}
+  ${_buildRsvpAndFabScript(draft)}
+</body>
+</html>
+''';
+}
+
+/// -------- الغلاف: صورة + (اختياري) فيديو كشف يشتغل بالضغط + تلميح ضغط
+/// نابض + تلميح سكرول + طبقة العناصر المتحركة. مطابق لـ _CoverHeader
+/// بـ live_preview.dart. --------
+String _buildCover(InvitationDraft draft, {required bool hasVideo, required bool hasSectionsBelow, required bool hasOverlay}) {
+  final coverPath = draft.coverImagePath;
+  final coverImg = (coverPath == null || coverPath.isEmpty)
+      ? '<div class="cover-img" style="background:#EADFC8;"></div>'
+      : '<img class="cover-img" id="cover-img" src="${_esc(coverPath)}" alt="${_esc(draft.titleText)}">';
+
+  final videoTag = hasVideo
+      ? '<video class="cover-video" id="cover-video" playsinline preload="none" data-src="${_esc(draft.revealVideoPath!)}"></video>'
+      : '';
+
+  final overlayLayer = hasOverlay ? '<div class="overlay-layer" id="overlay-layer"></div>' : '';
+
+  return '''
+  <div class="cover${hasSectionsBelow ? ' has-more' : ''}" id="cover">
+    $videoTag
+    $coverImg
+    $overlayLayer
+    <button type="button" class="cover-tap-area" id="cover-tap" aria-label="تشغيل"></button>
+    <div class="tap-hint" id="tap-hint">$_iconPlay</div>
+    <div class="scroll-hint" id="scroll-hint">$_iconChevronDown</div>
+  </div>''';
+}
+
+/// -------- يبني كل الأقسام المفعّلة بترتيب المستخدم الفعلي (نفس
+/// draft.enabledSectionsInOrder المستخدم بفلاتر بالضبط) - بدل ترتيب
+/// ثابت بالكود. كل قسم يُلف بصورة خلفيته الخاصة (sectionBackgroundImage)
+/// لو موجودة. --------
+String _buildSections(InvitationDraft draft, PlanLimits limits) {
+  final buffer = StringBuffer();
+  for (final config in draft.enabledSectionsInOrder) {
+    buffer.write(_renderSection(config.type, draft, limits));
+  }
+  return buffer.toString();
+}
+
+String _renderSection(SectionType type, InvitationDraft draft, PlanLimits limits) {
+  String inner;
+  String? sectionId;
+  switch (type) {
+    case SectionType.sectionA:
+      inner = _sectionAInner(draft);
+      break;
+    case SectionType.sectionB:
+      inner = _sectionBInner(draft);
+      break;
+    case SectionType.sectionC:
+      inner = _sectionCInner(draft);
+      break;
+    case SectionType.sectionD:
+      inner = _sectionDInner(draft);
+      break;
+    case SectionType.sectionE:
+      inner = _sectionEInner(draft, limits);
+      break;
+    case SectionType.sectionF:
+      inner = _sectionFInner(draft, limits);
+      break;
+    case SectionType.rsvp:
+      final rsvpEnabled = draft.sections.where((s) => s.type == SectionType.rsvp);
+      if (rsvpEnabled.isNotEmpty && !rsvpEnabled.first.enabled) return '';
+      inner = _rsvpInner(draft);
+      sectionId = 'rsvp';
+      break;
+    default:
+      inner = '';
+  }
+  if (inner.isEmpty) return '';
+
+  final idAttr = sectionId != null ? ' id="$sectionId"' : '';
+  final shell = '<div class="section-shell"$idAttr>$inner</div>';
+
+  final bgPath = draft.sectionBackgroundImage[type.name];
+  // صورة خلفية القسم ميزة مدفوعة (allowPdf) - نفس مبدأ hasGeneralBg أعلاه.
+  if (bgPath == null || bgPath.isEmpty || !limits.allowPdf) return shell;
+  return '<div class="section-bg-wrapper">'
+      '<div class="section-bg-img"><img src="${_esc(bgPath)}" loading="lazy" decoding="async" alt=""></div>'
+      '$shell'
+      '</div>';
+}
+
+/// -------- قسم A: نفس الأجزاء الخمسة بـ _SectionAContent بالضبط، كل
+/// جزء فاضي يُحذف تماماً بدل ما يسيب فراغ مكانه. --------
+String _sectionAInner(InvitationDraft draft) {
+  final blocks = <String>[];
+
+  final hasTitleDesign =
+      (draft.titleDesignFontFamily ?? '').isNotEmpty && (draft.titleDesignChar ?? '').isNotEmpty;
+  if (hasTitleDesign) {
+    // إصلاح: كان حجم الخط ثابت 60px بالـ CSS متجاهلاً titleDesignFontSize
+    // الفعلي من draft - الآن يُحقن Inline زي titleDesignFontFamily.
+    blocks.add('<div class="title-decorative" style="font-family: \'${_esc(draft.titleDesignFontFamily!)}\'; '
+        'font-size: ${draft.titleDesignFontSize}px;">${_esc(draft.titleDesignChar!)}</div>');
+  } else if (draft.titleText.trim().isNotEmpty) {
+    blocks.add('<div class="title-plain">${_esc(draft.titleText)}</div>');
+  }
+
+  if (draft.welcomeNoteText.trim().isNotEmpty) {
+    blocks.add('<div class="welcome-note" style="text-align: ${_cssTextAlign(draft.welcomeNoteAlign)};">'
+        '${_esc(draft.welcomeNoteText)}</div>');
+  }
+
+  if (draft.hostIntroText.trim().isNotEmpty) {
+    blocks.add('<div class="host-intro">${_esc(draft.hostIntroText)}</div>');
+  }
+
+  final hasFamily1 = draft.hostFamilyLine1.trim().isNotEmpty;
+  final hasFamily2 = draft.hostFamilyLine2.trim().isNotEmpty;
+  if (hasFamily1 || hasFamily2) {
+    final parts = <String>[];
+    if (hasFamily1) parts.add('<div>${_esc(draft.hostFamilyLine1)}</div>');
+    if (hasFamily1 && hasFamily2) parts.add('<div class="amp">&amp;</div>');
+    if (hasFamily2) parts.add('<div class="line2">${_esc(draft.hostFamilyLine2)}</div>');
+    blocks.add('<div class="family-names">${parts.join()}</div>');
+  }
+
+  if (draft.attendanceNoteText.trim().isNotEmpty) {
+    blocks.add('<div class="attendance-note">${_esc(draft.attendanceNoteText)}</div>');
+  }
+
+  return blocks.join();
+}
+
+/// -------- قسم B: اسم/أسماء صاحب المناسبة (مطابق لـ _SectionBContent) --------
+String _sectionBInner(InvitationDraft draft) {
+  if (draft.closingNamesText.trim().isEmpty) return '';
+  final blocks = <String>['<div class="closing-names">${_esc(draft.closingNamesText)}</div>'];
+  if (draft.extraNoteText.trim().isNotEmpty) {
+    blocks.add('<div class="extra-note">${_esc(draft.extraNoteText)}</div>');
+  }
+  return blocks.join();
+}
+
+/// -------- قسم C: الموعد والقاعة (مطابق لـ _SectionCContent) --------
+String _sectionCInner(InvitationDraft draft) {
+  final hasNote = (draft.venueSectionNoteText ?? '').trim().isNotEmpty;
+  final hasVenue = (draft.locationText ?? '').trim().isNotEmpty;
+  final hasDate = draft.eventDate != null;
+  if (!hasNote && !hasVenue && !hasDate) return '';
+
+  final blocks = <String>[];
+
+  if (hasNote) {
+    blocks.add('<div class="venue-note">${_esc(draft.venueSectionNoteText!)}</div>');
+  }
+
+  if (hasVenue) {
+    blocks.add(_buildEventInfoCard(icon: _iconLocation, label: 'القاعة', value: draft.locationText!));
+    final mapUrl = (draft.locationMapUrl ?? '').trim();
+    if (mapUrl.isNotEmpty) {
+      blocks.add('<a class="map-button" href="${_esc(mapUrl)}" target="_blank" rel="noopener">'
+          '$_iconMap فتح الموقع على الخريطة</a>');
+    }
+  }
+
+  if (hasDate) {
+    final date = draft.eventDate!;
+    blocks.add(_buildEventInfoCard(
+      icon: _iconCalendar,
+      label: 'التاريخ',
+      value: DateFormat('EEEE d MMMM yyyy', 'ar').format(date),
+    ));
+    blocks.add(_buildEventInfoCard(
+      icon: _iconClock,
+      label: 'الوقت',
+      value: DateFormat('hh:mm a', 'ar').format(date),
+    ));
+  }
+
+  return blocks.join();
+}
+
+/// -------- قسم D: برنامج الحفل (خط زمني) + قواعد وتعليمات الحفل
+/// (مطابق لـ _SectionDContent، بدون حركة الدخول التدريجية / الخط
+/// "الحي" المتحرك - مؤجّلة، راجع التعليق بالدالة الرئيسية). --------
+String _sectionDInner(InvitationDraft draft) {
+  final items = draft.programItems.where((e) => e.time.trim().isNotEmpty || e.label.trim().isNotEmpty).toList();
+  final rules = draft.rulesList.where((r) => r.trim().isNotEmpty).toList();
+  if (items.isEmpty && rules.isEmpty) return '';
+
+  final headerLabel = items.isNotEmpty ? 'برنامج الحفل' : 'قواعد وتعليمات الحفل';
+  final blocks = <String>['<div class="section-header-label">${_esc(headerLabel)}</div>'];
+
+  if (items.isNotEmpty) blocks.add(_buildProgramTimeline(items));
+  if (rules.isNotEmpty) blocks.add(_buildRulesList(rules));
+
+  return blocks.join();
+}
+
+String _buildProgramTimeline(List<ProgramItem> items) {
+  final rows = <String>[];
+  for (var i = 0; i < items.length; i++) {
+    final item = items[i];
+    final alignRight = i.isEven;
+    final isLast = i == items.length - 1;
+    final dir = alignRight ? '1' : '-1';
+
+    final icon = _iconForProgramLabel(item.label);
+    final dotContent = icon ?? '<span class="dot-plain"></span>';
+
+    final cardParts = <String>[];
+    if (item.time.trim().isNotEmpty) {
+      cardParts.add('<span class="time-badge">${_esc(item.time)}</span>');
+    }
+    if (item.label.trim().isNotEmpty) {
+      cardParts.add('<div class="timeline-label">${_esc(item.label)}</div>');
+    }
+    final cardClass = alignRight ? 'align-end' : 'align-start';
+    final card = cardParts.isEmpty
+        ? ''
+        : '<div class="timeline-card $cardClass" style="--tl-dir: $dir;">${cardParts.join()}</div>';
+
+    rows.add('''
+    <div class="timeline-row">
+      <div class="timeline-side side-a">${!alignRight ? card : ''}</div>
+      <div class="timeline-center">
+        <div class="timeline-dot">$dotContent</div>
+        ${!isLast ? '<div class="timeline-line-wrap"><div class="timeline-line-bg"></div><div class="timeline-line-fill"></div></div>' : ''}
+      </div>
+      <div class="timeline-side side-b">${alignRight ? card : ''}</div>
+    </div>''');
+  }
+  return '<div class="timeline" data-animate="timeline">${rows.join()}</div>';
+}
+
+String _buildRulesList(List<String> rules) {
+  final items = rules
+      .map((r) => '''
+    <div class="rule-item">
+      <div class="rule-icon">$_iconCheckCircle</div>
+      <div class="rule-text">${_esc(r)}</div>
+    </div>''')
+      .join();
+  return '<div class="rules-list">$items</div>';
+}
+
+/// -------- قسم E: نص تسمية اختياري + عرض شرائح صور متلاشية تلقائياً
+/// (مطابق لـ _SectionEContent - كان مفقوداً تماماً). يرجع فاضياً كاملاً
+/// لو الباقة الحالية ما تسمح بعرض الشرائح (allowSlideshow) - حتى لو
+/// المستخدم أضاف صور وقت باقة أعلى ثم انخفضت باقته (بند 9). --------
+String _sectionEInner(InvitationDraft draft, PlanLimits limits) {
+  if (!limits.allowSlideshow) return '';
+  final images = draft.slideshowImagePaths;
+  if (images.isEmpty) return '';
+
+  final blocks = <String>[];
+  if (draft.slideshowCaptionText.trim().isNotEmpty) {
+    blocks.add('<div class="slideshow-caption">${_esc(draft.slideshowCaptionText)}</div>');
+  }
+
+  final slides = <String>[];
+  for (var i = 0; i < images.length; i++) {
+    slides.add('<img class="slideshow-img${i == 0 ? ' active' : ''}" src="${_esc(images[i])}" '
+        'alt="" loading="${i == 0 ? 'eager' : 'lazy'}" decoding="async">');
+  }
+  var slideshow = '<div class="slideshow" data-count="${images.length}">'
+      '<div class="slideshow-frame">${slides.join()}</div>';
+  if (images.length > 1) {
+    final dots = List.generate(
+        images.length, (i) => '<span class="slideshow-dot${i == 0 ? ' active' : ''}"></span>').join();
+    slideshow += '<div class="slideshow-dots">$dots</div>';
+  }
+  slideshow += '</div>';
+  blocks.add(slideshow);
+
+  return blocks.join();
+}
+
+/// -------- قسم F: معرض صور (سقفه حسب `limits.maxGalleryImages` - null
+/// يعني غير محدود، بدل ٤ ثابتة بغض النظر عن الباقة) + العداد التنازلي
+/// (حي لو `allowLiveCountdown`، وإلا نص تاريخ/وقت ثابت - بند 7). مطابق
+/// لـ _SectionFContent. --------
+String _sectionFInner(InvitationDraft draft, PlanLimits limits) {
+  final cap = limits.maxGalleryImages;
+  final images = (cap == null ? draft.galleryImagePaths : draft.galleryImagePaths.take(cap)).toList();
+  final hasCountdown = draft.eventDate != null;
+  if (images.isEmpty && !hasCountdown) return '';
+
+  final blocks = <String>[];
+  if (images.isNotEmpty) {
+    final imgs = images.map((p) => '<img src="${_esc(p)}" alt="${_esc(draft.titleText)}" loading="lazy" decoding="async">').join();
+    blocks.add('<div class="gallery-grid">$imgs</div>');
+  }
+  if (hasCountdown) {
+    blocks.add(limits.allowLiveCountdown ? _buildCountdown() : _buildStaticEventDate(draft));
+  }
+  return blocks.join();
+}
+
+/// -------- قسم تأكيد الحضور (RSVP): مطابق لـ _RsvpSection بفلاتر بنفس
+/// الحقول (guest_name/guest_phone/attending/guest_count) ونفس النصوص
+/// الحرفية (سأحضر/أعتذر، رسالة النجاح، بطاقة "تم الحفظ" بالاسم/الهاتف/
+/// عدد الحضور + زر "تعديل البيانات") + الحركة السينمائية الكاملة: عنوان
+/// متلألئ + كشف تدريجي للحقول واحداً تلو الآخر + كونفيتي عند النجاح +
+/// نبض تنفّس لزر الإرسال + ارتداد أيقونة النجاح. --------
+String _rsvpInner(InvitationDraft draft) {
+  final blocks = <String>['<div class="section-header-label" id="rsvp-title">تأكيد الحضور</div>'];
+
+  if ((draft.rsvpNote ?? '').trim().isNotEmpty) {
+    blocks.add('<div class="rsvp-note">${_esc(draft.rsvpNote!)}</div>');
+  }
+
+  final guestRow = draft.rsvpAllowGuestCount
+      ? '''
+    <div class="rsvp-reveal" id="rsvp-guest-row">
+      <div class="rsvp-guest-stepper">
+        <div class="stepper-label">عدد الحضور المتوقع</div>
+        <div class="stepper-row">
+          <button type="button" onclick="__rsvpGuest(-1)">−</button>
+          <span class="rsvp-guest-count" id="rsvp-guest-count">1</span>
+          <button type="button" onclick="__rsvpGuest(1)">+</button>
+        </div>
+      </div>
+    </div>'''
+      : '';
+
+  blocks.add('''
+  <div class="rsvp-choices" id="rsvp-choices">
+    <button type="button" class="rsvp-choice" data-value="yes" onclick="__rsvpChoose(true)">$_iconCelebrationChoice<span>سأحضر</span></button>
+    <button type="button" class="rsvp-choice" data-value="no" onclick="__rsvpChoose(false)">$_iconEventBusy<span>أعتذر</span></button>
+  </div>
+  <form id="rsvp-form" class="rsvp-form" onsubmit="return __rsvpSubmit(event)">
+    <div class="rsvp-reveal" id="rsvp-name-wrap"><input type="text" id="rsvp-name" class="rsvp-field" placeholder="الاسم" autocomplete="name"></div>
+    <div class="rsvp-reveal" id="rsvp-phone-wrap"><input type="tel" id="rsvp-phone" class="rsvp-field" placeholder="رقم الجوال" autocomplete="tel"></div>
+    $guestRow
+    <div class="rsvp-reveal" id="rsvp-submit-wrap"><button type="submit" class="rsvp-submit" id="rsvp-submit-btn">تأكيد الحضور</button></div>
+    <div class="rsvp-error" id="rsvp-error"></div>
+  </form>
+  <div class="rsvp-success" id="rsvp-success">
+    $_iconCheckCircle
+    <div>تم تأكيد حضوركم، شكراً لكم</div>
+    <div class="rsvp-confetti" id="rsvp-confetti"></div>
+  </div>
+  <div class="rsvp-saved" id="rsvp-saved">
+    <div class="rsvp-saved-header">
+      <div class="rsvp-saved-icon" id="rsvp-saved-icon">$_iconCheckCircle</div>
+      <div class="rsvp-saved-title" id="rsvp-saved-title"></div>
+    </div>
+    <div class="rsvp-saved-row"><span class="rsvp-saved-label">الاسم:</span><span id="rsvp-saved-name">—</span></div>
+    <div class="rsvp-saved-row"><span class="rsvp-saved-label">رقم الهاتف:</span><span id="rsvp-saved-phone">—</span></div>
+    <div class="rsvp-saved-row" id="rsvp-saved-guest-row"><span class="rsvp-saved-label">عدد الحضور المتوقع:</span><span id="rsvp-saved-guest">—</span></div>
+    <button type="button" class="rsvp-saved-edit" onclick="__rsvpEdit()">تعديل البيانات</button>
+  </div>''');
+
+  return blocks.join();
+}
+
+/// -------- الأزرار العائمة: واتساب (رابط `<a>` عادي بدون أي JS) والهدايا
+/// (تفتح نافذة سفلية عبر __openGifts) وPDF (يفتح نافذة طباعة المتصفح
+/// عبر __printPdf) - مطابقة لـ _FloatingActionButtons. فاضية تماماً لو
+/// ما فيه رقم واتساب ولا حسابات هدايا ولا الزر مفعّل. --------
+///
+/// ملاحظة عن زر PDF: آلية فلاتر (screenshot -> pdf) تلتقط شجرة الويدجت
+/// كصورة عالية الدقة - غير قابلة للنقل مباشرة لصفحة HTML ثابتة بدون
+/// مكتبات ضخمة (html2canvas/jsPDF) تعاكس هدف الأداء اللي طلبته بالأساس.
+/// البديل هنا: زر يفتح نافذة الطباعة الأصلية بالمتصفح (window.print)
+/// مع تنسيق طباعة مخصص يفرض ظهور كل الأقسام كاملة (حتى اللي لسا ما
+/// انبثقت بالسكرول) ويخفي الأزرار العائمة والعناصر التفاعلية - "احفظ
+/// كـ PDF" من نافذة الطباعة نفسها. النتيجة مقروءة ومرتبة لكن التنسيق
+/// (فواصل صفحات، دقة الصور) يعتمد على إعدادات طباعة كل متصفح، مو نسخة
+/// بكسل-طبق-الأصل من التصميم زي ملف فلاتر. --------
+String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits) {
+  final hasWhatsapp = (draft.whatsappNumber ?? '').trim().isNotEmpty;
+  // allowGifts هنا لنفس سبب allowParticles/allowMusic أعلاه: نص حسابات
+  // هدايا محفوظ فوق حد الباقة الحالية ما لازم يظهر للضيف (بند 9).
+  final hasGifts = (draft.giftAccountsText ?? '').trim().isNotEmpty && limits.allowGifts;
+  final hasPdf = draft.showPdfButton;
+  if (!hasWhatsapp && !hasGifts && !hasPdf) return '';
+
+  final buttons = <String>[];
+  if (hasWhatsapp) {
+    final digits = draft.whatsappNumber!.replaceAll(RegExp(r'[^0-9]'), '');
+    buttons.add('<a class="fab fab-whatsapp" href="https://wa.me/$digits" target="_blank" '
+        'rel="noopener" title="تواصل عبر واتساب">$_iconChat</a>');
+  }
+  if (hasGifts) {
+    buttons.add('<button type="button" class="fab fab-gifts" onclick="__openGifts()" '
+        'title="حسابات الهدايا">$_iconGift</button>');
+  }
+  if (hasPdf) {
+    buttons.add('<button type="button" class="fab fab-pdf" onclick="__printPdf()" '
+        'title="حفظ كـ PDF">$_iconPdf</button>');
+  }
+  return '<div class="fab-container">${buttons.join()}</div>';
+}
+
+/// -------- نافذة الهدايا السفلية (Bottom Sheet): نص الحسابات + زر نسخ.
+/// مطابقة لـ _GiftsSheet بفلاتر (زجاج مصنفر blur 16 + شفافية 0.55).
+/// فاضية لو ما فيه نص حسابات هدايا. --------
+String _buildGiftsModal(InvitationDraft draft, PlanLimits limits) {
+  if (!limits.allowGifts || (draft.giftAccountsText ?? '').trim().isEmpty) return '';
+  return '''
+  <div class="gifts-overlay" id="gifts-overlay" onclick="if (event.target === this) __closeGifts()">
+    <div class="gifts-sheet">
+      <div class="gifts-handle"></div>
+      <div class="gifts-title">$_iconGift<span>حسابات الهدايا</span></div>
+      <div class="gifts-text" id="gifts-text-content">${_esc(draft.giftAccountsText!)}</div>
+      <button type="button" class="gifts-copy" id="gifts-copy-btn" onclick="__copyGifts()">
+        $_iconCopy<span>نسخ</span>
+      </button>
+    </div>
+  </div>''';
+}
+
+/// -------- شارة "صنع بواسطة عزّامة" - العلامة الإجبارية الوحيدة للباقة
+/// المجانية (بند 9)، تختفي تلقائياً بالباقات المدفوعة عبر شرط
+/// allowWatermarkRemoval بمكان الاستدعاء. مطابقة تصميماً لـ
+/// buildPlanWatermark بملف lib/widgets/plan_watermark.dart. --------
+String _buildFooter() {
+  return '''
+  <div class="azzamah-footer">
+    <a href="https://azzamah.com" target="_blank" rel="noopener">صنع بواسطة عزّامة</a>
+  </div>''';
+}
+
+/// هيكل العداد الثابت (بدون قيم فعلية - تُحسب وتُملأ بـ JavaScript
+/// عبر _buildCountdownScript أدناه فور تحميل الصفحة، ثم تتحدّث كل ثانية).
+String _buildCountdown() {
+  return '''
+  <div class="countdown">
+    <div class="countdown-title">الوقت المتبقي حتى نلتقي</div>
+    <div class="countdown-units">
+      <div class="countdown-unit"><div class="value-box" id="cd-days">—</div><div class="unit-label">يوم</div></div>
+      <div class="countdown-unit"><div class="value-box" id="cd-hours">—</div><div class="unit-label">ساعة</div></div>
+      <div class="countdown-unit"><div class="value-box" id="cd-minutes">—</div><div class="unit-label">دقيقة</div></div>
+      <div class="countdown-unit"><div class="value-box" id="cd-seconds">—</div><div class="unit-label">ثانية</div></div>
+    </div>
+  </div>''';
+}
+
+/// بديل ثابت للعداد التنازلي (بند 7) - يُستخدم بدل _buildCountdown لو
+/// `allowLiveCountdown == false` بباقة الدعوة الحالية (مجانية/أساسية).
+/// نفس بنية بطاقات الوحدات بصرياً لكن تعرض نص التاريخ/الوقت بدل أرقام
+/// حية - مطابق لـ _StaticEventDateContent بفلاتر بالضبط، وبدون أي JS
+/// (لا حاجة لتحديث دوري لأن القيم ثابتة).
+String _buildStaticEventDate(InvitationDraft draft) {
+  final date = draft.eventDate!;
+  final dayLabel = DateFormat('EEEE d MMMM', 'ar').format(date);
+  final year = DateFormat('yyyy', 'ar').format(date);
+  final time = DateFormat('hh:mm a', 'ar').format(date);
+  return '''
+  <div class="countdown">
+    <div class="countdown-title">موعد المناسبة</div>
+    <div class="countdown-units">
+      <div class="countdown-unit"><div class="value-box wide">${_esc(dayLabel)}</div><div class="unit-label">التاريخ</div></div>
+      <div class="countdown-unit"><div class="value-box">${_esc(year)}</div><div class="unit-label">السنة</div></div>
+      <div class="countdown-unit"><div class="value-box wide">${_esc(time)}</div><div class="unit-label">الوقت</div></div>
+    </div>
+  </div>''';
+}
+
+/// بلوك JavaScript بنهاية الصفحة يحسب الفرق بين الوقت الحالي وeventDate
+/// ويحدّثه كل ثانية - مطابق لمنطق _CountdownContentState._tick بفلاتر
+/// بالضبط. فاضي تماماً لو ما فيه eventDate أصلاً.
+String _buildCountdownScript(InvitationDraft draft) {
+  if (draft.eventDate == null) return '';
+  final iso = draft.eventDate!.toIso8601String();
+  return '''
+  <script>
+    (function () {
+      var target = new Date('$iso').getTime();
+      function pad(n) { return String(n).padStart(2, '0'); }
+      function tick() {
+        var diff = Math.max(0, target - Date.now());
+        var days = Math.floor(diff / 86400000);
+        var hours = Math.floor(diff / 3600000) % 24;
+        var minutes = Math.floor(diff / 60000) % 60;
+        var seconds = Math.floor(diff / 1000) % 60;
+        document.getElementById('cd-days').textContent = days;
+        document.getElementById('cd-hours').textContent = pad(hours);
+        document.getElementById('cd-minutes').textContent = pad(minutes);
+        document.getElementById('cd-seconds').textContent = pad(seconds);
+      }
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>''';
+}
+
+/// سكربت عرض الشرائح (قسم E) - يتنقّل تلقائياً كل ٤ ثواني مع تلاشي ٧٠٠مل
+/// ثانية (مطابق لـ Timer.periodic(4s) + AnimatedSwitcher(700ms) بفلاتر).
+/// فاضي تماماً لو ما فيه قسم E بالصفحة أصلاً.
+String _buildSlideshowScript(InvitationDraft draft) {
+  final hasMultiSlide = draft.slideshowImagePaths.length > 1;
+  if (!hasMultiSlide) return '';
+  return '''
+  <script>
+    (function () {
+      document.querySelectorAll('.slideshow').forEach(function (el) {
+        var imgs = el.querySelectorAll('.slideshow-img');
+        var dots = el.querySelectorAll('.slideshow-dot');
+        if (imgs.length < 2) return;
+        var idx = 0;
+        setInterval(function () {
+          imgs[idx].classList.remove('active');
+          if (dots[idx]) dots[idx].classList.remove('active');
+          idx = (idx + 1) % imgs.length;
+          imgs[idx].classList.add('active');
+          if (dots[idx]) dots[idx].classList.add('active');
+        }, 4000);
+      });
+    })();
+  </script>''';
+}
+
+/// -------- سكربت الكشف: الضغط على الغلاف يشغّل الفيديو (لو موجود) +
+/// يشغّل الموسيقى الخلفية (لو مفعّلة - نفس لفتة الضغط، مطلوب من متصفحات
+/// الجوال) + يبدأ العناصر المتحركة فوق الفيديو (لو موجودة) + يسحب
+/// الصفحة تلقائياً بالكامل لآخرها بسكرول بطيء وسلس (مو قفزة) يسمح
+/// للضيف بالقراءة أثناء الحركة. لو فيه فيديو: يبدأ السكرول بعد انتهاء
+/// الفيديو فعلياً (حدث 'ended') + 3 ثواني بالضبط. لو ما فيه فيديو: يبدأ
+/// بعد ٨ ثواني من الضغط (نفس التوقيت القديم، بس بحركة بطيئة بدل القفزة).
+/// ينلغي تلقائياً لو الضيف بدأ يسحب يدوياً. فاضي لو ما فيه فيديو ولا صوت
+/// ولا عناصر متحركة ولا أقسام تحت الغلاف (بس تلميح الضغط ما له داعي أصلاً
+/// بهذي الحالة). --------
+String _buildRevealScript(InvitationDraft draft,
+    {required bool hasVideo, required bool hasSectionsBelow, required bool hasOverlay, required bool hasBgAudio}) {
+  final overlayJson = hasOverlay ? _overlayElementsJs(draft.overlayElements) : '[]';
+
+  return '''
+  <script>
+    (function () {
+      var cover = document.getElementById('cover');
+      var tapBtn = document.getElementById('cover-tap');
+      if (!cover || !tapBtn) return;
+      var revealed = false;
+
+      ${hasSectionsBelow ? '''
+      // سكرول بطيء لآخر الصفحة تماماً (مو قفزة) - السرعة ثابتة تقريباً
+      // (بكسل/ثانية) بغض النظر عن طول الدعوة، مع حد أدنى وأقصى للمدة
+      // حتى ما تصير الحركة سريعة جداً بدعوة قصيرة ولا طويلة جداً بدعوة
+      // طويلة. تنلغي تلقائياً لو الضيف تفاعل يدوياً (سحب/لمس/سهم).
+      function __slowScrollToBottom() {
+        var startY = window.pageYOffset;
+        var targetY = document.documentElement.scrollHeight - window.innerHeight;
+        var distance = targetY - startY;
+        if (distance <= 4) return;
+
+        var PX_PER_SECOND = 22.5;
+        var duration = Math.max(8000, Math.min((distance / PX_PER_SECOND) * 1000, 40000));
+
+        var cancelled = false;
+        function cancel() { cancelled = true; }
+        ['wheel', 'touchstart', 'keydown'].forEach(function (evt) {
+          window.addEventListener(evt, cancel, { once: true, passive: true });
+        });
+
+        var startTime = null;
+        function step(ts) {
+          if (cancelled) return;
+          if (startTime === null) startTime = ts;
+          var progress = Math.min((ts - startTime) / duration, 1);
+          window.scrollTo(0, startY + distance * progress);
+          if (progress < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+      ''' : ''}
+
+      tapBtn.addEventListener('click', function () {
+        if (revealed) return;
+        revealed = true;
+        cover.classList.add('revealed');
+
+        ${hasVideo ? '''
+        var video = document.getElementById('cover-video');
+        if (video) {
+          video.addEventListener('canplay', function () { video.classList.add('is-ready'); }, { once: true });
+          video.src = video.dataset.src;
+          video.load();
+          video.play().catch(function () {});
+          ${hasSectionsBelow ? '''
+          video.addEventListener('ended', function () {
+            setTimeout(__slowScrollToBottom, 3000);
+          }, { once: true });
+          ''' : ''}
+        }
+        ''' : ''}
+
+        ${hasBgAudio ? '''
+        var audio = document.getElementById('bg-audio');
+        if (audio) { audio.play().catch(function () {}); }
+        ''' : ''}
+
+        ${hasOverlay ? '''
+        __startOverlay();
+        ''' : ''}
+
+        ${hasSectionsBelow && !hasVideo ? '''
+        setTimeout(__slowScrollToBottom, 8000);
+        ''' : ''}
+      });
+
+      ${hasOverlay ? '''
+      var OVERLAY_DATA = $overlayJson;
+      // مرجع تحجيم الخط - يقابل overlayFontReferenceWidth بملف
+      // lib/models/overlay_element.dart بالضبط (480 = نفس رقم
+      // .page { max-width } تحت بالضبط - لازم يتغيّروا سوا لو تغيّر أي
+      // منهم). fontSize يُخزَّن كرقم بكسل "على افتراض عرض إطار 480px"،
+      // فلازم يُحجَّم هنا نسبةً لعرض .cover الفعلي عند الزائر (يختلف عن
+      // عرض لوحة التصميم بتطبيق الإدارة) - وإلا الحرف يبين بحجم مختلف
+      // تماماً عن المعاينة وقت التصميم رغم إنه نفس الرقم المحفوظ بالضبط.
+      var OVERLAY_FONT_REF_WIDTH = 480;
+      var overlayLayer = document.getElementById('overlay-layer');
+      var overlayNodes = [];
+      function __applyOverlayFontSizes() {
+        var coverWidth = overlayLayer.clientWidth || window.innerWidth;
+        var fontScale = coverWidth / OVERLAY_FONT_REF_WIDTH;
+        overlayNodes.forEach(function (item) {
+          if (item.el.type === 'text' || item.el.type === 'letters') {
+            item.node.style.fontSize = (item.el.fontSize * fontScale) + 'px';
+            if (item.el.shadow) {
+              item.node.style.textShadow = '0 0 ' + (item.el.shadowBlur * fontScale) + 'px ' + item.el.shadowColor;
+            }
+          }
+        });
+      }
+      function __buildOverlay() {
+        // كل عنصر يتموضع بمركزه بالضبط عند (x, y) كنسبة خطّية من -1..1
+        // لعرض/ارتفاع الإطار - بغض النظر عن حجم العنصر (عرضه %w) - ثم
+        // `translate(-50%, -50%)` بأسفل يعيد توسيطه حول تلك النقطة. هذا
+        // يطابق تماماً صيغة التموضع بمحرر فلاتر (شوف overlay_elements_layer.dart
+        // وتعليق Positioned هناك) - لا تضف أي معامل تعويضي (fudge factor)
+        // هنا؛ لو ظهر أي فرق موقع بين المعاينة والمنشور فالسبب بمكان ثاني،
+        // مو بهذي الصيغة (كانت مضبوطة سابقاً بمعامل OVERLAY_X_SPREAD تقريبي
+        // انحذف لأنه كان يعالج فرقاً سببه Align بفلاتر، والفرق ذاك انحل من
+        // جذوره بفلاتر بدل تعويضه هنا).
+        OVERLAY_DATA.forEach(function (el) {
+          var node = document.createElement('div');
+          node.className = 'overlay-el';
+          node.style.left = ((el.x + 1) / 2 * 100) + '%';
+          node.style.top = ((el.y + 1) / 2 * 100) + '%';
+          node.style.width = (el.w * 100) + '%';
+          if (el.type === 'text' || el.type === 'letters') {
+            node.style.fontFamily = "'" + el.fontFamily + "', 'Tajawal', sans-serif";
+            node.style.fontWeight = '700';
+            node.style.color = el.color;
+            node.textContent = el.text;
+          } else if (el.image) {
+            var img = document.createElement('img');
+            img.src = el.image;
+            img.style.width = '100%';
+            img.style.display = 'block';
+            node.appendChild(img);
+          }
+          overlayLayer.appendChild(node);
+          overlayNodes.push({ el: el, node: node });
+        });
+        __applyOverlayFontSizes();
+        // إعادة التحجيم لو تغيّر عرض الشاشة (تدوير الجهاز، تغيير حجم
+        // نافذة المتصفح على الحاسوب...) - fontSize المطلق يحتاج يتحدّث
+        // مع كل تغيير عرض حقيقي، مو مرة وحدة بس عند التحميل.
+        window.addEventListener('resize', __applyOverlayFontSizes);
+      }
+      function __startOverlay() {
+        __buildOverlay();
+        var start = Date.now();
+        var maxTime = OVERLAY_DATA.reduce(function (m, el) { return Math.max(m, el.delay + el.duration); }, 0) + 0.3;
+        function frame() {
+          var elapsed = (Date.now() - start) / 1000;
+          overlayNodes.forEach(function (item) {
+            var local = elapsed - item.el.delay;
+            var node = item.node;
+            if (local < 0) { node.style.opacity = 0; return; }
+            var dur = item.el.duration <= 0 ? 1 : item.el.duration;
+            var progress = Math.min(1, local / dur);
+            var curved = 1 - Math.pow(1 - progress, 2);
+            var opacity = Math.min(1, curved * item.el.opacity);
+            var translate = 'translate(-50%, -50%)';
+            var scale = 1;
+            if (item.el.anim === 'slideUp') translate += ' translateY(' + ((1 - curved) * 40) + 'px)';
+            else if (item.el.anim === 'slideDown') translate += ' translateY(' + ((1 - curved) * -40) + 'px)';
+            else if (item.el.anim === 'scale') scale = 0.7 + curved * 0.3;
+            else if (item.el.anim === 'zoom') scale = 0.3 + curved * 0.7;
+            var scaleX = scale * (item.el.flipH ? -1 : 1);
+            var scaleY = scale * (item.el.flipV ? -1 : 1);
+            node.style.opacity = opacity;
+            node.style.transform = translate + ' rotate(' + item.el.rot + 'deg) scale(' + scaleX + ', ' + scaleY + ')';
+          });
+          if (elapsed <= maxTime) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+      ''' : ''}
+    })();
+  </script>''';
+}
+
+/// يحوّل عناصر overlayElements إلى JSON مبسّط يستهلكه سكربت الكشف أعلاه.
+String _overlayElementsJs(List<OverlayElement> elements) {
+  final items = elements.map((e) {
+    final typeStr = switch (e.type) {
+      OverlayElementType.text => 'text',
+      OverlayElementType.letters => 'letters',
+      OverlayElementType.image => 'image',
+    };
+    return '{'
+        'type:"$typeStr",'
+        'text:"${_jsEsc(e.text)}",'
+        'fontFamily:"${_jsEsc(e.fontFamily)}",'
+        'fontSize:${e.fontSize},'
+        'color:"${_toHex(e.colorValue)}",'
+        'shadow:${e.shadowEnabled},'
+        'shadowColor:"${_toHex(e.shadowColorValue)}",'
+        'shadowBlur:${e.shadowBlur},'
+        'flipH:${e.flipHorizontal},'
+        'flipV:${e.flipVertical},'
+        'image:${e.imagePath != null && e.imagePath!.isNotEmpty ? '"${_jsEsc(e.imagePath!)}"' : 'null'},'
+        'x:${e.positionX},y:${e.positionY},w:${e.widthFraction},rot:${e.rotationDegrees},opacity:${e.opacity},'
+        'delay:${e.startDelaySeconds},duration:${e.durationSeconds},'
+        'anim:"${e.animationType.name}"'
+        '}';
+  }).join(',');
+  return '[$items]';
+}
+
+/// -------- سكربت تأثير التساقط: يبني عناصر عشوائية (إيموجي أو صورة
+/// مخصصة) تتساقط باستمرار فوق كل المحتوى - مطابق لـ FallingParticles
+/// بفلاتر (count=14 افتراضياً)، مع تبسيط بسيط بحركة التمايل (Sway) عبر
+/// keyframes CSS جاهزة بدل حساب Sine كل فريم بـ JS (أخف بكثير بدون أي
+/// فرق بصري ملموس). يبدأ بعد تحميل الصفحة (deferred) عشان ما يبطّئ أول
+/// عرض. فاضي تماماً لو التأثير غير مفعّل بالتصميم. --------
+String _buildFallingScript(InvitationDraft draft, {required bool hasFalling}) {
+  if (!hasFalling) return '';
+  final duration = draft.fallingAnimationDurationSeconds;
+  final imagePath = (draft.fallingParticleImagePath ?? '').trim();
+  final useImage = imagePath.isNotEmpty;
+  final emojisJs = draft.fallingParticles.map((e) => '"${_jsEsc(e)}"').join(',');
+  return '''
+  <script>
+    window.addEventListener('load', function () {
+      var layer = document.getElementById('falling-layer');
+      if (!layer) return;
+      var emojis = [$emojisJs];
+      var useImage = $useImage;
+      var imagePath = "${_jsEsc(imagePath)}";
+      var baseDuration = $duration;
+      var count = 14;
+      for (var i = 0; i < count; i++) {
+        var span = document.createElement('span');
+        span.className = 'falling-particle';
+        var size = 16 + Math.random() * 14;
+        var dur = (baseDuration * (0.6 + Math.random() * 0.8)).toFixed(2);
+        var delay = (-Math.random() * baseDuration).toFixed(2);
+        span.style.left = (Math.random() * 100) + 'vw';
+        span.style.fontSize = size + 'px';
+        span.style.animationDuration = dur + 's, ' + (2 + Math.random() * 2).toFixed(2) + 's';
+        span.style.animationDelay = delay + 's, 0s';
+        if (useImage) {
+          var img = document.createElement('img');
+          img.src = imagePath;
+          img.style.width = size + 'px';
+          img.style.height = size + 'px';
+          span.appendChild(img);
+        } else if (emojis.length) {
+          span.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+        } else {
+          continue;
+        }
+        layer.appendChild(span);
+      }
+    });
+  </script>''';
+}
+
+/// -------- حركات الدخول عند السكرول: رسم الخط الزمني تدريجياً محطة تلو
+/// أخرى (قسم D) + لمعان عنوان RSVP مرة واحدة عند ظهوره - كلاهما يشتغل
+/// فقط أول مرة يدخل العنصر منطقة الرؤية (مطابق روحياً لـ
+/// _ProgramTimelineState._play بفلاتر)، عبر IntersectionObserver خفيف
+/// بدون أي مكتبة خارجية. --------
+String _buildScrollAnimationsScript(InvitationDraft draft) {
+  return '''
+  <script>
+    (function () {
+      if (!('IntersectionObserver' in window)) {
+        document.querySelectorAll('.timeline-dot, .timeline-line-fill, .timeline-card').forEach(function (el) {
+          el.classList.add('revealed');
+        });
+        document.querySelectorAll('.section-shell').forEach(function (el) { el.classList.add('revealed'); });
+        return;
+      }
+
+      // انبثاق كل بطاقة قسم (بما فيها RSVP) عند دخولها منطقة الرؤية أثناء
+      // السكرول - يشتغل مرة وحدة بس لكل قسم، والخلفية (لو موجودة) برّا
+      // هذا الـ observer فما تتأثر إطلاقاً - مطابق لـ buildSectionWidget.
+      var shellObserver = new IntersectionObserver(function (entries, obs) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('revealed');
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.15 });
+      document.querySelectorAll('.section-shell').forEach(function (el) { shellObserver.observe(el); });
+
+      function playTimeline(root) {
+        var dots = Array.prototype.slice.call(root.querySelectorAll('.timeline-dot'));
+        var lines = Array.prototype.slice.call(root.querySelectorAll('.timeline-line-fill'));
+        var cards = Array.prototype.slice.call(root.querySelectorAll('.timeline-card'));
+        var cardsByRow = Array.prototype.slice.call(root.querySelectorAll('.timeline-row')).map(function (row) {
+          return row.querySelector('.timeline-card');
+        });
+        var n = dots.length;
+        function revealStation(i) {
+          if (dots[i]) { dots[i].classList.add('revealed'); dots[i].classList.add('pulse'); }
+          if (cardsByRow[i]) cardsByRow[i].classList.add('revealed');
+        }
+        function go(i) {
+          if (i > 0 && lines[i - 1]) {
+            lines[i - 1].classList.add('revealed');
+            setTimeout(function () {
+              revealStation(i);
+              if (i < n - 1) setTimeout(function () { go(i + 1); }, 480);
+            }, 1000);
+          } else {
+            revealStation(0);
+            if (n > 1) setTimeout(function () { go(1); }, 480);
+          }
+        }
+        if (n > 0) go(0);
+      }
+
+      var timelineObserver = new IntersectionObserver(function (entries, obs) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            playTimeline(entry.target);
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.15 });
+      document.querySelectorAll('[data-animate="timeline"]').forEach(function (el) { timelineObserver.observe(el); });
+    })();
+  </script>''';
+}
+
+/// -------- سكربت RSVP + الأزرار العائمة/نافذة الهدايا (بنهاية الصفحة) --------
+String _buildRsvpAndFabScript(InvitationDraft draft) {
+  final rsvpConfig = draft.sections.where((s) => s.type == SectionType.rsvp);
+  final rsvpEnabled = rsvpConfig.isEmpty || rsvpConfig.first.enabled;
+  final hasGifts = (draft.giftAccountsText ?? '').trim().isNotEmpty;
+  final hasPdf = draft.showPdfButton;
+  if (!rsvpEnabled && !hasGifts && !hasPdf) return '';
+
+  final pdfScript = hasPdf
+      ? '''
+      window.__printPdf = function () { window.print(); };
+'''
+      : '';
+
+  final rsvpScript = rsvpEnabled
+      ? '''
+      var SB_URL = '${_jsEsc(SupabaseConfig.url)}';
+      var SB_KEY = '${_jsEsc(SupabaseConfig.anonKey)}';
+      var SLUG = '${_jsEsc(draft.slug ?? '')}';
+      var ALLOW_GUESTS = ${draft.rsvpAllowGuestCount};
+      var attending = null;
+      var guestCount = 1;
+      var savedRowId = null;
+      var storageKey = 'rsvp_' + SLUG;
+
+      // كشف تدريجي للحقول واحداً تلو الآخر بعد اختيار الحضور/الاعتذار -
+      // مطابق لتتابع الظهور بفلاتر (اسم -> هاتف -> [عدد الحضور] -> إرسال).
+      function __rsvpRevealSequence() {
+        var nameWrap = document.getElementById('rsvp-name-wrap');
+        var phoneWrap = document.getElementById('rsvp-phone-wrap');
+        var guestWrap = document.getElementById('rsvp-guest-row');
+        var submitWrap = document.getElementById('rsvp-submit-wrap');
+        [nameWrap, phoneWrap, guestWrap, submitWrap].forEach(function (el) {
+          if (el) el.classList.remove('reveal-in');
+        });
+        if (guestWrap) guestWrap.style.display = (attending && ALLOW_GUESTS) ? 'block' : 'none';
+        setTimeout(function () { if (nameWrap) nameWrap.classList.add('reveal-in'); }, 120);
+        setTimeout(function () { if (phoneWrap) phoneWrap.classList.add('reveal-in'); }, 280);
+        var submitDelay = 280;
+        if (attending && ALLOW_GUESTS) {
+          submitDelay = 440;
+          setTimeout(function () { if (guestWrap) guestWrap.classList.add('reveal-in'); }, submitDelay);
+        }
+        setTimeout(function () { if (submitWrap) submitWrap.classList.add('reveal-in'); }, submitDelay + 160);
+      }
+
+      window.__rsvpChoose = function (val) {
+        attending = val;
+        document.querySelectorAll('.rsvp-choice').forEach(function (b) {
+          b.classList.toggle('active', (b.dataset.value === 'yes') === val);
+        });
+        document.getElementById('rsvp-form').style.display = 'flex';
+        __rsvpRevealSequence();
+      };
+
+      window.__rsvpGuest = function (delta) {
+        var next = guestCount + delta;
+        if (next < 1 || next > 20) return;
+        guestCount = next;
+        document.getElementById('rsvp-guest-count').textContent = guestCount;
+      };
+
+      window.__rsvpEdit = function () {
+        document.getElementById('rsvp-saved').style.display = 'none';
+        document.getElementById('rsvp-choices').style.display = 'flex';
+        var saved = localStorage.getItem(storageKey);
+        if (saved) {
+          try {
+            var data = JSON.parse(saved);
+            document.getElementById('rsvp-name').value = data.name || '';
+            document.getElementById('rsvp-phone').value = data.phone || '';
+            if (data.guest_count) {
+              guestCount = data.guest_count;
+              var gc = document.getElementById('rsvp-guest-count');
+              if (gc) gc.textContent = guestCount;
+            }
+          } catch (e) {}
+        }
+        if (attending !== null) __rsvpChoose(attending);
+        else document.getElementById('rsvp-form').style.display = 'none';
+      };
+
+      // كونفيتي عند نجاح تأكيد الحضور - مطابق حرفياً لـ _RsvpSuccessView
+      // بفلاتر: 20 قطعة بنفس 4 ألوان (accent/ذهبي/أبيض/accent 60%)،
+      // بحجم عشوائي 5-10px، بمسار انفجار فيزيائي (زاوية للأعلى مركّزة
+      // حول 90° + عجلة جاذبية تسحبها للأسفل تدريجياً - نفس معادلة
+      // x=cos(angle)*speed*t, y=sin(angle)*speed*t + 0.5*g*t² بفلاتر
+      // بالضبط، محسوبة هنا عند نقطتين: منتصف المسار (apex) والنهاية).
+      function __rsvpConfetti() {
+        var host = document.getElementById('rsvp-confetti');
+        if (!host) return;
+        host.innerHTML = '';
+        var colors = ['var(--accent)', '#E9C46A', '#ffffff', '${_accentRgba(draft.primaryColorValue, 0.6)}'];
+        var g = 260;
+        for (var i = 0; i < 20; i++) {
+          var piece = document.createElement('span');
+          piece.className = 'confetti-piece';
+          var angle = (-Math.PI / 2) + (Math.random() - 0.5) * Math.PI * 0.9;
+          var speed = 90 + Math.random() * 80;
+          var size = 5 + Math.random() * 5;
+          var mt = 0.45, et = 1.0;
+          var mx = Math.cos(angle) * speed * mt;
+          var my = Math.sin(angle) * speed * mt + 0.5 * g * mt * mt;
+          var ex = Math.cos(angle) * speed * et;
+          var ey = Math.sin(angle) * speed * et + 0.5 * g * et * et;
+          piece.style.width = size + 'px';
+          piece.style.height = (size * 0.55) + 'px';
+          piece.style.setProperty('--mx', mx + 'px');
+          piece.style.setProperty('--my', my + 'px');
+          piece.style.setProperty('--cx', ex + 'px');
+          piece.style.setProperty('--cy', ey + 'px');
+          piece.style.setProperty('--cr', (Math.random() * 360) + 'deg');
+          piece.style.background = colors[i % colors.length];
+          piece.style.animationDelay = (Math.random() * 0.1) + 's';
+          host.appendChild(piece);
+        }
+      }
+
+      window.__rsvpSubmit = async function (ev) {
+        ev.preventDefault();
+        var btn = document.getElementById('rsvp-submit-btn');
+        var errBox = document.getElementById('rsvp-error');
+        errBox.style.display = 'none';
+        var name = document.getElementById('rsvp-name').value.trim();
+        var phone = document.getElementById('rsvp-phone').value.trim();
+        if (name.length < 2) {
+          errBox.textContent = 'اكتب اسمك كامل';
+          errBox.style.display = 'block';
+          return false;
+        }
+        if (phone.length < 7 || phone.length > 15 || !/^[0-9+\\s-]+\$/.test(phone)) {
+          errBox.textContent = 'تأكد من رقم الجوال';
+          errBox.style.display = 'block';
+          return false;
+        }
+        if (attending === null) {
+          errBox.textContent = 'اختر الحضور أو الاعتذار أولاً';
+          errBox.style.display = 'block';
+          return false;
+        }
+        btn.disabled = true;
+        btn.textContent = 'جاري الإرسال...';
+        try {
+          var invRes = await fetch(
+            SB_URL + '/rest/v1/invitations?select=id&slug=eq.' + encodeURIComponent(SLUG),
+            { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } }
+          );
+          if (!invRes.ok) {
+            var invErrText = await invRes.text();
+            console.error('RSVP: invitations lookup failed', invRes.status, invErrText);
+            throw new Error('lookup_failed');
+          }
+          var invRows = await invRes.json();
+          if (!invRows || !invRows.length) {
+            console.error('RSVP: no invitation row for slug', SLUG);
+            throw new Error('not_found');
+          }
+          var invitationId = invRows[0].id;
+          var newRowId = savedRowId || (window.crypto && crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + Math.random().toString(16).slice(2)));
+          var payload = {
+            invitation_id: invitationId,
+            attending: attending,
+            guest_count: (attending && ALLOW_GUESTS) ? guestCount : null,
+            guest_name: name,
+            guest_phone: phone
+          };
+          if (!savedRowId) payload.id = newRowId;
+          var url = SB_URL + '/rest/v1/rsvp_responses' + (savedRowId ? ('?id=eq.' + savedRowId) : '');
+          var res = await fetch(url, {
+            method: savedRowId ? 'PATCH' : 'POST',
+            headers: {
+              apikey: SB_KEY,
+              Authorization: 'Bearer ' + SB_KEY,
+              'Content-Type': 'application/json',
+              Prefer: 'return=minimal'
+            },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            var errText = await res.text();
+            console.error('RSVP: insert/update failed', res.status, errText);
+            throw new Error('write_failed');
+          }
+          savedRowId = newRowId;
+          localStorage.setItem(storageKey, JSON.stringify({
+            id: savedRowId, name: name, phone: phone, attending: attending, guest_count: payload.guest_count
+          }));
+          document.getElementById('rsvp-form').style.display = 'none';
+          document.getElementById('rsvp-choices').style.display = 'none';
+          var successBox = document.getElementById('rsvp-success');
+          successBox.style.display = 'flex';
+          successBox.classList.add('play');
+          __rsvpConfetti();
+          setTimeout(function () { __rsvpShowSaved(name, phone, attending, payload.guest_count); }, 2000);
+        } catch (err) {
+          // رسالة عربية بسيطة للزائر + تفاصيل تقنية بالـ Console فقط
+          // (F12 -> Console) عشان يسهل تشخيص سبب الفشل الحقيقي (RLS
+          // غالباً) بدل رسالة عامة ما تدل على شي.
+          console.error('RSVP submit error:', err);
+          errBox.textContent = 'تعذّر إرسال الرد، حاول مرة ثانية بعد شوي';
+          errBox.style.display = 'block';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'تأكيد الحضور';
+        }
+        return false;
+      };
+
+      window.__rsvpShowSaved = function (name, phone, isAttending, guestCountVal) {
+        var successBox = document.getElementById('rsvp-success');
+        successBox.style.display = 'none';
+        successBox.classList.remove('play');
+        document.getElementById('rsvp-saved-title').textContent = isAttending ? 'تم تأكيد حضورك' : 'تم استلام اعتذارك';
+        document.getElementById('rsvp-saved-name').textContent = name || '—';
+        document.getElementById('rsvp-saved-phone').textContent = phone || '—';
+        var guestRow = document.getElementById('rsvp-saved-guest-row');
+        if (isAttending && ALLOW_GUESTS && guestCountVal) {
+          guestRow.style.display = 'flex';
+          document.getElementById('rsvp-saved-guest').textContent = guestCountVal;
+        } else {
+          guestRow.style.display = 'none';
+        }
+        var savedBox = document.getElementById('rsvp-saved');
+        savedBox.style.display = 'flex';
+        savedBox.classList.add('play');
+      };
+
+      document.addEventListener('DOMContentLoaded', function () {
+        var saved = localStorage.getItem(storageKey);
+        if (!saved) return;
+        try {
+          var data = JSON.parse(saved);
+          savedRowId = data.id;
+          attending = data.attending;
+          guestCount = data.guest_count || 1;
+          document.getElementById('rsvp-choices').style.display = 'none';
+          document.getElementById('rsvp-form').style.display = 'none';
+          __rsvpShowSaved(data.name, data.phone, data.attending, data.guest_count);
+        } catch (e) {}
+      });
+'''
+      : '';
+
+  final giftsScript = hasGifts
+      ? '''
+      window.__openGifts = function () { document.getElementById('gifts-overlay').classList.add('open'); };
+      window.__closeGifts = function () { document.getElementById('gifts-overlay').classList.remove('open'); };
+      window.__copyGifts = async function () {
+        var text = document.getElementById('gifts-text-content').innerText;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (e) {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        var span = document.querySelector('#gifts-copy-btn span');
+        var original = span.textContent;
+        span.textContent = 'تم النسخ ✓';
+        setTimeout(function () { span.textContent = original; }, 1500);
+      };
+'''
+      : '';
+
+  return '''
+  <script>
+    (function () {
+$rsvpScript$giftsScript$pdfScript
+    })();
+  </script>''';
+}
+
+// أيقونات محطات البرنامج: تُختار تلقائياً من نص الوصف بنفس الكلمات
+// المفتاحية العربية المستخدمة بـ _iconForLabel بفلاتر بالضبط. ما فيه
+// تطابق يرجع null فتُعرض نقطة بيضاء بسيطة بمكانها (dot-plain بالـ CSS).
+String? _iconForProgramLabel(String label) {
+  if (label.contains('استقبال')) return _iconCelebration;
+  if (label.contains('زفة') || label.contains('عرس') || label.contains('زواج')) return _iconHeart;
+  if (label.contains('عشاء') || label.contains('غداء') || label.contains('طعام') || label.contains('أكل')) {
+    return _iconRestaurant;
+  }
+  if (label.contains('كيك') || label.contains('قص الكيك')) return _iconCake;
+  if (label.contains('هداي')) return _iconGift;
+  if (label.contains('ضياف') || label.contains('قهوة') || label.contains('شاي')) return _iconCafe;
+  if (label.contains('فقر') ||
+      label.contains('عرض') ||
+      label.contains('فرقة') ||
+      label.contains('موسيقى') ||
+      label.contains('غناء')) {
+    return _iconMusic;
+  }
+  return null;
+}
+
+const String _iconCelebration =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M4 20 9 9l6 6L4 20Z"/><path d="M13 4v3M17 3l1.5 2.5M20 7h-3"/></svg>';
+const String _iconHeart =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M12 20s-7-4.35-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 5c-2.5 4.65-9.5 9-9.5 9Z"/></svg>';
+const String _iconRestaurant =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M6 3v7a2 2 0 0 0 4 0V3M8 10v11M17 3c-1.5 0-3 2-3 5s1 5 3 5m0-10v16"/></svg>';
+const String _iconCake =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M4 21v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7Zm0 0h16M8 12V8m4 4V8m4 4V8M12 3v2M12 3c-.8 0-1.4-.7-1.2-1.5C11 1 12 0 12 0s1 1 .8 1.5C12.6 2.3 12.8 3 12 3Z"/></svg>';
+const String _iconGift =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M4 13h16M12 9v11M8 9c-1.7 0-3-1.3-3-3s1.3-3 3-3c1.9 0 4 3 4 3s2.1-3 4-3c1.7 0 3 1.3 3 3s-1.3 3-3 3"/></svg>';
+const String _iconCafe =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M4 9h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9Z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M7 3c-.7.6-.7 1.4 0 2M11 3c-.7.6-.7 1.4 0 2"/></svg>';
+const String _iconMusic =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+const String _iconCheckCircle =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5"/></svg>';
+// أيقونة "دردشة" عامة (Icons.chat بفلاتر - فقاعة كلام بسيطة) بدل شعار
+// واتساب الرسمي، عشان تطابق الأيقونة الفعلية المستخدمة بـ _WhatsappFab
+// بفلاتر بالضبط (اللون الأخضر المميز يبقى كافي للتعرّف البصري).
+const String _iconChat = '<svg viewBox="0 0 24 24" fill="currentColor">'
+    '<path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/></svg>';
+const String _iconCopy =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+// أيقونة زر PDF (Icons.picture_as_pdf) - مطابقة لأيقونة زر تصدير PDF بفلاتر.
+const String _iconPdf =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>'
+    '<path d="M9 15v-3h1.3a1 1 0 1 1 0 2H9m4-2v3m0-3h1.2a.8.8 0 0 1 .8.8v1.4a.8.8 0 0 1-.8.8H13m4-3h1.5M17 15v-3"/></svg>';
+// أيقونات اختيار RSVP (celebration/event_busy) - مطابقة لـ _RsvpChoiceCard.
+const String _iconCelebrationChoice = _iconCelebration;
+const String _iconEventBusy =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M9 15l6 6M15 15l-6 6"/></svg>';
+// تلميح الضغط لتشغيل الفيديو (Icons.play_arrow_rounded) وتلميح السكرول
+// (Icons.keyboard_arrow_down) فوق الغلاف - مطابقة لـ _TapHint/_ScrollHint.
+const String _iconPlay =
+    '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>';
+const String _iconChevronDown =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="m6 9 6 6 6-6"/></svg>';
+
+String _buildEventInfoCard({required String icon, required String label, required String value}) {
+  return '''
+  <div class="event-info-card">
+    <div class="info-icon">$icon</div>
+    <div class="info-text">
+      <div class="info-label">${_esc(label)}</div>
+      <div class="info-value">${_esc(value)}</div>
+    </div>
+  </div>''';
+}
+
+const String _iconLocation =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M12 22s7-7.58 7-12a7 7 0 1 0-14 0c0 4.42 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+const String _iconCalendar =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+const String _iconClock =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
+const String _iconMap =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="m9 20-6 2V6l6-2 6 2 6-2v16l-6 2-6-2Zm0 0V4m6 18V6"/></svg>';
+
+/// -------- خطوط "تصميم العنوان" (Dingbat Fonts) الخمسة - lib/models/
+/// title_design_fonts.dart - مستضافة عام على Supabase Storage (باكت
+/// text_design). @font-face يُضاف فقط لو الدعوة فعلاً تستخدم أحد هالخمسة
+/// (draft.titleDesignFontFamily) - ما نحمّل خط ما نحتاجه. --------
+const Map<String, String> _titleDesignFontUrls = {
+  'TitleDesignBasmala':
+  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignBasmala/Regular.ttf',
+  'TitleDesignShukr':
+  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignShukr/Regular.ttf',
+  'TitleDesignHanadi':
+  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignHanadi/Regular.ttf',
+  'TitleDesignSahabatMatar':
+  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignSahabatMatar/Regular.ttf',
+  'TitleDesignKholood':
+  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignKholood/Regular.ttf',
+};
+
+String _titleDesignFontFaceCss(InvitationDraft draft) {
+  final family = draft.titleDesignFontFamily;
+  if (family == null || family.isEmpty) return '';
+  final url = _titleDesignFontUrls[family];
+  if (url == null) return '';
+  return '''@font-face {
+      font-family: '$family';
+      src: url('$url') format('truetype');
+      font-display: swap;
+    }''';
+}
+
+/// -------- خطوط Google Fonts --------
+/// إصلاح: كانت السلة (requested) تجمع فقط خطوط الأسماء/العناوين/النص
+/// العام، وما تتضمن خطوط عناصر "الأحرف/العناصر المتحركة فوق الفيديو"
+/// (overlayElements) - فلو أحد هالعناصر يستخدم خط Google (مو خط محلي)،
+/// ما ينحقن له <link> إطلاقاً، والمتصفح يرجع صامتاً لـTajawal بغض النظر
+/// عن أي خط تم اختياره فعلياً - هذا بالضبط سبب "الخط ما يتغير" بهذا القسم.
+String _googleFontsLinkTag(InvitationDraft draft) {
+  final requested = {
+    draft.namesFontFamily,
+    draft.titlesFontFamily,
+    draft.bodyFontFamily,
+    ...draft.overlayElements.map((e) => e.fontFamily),
+    'Tajawal',
+  };
+  final googleFonts = requested.where((f) => AppFonts.availableGoogleFonts.contains(f)).toList();
+  if (googleFonts.isEmpty) return '';
+
+  final families = googleFonts.map((f) => 'family=${f.replaceAll(' ', '+')}:wght@400;600;700').join('&');
+  return '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+      '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+      '  <link href="https://fonts.googleapis.com/css2?$families&display=swap" rel="stylesheet">';
+}
+
+/// يحوّل مفتاح المحاذاة المحفوظ ('right'|'center'|'left'|'justify') لقيمة
+/// CSS مطابقة تماماً لـ_textAlignFromKey بملف detail_sections.dart بفلاتر -
+/// أي قيمة غير معروفة ترجع بأمان لـcenter بدل ما تكسر التنسيق.
+String _cssTextAlign(String key) {
+  switch (key) {
+    case 'right':
+      return 'right';
+    case 'left':
+      return 'left';
+    case 'justify':
+      return 'justify';
+    case 'center':
+    default:
+      return 'center';
+  }
+}
+
+String _cssFontStack(String fontFamily) {
+  if (AppFonts.availableGoogleFonts.contains(fontFamily) || AppFonts.localFontFamilies.contains(fontFamily)) {
+    return "'$fontFamily', 'Tajawal', sans-serif";
+  }
+  return "'Tajawal', sans-serif";
+}
+
+/// -------- خطوط محلية (Al-Awwal، Saudi، Haya... إلخ - انظر
+/// lib/theme/app_fonts.dart::localFontFamilies) --------
+/// هذي الخطوط رفعها المستخدم بنفسه وغير موجودة على Google Fonts إطلاقاً،
+/// وفلاتر يشحنها مرفقة بالتطبيق (pubspec.yaml). صفحة الـ HTML المُصدَّرة
+/// مستقلة تماماً (مرفوعة على Supabase Storage بدون أي علاقة بملفات
+/// التطبيق)، فلازم تُضمَّن بايتات الخط نفسها بداخل الصفحة (base64) وإلا
+/// المتصفح يرجع تلقائياً لخط افتراضي (Tajawal) وتختلف الخطوط عن التصميم
+/// الفعلي بفلاتر - هذا بالضبط سبب "عدم تشابه الخطوط" المُبلَّغ عنه.
+///
+/// نُضمِّن فقط الخط (أو الخطوط) المستخدمة فعلياً بهذي الدعوة بالذات
+/// (namesFontFamily/titlesFontFamily/bodyFontFamily) - مو كل الخطوط
+/// المحلية الـ25 دفعة وحدة، حتى يضل حجم صفحة الدعوة معقول.
+class _LocalFontFile {
+  final String asset;
+  final int weight;
+  final String style;
+  const _LocalFontFile(this.asset, this.weight, {this.style = 'normal'});
+}
+
+const Map<String, List<_LocalFontFile>> _localFontAssets = {
+  'Al-Awwal': [
+    _LocalFontFile('assets/fonts/Al-Awwal/Regular.ttf', 400),
+    _LocalFontFile('assets/fonts/Al-Awwal/Bold.ttf', 700),
+  ],
+  'Saudi': [
+    _LocalFontFile('assets/fonts/Saudi/Regular.ttf', 400),
+    _LocalFontFile('assets/fonts/Saudi/Bold.ttf', 700),
+  ],
+  'Ah Manal': [
+    _LocalFontFile('assets/fonts/Ah Manal/Light.ttf', 300),
+    _LocalFontFile('assets/fonts/Ah Manal/Medium.ttf', 500),
+    _LocalFontFile('assets/fonts/Ah Manal/Bold.ttf', 700),
+    _LocalFontFile('assets/fonts/Ah Manal/Black.ttf', 900),
+  ],
+  'Haya': [
+    _LocalFontFile('assets/fonts/Haya/Thin.otf', 100),
+    _LocalFontFile('assets/fonts/Haya/Regular.otf', 400),
+    _LocalFontFile('assets/fonts/Haya/Bold.otf', 700),
+    _LocalFontFile('assets/fonts/Haya/ExtraBold.otf', 800),
+    _LocalFontFile('assets/fonts/Haya/Black.otf', 900),
+  ],
+  'Lafeef': [
+    _LocalFontFile('assets/fonts/Lafeef/Air.otf', 200),
+    _LocalFontFile('assets/fonts/Lafeef/Light.otf', 300),
+    _LocalFontFile('assets/fonts/Lafeef/Regular.otf', 400),
+    _LocalFontFile('assets/fonts/Lafeef/Bold.otf', 700),
+    _LocalFontFile('assets/fonts/Lafeef/Fat.otf', 900),
+  ],
+  'Zaatar': [
+    _LocalFontFile('assets/fonts/Zaatar/Regular.otf', 400),
+    _LocalFontFile('assets/fonts/Zaatar/Bold.otf', 700),
+    _LocalFontFile('assets/fonts/Zaatar/Black.otf', 900),
+  ],
+  'Al-Mohanad': [
+    _LocalFontFile('assets/fonts/Al-Mohanad/Regular.ttf', 400),
+    _LocalFontFile('assets/fonts/Al-Mohanad/Bold.ttf', 700),
+  ],
+  'Amoshref Naskh': [_LocalFontFile('assets/fonts/Amoshref Naskh/Regular.ttf', 400)],
+  'Amoshref Thuluth': [_LocalFontFile('assets/fonts/Amoshref Thuluth/Regular.ttf', 400)],
+  'Tharwat Emara Ruqaa': [_LocalFontFile('assets/fonts/Tharwat Emara Ruqaa/Regular.ttf', 400)],
+  'Decotype Thuluth': [_LocalFontFile('assets/fonts/Decotype Thuluth/Regular.ttf', 400)],
+  'MJ King': [_LocalFontFile('assets/fonts/MJ King/Regular.ttf', 400)],
+  'MJ Ramollah': [_LocalFontFile('assets/fonts/MJ Ramollah/Regular.ttf', 400)],
+  'Alarabiya': [_LocalFontFile('assets/fonts/Alarabiya/Regular.ttf', 400)],
+  'Dima Naskh': [_LocalFontFile('assets/fonts/Dima Naskh/Regular.ttf', 400)],
+  'NT Panorama Naskh': [_LocalFontFile('assets/fonts/NT Panorama Naskh/Regular.otf', 400)],
+  'Dima Shekasteh': [_LocalFontFile('assets/fonts/Dima Shekasteh/Regular.ttf', 400)],
+  'B-Kidnap': [_LocalFontFile('assets/fonts/B-Kidnap/Regular.ttf', 400)],
+  'Typokar': [_LocalFontFile('assets/fonts/Typokar/Regular.ttf', 400)],
+  'Alkhansaa': [_LocalFontFile('assets/fonts/Alkhansaa/Regular.ttf', 400)],
+  'Alyamani': [_LocalFontFile('assets/fonts/Alyamani/Regular.otf', 400)],
+  'Maraya': [_LocalFontFile('assets/fonts/Maraya/Regular.otf', 400)],
+  'Nihaya': [_LocalFontFile('assets/fonts/Nihaya/Regular.otf', 400)],
+  'Safwan': [_LocalFontFile('assets/fonts/Safwan/Regular.otf', 400)],
+  'Thaher': [_LocalFontFile('assets/fonts/Thaher/Regular.otf', 400)],
+  'SirajLetters': [_LocalFontFile('assets/fonts/SirajLetters/Regular.ttf', 400)],
+  // خطوط "الأحرف" الإضافية (مونوغرام) - تدعم العربي والإنجليزي معاً
+  'SirajLetters2': [_LocalFontFile('assets/fonts/SirajLetters2/Regular.ttf', 400)],
+  'SirajLetters3': [_LocalFontFile('assets/fonts/SirajLetters3/Regular.ttf', 400)],
+
+  // -------- إصلاح: الخطوط التالية مسجَّلة بـpubspec.yaml (فتظهر صح
+  // بالفلاتر) لكنها كانت ناقصة من هذا الجدول، فتصدير HTML كان يتجاهلها
+  // بصمت (usedFamilies.where(_localFontAssets.containsKey)) ويرجع
+  // للخط الاحتياطي Tajawal - هذا بالضبط سبب اختلاف الخط بين التصميم
+  // والصفحة المنشورة. --------
+  'Shafigh Bakh Thin': [_LocalFontFile('assets/fonts/Shafigh Bakh Thin/Regular.ttf', 400)],
+  'Al Qassam': [
+    _LocalFontFile('assets/fonts/Al Qassam/Regular.ttf', 400),
+    _LocalFontFile('assets/fonts/Al Qassam/Bold.ttf', 700),
+    _LocalFontFile('assets/fonts/Al Qassam/Extended.ttf', 800),
+  ],
+  'Etab Plus': [_LocalFontFile('assets/fonts/Etab Plus/Regular.ttf', 400)],
+  'Medad Sony': [_LocalFontFile('assets/fonts/Medad Sony/Regular.ttf', 400)],
+  'Ping AR': [
+    _LocalFontFile('assets/fonts/Ping AR/Bold.otf', 700),
+    _LocalFontFile('assets/fonts/Ping AR/Black.otf', 900),
+  ],
+  'Qahwa Arabic': [
+    _LocalFontFile('assets/fonts/Qahwa Arabic/Bold.otf', 700),
+    _LocalFontFile('assets/fonts/Qahwa Arabic/Black.otf', 900),
+  ],
+  'Mocha Yemen': [_LocalFontFile('assets/fonts/Mocha Yemen/Regular.otf', 400)],
+  'Zain PC': [_LocalFontFile('assets/fonts/Zain PC/Regular.ttf', 400)],
+  'Zain PC V2': [_LocalFontFile('assets/fonts/Zain PC V2/Regular.ttf', 400)],
+  'Diwan Thuluth': [_LocalFontFile('assets/fonts/Diwan Thuluth/Regular.ttf', 400)],
+  'MCS Diwan Jaly': [_LocalFontFile('assets/fonts/MCS Diwan Jaly/Regular.ttf', 400)],
+  'Ma3shooqi': [_LocalFontFile('assets/fonts/Ma3shooqi/Regular.otf', 400)],
+  'Sahlab': [_LocalFontFile('assets/fonts/Sahlab/Regular.otf', 400)],
+  'Ara Etab Al Monee': [
+    _LocalFontFile('assets/fonts/Ara Etab Al Monee/Medium.otf', 500),
+    _LocalFontFile('assets/fonts/Ara Etab Al Monee/Bold.otf', 700),
+  ],
+  'Aref Ruqaa Swashes': [_LocalFontFile('assets/fonts/Aref Ruqaa Swashes/Bold.ttf', 700)],
+  'Lifta Swash': [_LocalFontFile('assets/fonts/Lifta Swash/Regular.otf', 400)],
+  'Mohawla': [_LocalFontFile('assets/fonts/Mohawla/Regular.otf', 400)],
+  'Bushra': [_LocalFontFile('assets/fonts/Bushra/Medium.otf', 500)],
+  'Sahara': [_LocalFontFile('assets/fonts/Sahara/Bold.otf', 700)],
+  'Thick Naskh Swash': [_LocalFontFile('assets/fonts/Thick Naskh Swash/Regular.otf', 400)],
+  'AZ Topaz': [_LocalFontFile('assets/fonts/AZ Topaz/Regular.ttf', 400)],
+  'Azahar': [
+    _LocalFontFile('assets/fonts/Azahar/Regular.ttf', 400),
+    _LocalFontFile('assets/fonts/Azahar/Black.ttf', 900),
+  ],
+  'Azahar Display': [
+    _LocalFontFile('assets/fonts/Azahar Display/Regular.otf', 400),
+    _LocalFontFile('assets/fonts/Azahar Display/Bold.otf', 700),
+  ],
+  'Amira Typo': [_LocalFontFile('assets/fonts/Amira Typo/Regular.ttf', 400)],
+  'Tajarib Taweel': [
+    _LocalFontFile('assets/fonts/Tajarib Taweel/Regular.otf', 400),
+    _LocalFontFile('assets/fonts/Tajarib Taweel/Medium.otf', 500),
+    _LocalFontFile('assets/fonts/Tajarib Taweel/Bold.otf', 700),
+  ],
+  'Ghadim': [_LocalFontFile('assets/fonts/Ghadim/Regular.ttf', 400)],
+  'Lama': [_LocalFontFile('assets/fonts/Lama/Regular.ttf', 400)],
+  'Medad Pronz': [_LocalFontFile('assets/fonts/Medad Pronz/Regular.ttf', 400)],
+  'Metras': [_LocalFontFile('assets/fonts/Metras/Bold.ttf', 700)],
+  'NaN SuperX Serif': [_LocalFontFile('assets/fonts/NaN SuperX Serif/Bold.ttf', 700)],
+  'R Mohammed': [
+    _LocalFontFile('assets/fonts/R Mohammed/Italic.otf', 400, style: 'italic'),
+    _LocalFontFile('assets/fonts/R Mohammed/Bold.otf', 700),
+    _LocalFontFile('assets/fonts/R Mohammed/BlackExtra.otf', 900),
+  ],
+  'Lustouus': [_LocalFontFile('assets/fonts/Lustouus/Bold.otf', 700)],
+  'Sultan Display': [
+    _LocalFontFile('assets/fonts/Sultan Display/Regular.ttf', 400),
+    _LocalFontFile('assets/fonts/Sultan Display/Italic.ttf', 400, style: 'italic'),
+  ],
+  'Tafran Geometric': [_LocalFontFile('assets/fonts/Tafran Geometric/Regular.otf', 400)],
+  'The Originals': [_LocalFontFile('assets/fonts/The Originals/Regular.ttf', 400)],
+  'Zeyada Arabic': [_LocalFontFile('assets/fonts/Zeyada Arabic/Regular.ttf', 400)],
+  'Zeyada Arabic Condensed': [_LocalFontFile('assets/fonts/Zeyada Arabic Condensed/Regular.otf', 400)],
+  'Bree Arabic': [_LocalFontFile('assets/fonts/Bree Arabic/Regular.otf', 400)],
+  'Cairo Stories and Tales': [_LocalFontFile('assets/fonts/Cairo Stories and Tales/Regular.ttf', 400)],
+  'InstaArabi': [_LocalFontFile('assets/fonts/InstaArabi/Regular.ttf', 400)],
+  'Zain Tufuli': [_LocalFontFile('assets/fonts/Zain Tufuli/Regular.ttf', 400)],
+};
+
+Future<String> _localFontFacesCss(InvitationDraft draft) async {
+  final usedFamilies = {
+    draft.namesFontFamily,
+    draft.titlesFontFamily,
+    draft.bodyFontFamily,
+    ...draft.overlayElements.map((e) => e.fontFamily),
+  }.where((f) => _localFontAssets.containsKey(f)).toSet();
+  if (usedFamilies.isEmpty) return '';
+
+  final blocks = <String>[];
+  for (final family in usedFamilies) {
+    for (final file in _localFontAssets[family]!) {
+      try {
+        final data = await rootBundle.load(file.asset);
+        final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+        final b64 = base64Encode(bytes);
+        final format = file.asset.toLowerCase().endsWith('.otf') ? 'opentype' : 'truetype';
+        final mime = format == 'opentype' ? 'font/otf' : 'font/ttf';
+        blocks.add('''@font-face {
+      font-family: '$family';
+      src: url('data:$mime;base64,$b64') format('$format');
+      font-weight: ${file.weight};
+      font-style: ${file.style};
+      font-display: swap;
+    }''');
+      } catch (_) {
+        // لو تعذّر تحميل ملف الخط (نادراً) نتجاهله بدل ما نكسر تصدير
+        // الصفحة كاملة - باقي الخطوط تكمل عملها طبيعي.
+      }
+    }
+  }
+  return blocks.join('\n    ');
+}
+
+String _toHex(int colorValue) {
+  final rgb = colorValue & 0xFFFFFF;
+  return '#${rgb.toRadixString(16).padLeft(6, '0')}';
+}
+
+String _accentRgba(int colorValue, double opacity) {
+  final rgb = colorValue & 0xFFFFFF;
+  final r = (rgb >> 16) & 0xFF;
+  final g = (rgb >> 8) & 0xFF;
+  final b = rgb & 0xFF;
+  return 'rgba($r, $g, $b, $opacity)';
+}
+
+String _jsEsc(String input) {
+  return input.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n').replaceAll('"', '\\"');
+}
+
+String _esc(String input) {
+  return input
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+}

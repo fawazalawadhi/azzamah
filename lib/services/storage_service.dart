@@ -1,5 +1,8 @@
 import 'dart:typed_data';
+import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 import 'package:uuid/uuid.dart';
 import 'supabase_config.dart';
 
@@ -27,6 +30,111 @@ class StorageService {
     return _upload(bucket: bucket, bytes: bytes, originalName: originalName);
   }
 
+  /// نطاق الـCDN (Cloudflare Worker) اللي يقف أمام باكتات الصور/الفيديو/
+  /// الصوت العامة (راجع cdn-worker/README.md) - يقلل زمن الاستجابة لزوار
+  /// اليمن عبر التخزين المؤقت على حافة شبكة Cloudflare بدل الاتصال
+  /// المباشر بمركز بيانات Supabase. **يتطلب ربط DNS + نشر الـWorker يدويًا
+  /// من لوحة Cloudflare أولًا (راجع الملف) قبل تفعيل السطر التالي.**
+  static const bool _cdnEnabled = false;
+  static const String _cdnDomain = 'cdn.azzamah.com';
+
+  /// يبني الرابط العام النهائي لملف مرفوع - عبر الـCDN لو مفعّل، أو رابط
+  /// Supabase المباشر كما كان قبل المرحلة 3 لو لسّه ما اتفعّل.
+  static String _publicUrl(String bucket, String path) {
+    if (_cdnEnabled) return 'https://$_cdnDomain/$bucket/$path';
+    return supabase.storage.from(bucket).getPublicUrl(path);
+  }
+
+  /// يرفع صفحة HTML مصدّرة باسم ملف صريح = الـ slug (مو UUID عشوائي)،
+  /// عشان Cloudflare Worker (invitation-proxy) يقدر يلقى الملف مباشرة من
+  /// الرابط العام لما يوصله زائر بـ /<slug>. لازم يُستخدم فقط مع bucket
+  /// invitations-html.
+  static Future<String> uploadHtmlBySlug(Uint8List bytes, String slug) async {
+    const bucket = 'invitations-html';
+    final path = '$slug.html';
+    await supabase.storage.from(bucket).uploadBinary(
+      path,
+      bytes,
+      fileOptions: const FileOptions(contentType: 'text/html; charset=utf-8', upsert: true),
+    );
+    return supabase.storage.from(bucket).getPublicUrl(path);
+  }
+
+  /// يولّد نسخة مصغّرة (بعرض [maxWidth] بكسل، الافتراضي 480 - يكفي تماماً
+  /// لبطاقة بمعرض القوالب) من صورة أصلية موجودة أصلاً كرابط عام (وليست
+  /// بايتات بالذاكرة - الغلاف يترفع بمساره العادي وقت التصميم، فهنا فقط
+  /// نعالج نسخة إضافية منه للعرض المصغّر)، ويرفعها لنفس الـ [bucket]
+  /// كملف جديد، ويرجع رابطها العام.
+  ///
+  /// **ملاحظة WebP:** مكتبة image (Dart خالص، تشتغل على الويب) تدعم كتابة
+  /// WebP بصيغة lossless فقط - حجمها لصورة فوتوغرافية كبير مقارنة بـJPEG
+  /// بجودة مضغوطة. فبدل WebP lossless (يلغي فايدة الضغط الأساسية)، نستخدم
+  /// JPEG بجودة 80% بعد التصغير - يعطي نفس الفايدة الفعلية (ملف أصغر
+  /// بكثير من الأصل) بحجم أوثق وتوافق أشمل.
+  static Future<String> generateAndUploadThumbnail(
+    String sourceImageUrl, {
+    int maxWidth = 480,
+    String bucket = 'covers',
+  }) async {
+    final response = await http.get(Uri.parse(sourceImageUrl));
+    if (response.statusCode != 200) {
+      throw Exception('تعذّر تحميل الصورة الأصلية لتوليد المصغّرة (كود ${response.statusCode}).');
+    }
+
+    final decoded = img.decodeImage(response.bodyBytes);
+    if (decoded == null) {
+      throw Exception('تعذّر قراءة صيغة الصورة لتوليد المصغّرة.');
+    }
+
+    // لا نكبّر صورة أصغر أصلاً من maxWidth - نعيد ترميزها فقط بجودة مضغوطة.
+    final resized = decoded.width > maxWidth ? img.copyResize(decoded, width: maxWidth) : decoded;
+    final jpgBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 80));
+
+    final path = '${_uuid.v4()}_thumb.jpg';
+    await supabase.storage.from(bucket).uploadBinary(
+      path,
+      jpgBytes,
+      fileOptions: const FileOptions(
+        contentType: 'image/jpeg',
+        upsert: true,
+        cacheControl: '31536000',
+      ),
+    );
+    return _publicUrl(bucket, path);
+  }
+
+  /// الرابط النهائي اللي يوصل للضيف - يفتح ملف الـ HTML الثابت مباشرة عبر
+  /// Cloudflare Worker (invite.azzamah.com)، بدون أي تحميل لتطبيق فلاتر.
+  /// هذا هو الرابط الوحيد اللي لازم يُعرض/يُرسل للضيوف من الآن (القسم ٦).
+  static String guestUrlForSlug(String slug) => 'https://invite.azzamah.com/$slug';
+  // الحذف
+  static Future<void> deletePublicUrl(
+      String publicUrl, {
+        required String bucket,
+      }) async {
+    if (publicUrl.isEmpty) return;
+
+    final uri = Uri.parse(publicUrl);
+
+    // رابط عبر الـCDN (cdn.azzamah.com/<bucket>/<path>) - المسار كامل بعد
+    // اسم الباكت مباشرة، بدون segment "public" (خاص بصيغة رابط Supabase
+    // المباشر فقط). لازم نميّز الحالتين وإلا الحذف يفشل بصمت لكل ملف
+    // مرفوع بعد تفعيل الـCDN (المرحلة 3) - يترك ملفات يتيمة بالمخزن.
+    if (_cdnEnabled && uri.host == _cdnDomain) {
+      if (uri.pathSegments.length < 2) return;
+      final path = uri.pathSegments.sublist(1).join('/');
+      await supabase.storage.from(bucket).remove([path]);
+      return;
+    }
+
+    final index = uri.pathSegments.indexOf('public');
+    if (index == -1) return;
+
+    final path = uri.pathSegments.sublist(index + 2).join('/');
+
+    await supabase.storage.from(bucket).remove([path]);
+  }
+
   /// امتدادات مسموحة وحجم أقصى (بالبايت) لكل bucket، لمنع رفع أي نوع/حجم ملف
   /// بلا قيود لمخزن عام (كان بلا أي تحقق سابقاً).
   static const Map<String, List<String>> _allowedExtensions = {
@@ -36,9 +144,29 @@ class StorageService {
   };
 
   static const Map<String, int> _maxBytes = {
-    'covers': 8 * 1024 * 1024, // 8MB
-    'videos': 100 * 1024 * 1024, // 100MB
-    'audio': 20 * 1024 * 1024, // 20MB
+    'covers': 3 * 1024 * 1024, // 3MB
+    'videos': 15 * 1024 * 1024, // 15MB
+    'audio': 8 * 1024 * 1024, // 8MB
+  };
+
+  /// خرائط نوع المحتوى (Content-Type) الصريح لكل امتداد - بدونها Supabase
+  /// يخزّن الملف بنوع عام (application/octet-stream) والمتصفح يعرض كود
+  /// HTML كنص خام بدل ما "يشغّله" كصفحة فعلية.
+  static const Map<String, String> _contentTypes = {
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'webp': 'image/webp',
+    'gif': 'image/gif',
+    'mp4': 'video/mp4',
+    'mov': 'video/quicktime',
+    'webm': 'video/webm',
+    'mp3': 'audio/mpeg',
+    'wav': 'audio/wav',
+    'm4a': 'audio/mp4',
+    'aac': 'audio/aac',
+    'ogg': 'audio/ogg',
+    'html': 'text/html; charset=utf-8',
   };
 
   static Future<String> _upload({
@@ -60,7 +188,21 @@ class StorageService {
     }
 
     final path = '${_uuid.v4()}.$ext';
-    await supabase.storage.from(bucket).uploadBinary(path, bytes);
-    return supabase.storage.from(bucket).getPublicUrl(path);
+    await supabase.storage.from(bucket).uploadBinary(
+      path,
+      bytes,
+      // cacheControl بسنة كاملة (31536000 ثانية): كل ملف يترفع باسم UUID
+      // فريد ولا يتغيّر محتواه أبداً بعد الرفع - فآمن تماماً نخلي المتصفح/
+      // الـ CDN يكاشونه طويل بدل ما يعيدون تحميله بكل زيارة. هذا وحده
+      // يغطي أغلب فجوة "التوفير المقدَّر من التخزين المؤقت" اللي رصدها
+      // تقرير PageSpeed (~3.9 ميجابايت) - كانت الملفات تترفع بدون أي رأس
+      // Cache-Control صريح فترجع لإعداد Supabase الافتراضي القصير.
+      fileOptions: FileOptions(
+        contentType: _contentTypes[ext],
+        upsert: true,
+        cacheControl: '31536000',
+      ),
+    );
+    return _publicUrl(bucket, path);
   }
 }
