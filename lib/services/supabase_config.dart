@@ -7,9 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// - url: قيمة "Project URL"
 /// - anonKey: قيمة "anon public" من API Keys
 class SupabaseConfig {
-  static const String url = 'https://knylweqttumsbxzadaam.supabase.co';
+  static const String url = 'https://sayhaiiirpecqioxhcke.supabase.co';
   static const String anonKey =
-      'sb_publishable_9UkmoKZxLgByIolOOau6bg_9ppW6oqP';
+      'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
 
   /// يُستدعى مرة وحدة عند إقلاع التطبيق (من main.dart)
   static Future<void> initialize() async {

@@ -2107,15 +2107,15 @@ const String _iconMap =
 /// (draft.titleDesignFontFamily) - ما نحمّل خط ما نحتاجه. --------
 const Map<String, String> _titleDesignFontUrls = {
   'TitleDesignBasmala':
-  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignBasmala/Regular.ttf',
+  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignBasmala/Regular.ttf',
   'TitleDesignShukr':
-  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignShukr/Regular.ttf',
+  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignShukr/Regular.ttf',
   'TitleDesignHanadi':
-  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignHanadi/Regular.ttf',
+  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignHanadi/Regular.ttf',
   'TitleDesignSahabatMatar':
-  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignSahabatMatar/Regular.ttf',
+  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignSahabatMatar/Regular.ttf',
   'TitleDesignKholood':
-  'https://knylweqttumsbxzadaam.supabase.co/storage/v1/object/public/text_design/TitleDesignKholood/Regular.ttf',
+  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignKholood/Regular.ttf',
 };
 
 String _titleDesignFontFaceCss(InvitationDraft draft) {
