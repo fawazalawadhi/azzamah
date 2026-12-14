@@ -1,0 +1,271 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import '../services/supabase_config.dart';
+import '../theme/app_theme.dart';
+
+/// شاشة "الردود" — يفتحها صاحب الدعوة (بعد النشر) ليشوف مين أكّد حضوره ومين
+/// اعتذر، وعدد المرافقين الإجمالي. تعتمد على سياسة RLS "owner can view rsvp"
+/// الموجودة أصلاً بـ schema.sql، فما فيه حاجة لأي تعديل بقاعدة البيانات.
+class RsvpResponsesScreen extends StatefulWidget {
+  final String slug;
+  const RsvpResponsesScreen({super.key, required this.slug});
+
+  @override
+  State<RsvpResponsesScreen> createState() => _RsvpResponsesScreenState();
+}
+
+class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
+  bool _loading = true;
+  String? _errorMessage;
+  List<Map<String, dynamic>> _responses = [];
+  int _totalResponses = 0; // العدد الحقيقي الكامل (كل الردود تُقبل دائماً بدون حد)
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+    try {
+      // أول شي نجيب معرّف الدعوة (id) من الـ slug، لأن جدول الردود مربوط بـ
+      // invitation_id (uuid) مو بالـ slug مباشرة.
+      final invitationRow = await supabase.from('invitations').select('id').eq('slug', widget.slug).maybeSingle();
+
+      if (invitationRow == null) {
+        if (!mounted) return;
+        setState(() {
+          _errorMessage = 'ما لقينا هذي الدعوة (تأكد إن الرابط صحيح).';
+          _loading = false;
+        });
+        return;
+      }
+
+      final invitationId = invitationRow['id'] as String;
+
+      // 🆕 نستخدم دالة تحترم حد باقة صاحب الحساب (بند 5.1/5.6) بدل
+      // القراءة المباشرة - كل الردود مخزّنة دائماً بدون حد، هذي فقط
+      // تتحكم بكم رد يظهر بلوحة العميل حسب باقته.
+      final rows = await supabase.rpc('get_rsvp_responses_for_owner', params: {
+        'p_invitation_id': invitationId,
+      }) as List;
+
+      if (!mounted) return;
+      final cast = rows.cast<Map<String, dynamic>>();
+      setState(() {
+        _responses = cast;
+        _totalResponses = cast.isNotEmpty ? (cast.first['total_responses'] as num).toInt() : 0;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        // نعرض تفاصيل الخطأ الفعلية (بدل رسالة عامة) عشان تقدر تشخّص السبب
+        // بسرعة لو تكرر المشكلة مستقبلاً (غالباً صلاحيات RLS بقاعدة البيانات).
+        _errorMessage = 'تعذّر تحميل الردود:\n$e';
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final attendingCount = _responses.where((r) => r['attending'] == true).length;
+    final declinedCount = _responses.where((r) => r['attending'] == false).length;
+    final totalGuests = _responses
+        .where((r) => r['attending'] == true)
+        .fold<int>(0, (sum, r) => sum + ((r['guest_count'] as int?) ?? 1));
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('ردود الحضور')),
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppColors.softGradient),
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+            ? Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_errorMessage!, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                OutlinedButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+              ],
+            ),
+          ),
+        )
+            : RefreshIndicator(
+          onRefresh: _load,
+          child: _responses.isEmpty
+              ? ListView(
+            children: const [
+              SizedBox(height: 120),
+              Center(child: Text('ما وصلت أي ردود لسه.')),
+            ],
+          )
+              : ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _SummaryRow(attending: attendingCount, declined: declinedCount, totalGuests: totalGuests),
+              if (_totalResponses > _responses.length) ...[
+                const SizedBox(height: 12),
+                _HiddenResponsesBanner(hiddenCount: _totalResponses - _responses.length),
+              ],
+              const SizedBox(height: 16),
+              for (final r in _responses) _ResponseTile(response: r),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// يظهر لما عدد الردود الحقيقي أكبر من حد باقة صاحب الحساب - كل الردود
+/// مخزّنة وآمنة، بس ما تظهر هنا لحد ما يترقّى (بند 5.1: أقوى محفّز
+/// ترقية بالمنتج، لأن العميل يشوف بعينه إنه عنده بيانات ضيوف حقيقية
+/// ما يقدر يديرها).
+class _HiddenResponsesBanner extends StatelessWidget {
+  final int hiddenCount;
+  const _HiddenResponsesBanner({required this.hiddenCount});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.pinkDeep.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.pinkDeep.withOpacity(0.4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline, color: AppColors.pinkDeep, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'عندك $hiddenCount رد إضافي وصلوا فعلاً ومحفوظين بأمان، بس محتاج ترقية الباقة عشان تشوفهم وتديرهم.',
+              style: const TextStyle(fontSize: 12.5, color: AppColors.textDark, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  final int attending;
+  final int declined;
+  final int totalGuests;
+  const _SummaryRow({required this.attending, required this.declined, required this.totalGuests});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: _SummaryCard(label: 'سيحضرون', value: '$attending', color: AppColors.blueDeep)),
+        const SizedBox(width: 10),
+        Expanded(child: _SummaryCard(label: 'اعتذروا', value: '$declined', color: Colors.grey)),
+        const SizedBox(width: 10),
+        Expanded(child: _SummaryCard(label: 'إجمالي الضيوف', value: '$totalGuests', color: AppColors.pinkDeep)),
+      ],
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+  const _SummaryCard({required this.label, required this.value, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+        child: Column(
+          children: [
+            Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
+            const SizedBox(height: 4),
+            Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ResponseTile extends StatelessWidget {
+  final Map<String, dynamic> response;
+  const _ResponseTile({required this.response});
+
+  @override
+  Widget build(BuildContext context) {
+    final attending = response['attending'] == true;
+    final guestCount = response['guest_count'] as int?;
+    final guestName = (response['guest_name'] as String?)?.trim();
+    final guestPhone = (response['guest_phone'] as String?)?.trim();
+    final createdAt = DateTime.tryParse(response['created_at']?.toString() ?? '');
+
+    final statusText = attending ? 'سيحضر' : 'اعتذر';
+    final hasName = guestName != null && guestName.isNotEmpty;
+    final hasPhone = guestPhone != null && guestPhone.isNotEmpty;
+    final statusLineParts = <String>[
+      statusText,
+      if (attending && guestCount != null) 'عدد المرافقين: $guestCount',
+    ];
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: Icon(
+          attending ? Icons.check_circle_outline : Icons.cancel_outlined,
+          color: attending ? AppColors.blueDeep : Colors.grey,
+        ),
+        title: Text(hasName ? guestName : statusText),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(statusLineParts.join(' • ')),
+            if (hasPhone)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(guestPhone, style: const TextStyle(fontSize: 12)),
+                    const SizedBox(width: 4),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: guestPhone));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('تم نسخ الرقم')),
+                        );
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.copy_rounded, size: 14, color: Colors.grey),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        trailing: createdAt != null ? Text(DateFormat('d MMM، h:mm a', 'ar').format(createdAt), style: const TextStyle(fontSize: 11, color: Colors.grey)) : null,
+      ),
+    );
+  }
+}

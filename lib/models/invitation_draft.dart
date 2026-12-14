@@ -2,46 +2,87 @@ import 'event_category.dart';
 import 'gallery_layout.dart';
 import 'overlay_element.dart';
 import 'invitation_section.dart';
+import 'program_item.dart';
 
 /// يمثّل مسودة الدعوة كاملة أثناء التصميم: من صورة الغلاف إلى كل قسم
 /// من أقسام صفحة التفاصيل. هذا الكائن بالكامل يُبث لحظياً لشاشة المعاينة
 /// عبر DesignProvider، وهو نفسه اللي يُحفظ كـ"لقطة كاملة" عند حفظ التصميم كقالب.
+///
+/// البنية مبنية على 6 أقسام مدمجة (A-F) + تأكيد الحضور (بدل 15 قسم صغير
+/// منفصل قديماً) - انظر lib/models/invitation_section.dart لشرح كل قسم.
 class InvitationDraft {
   // -------- الغلاف (قبل الكشف) --------
   String titleText; // مثال: "أحمد و سارة" أو "بشرى مولود"
+
+  // -------- تصميم زخرفي جاهز للعنوان الرئيسي (بديل عن titleText) --------
+  // لو الاثنين معبّيين، titleDesignFontFamily/titleDesignChar لهم الأولوية
+  // بالعرض (انظر lib/models/title_design_fonts.dart لشرح الفكرة كاملة).
+  String? titleDesignFontFamily;
+  String? titleDesignChar;
+  // حجم خط تصميم العنوان الزخرفي (بعض التصاميم بالمعرض تطلع صغيرة عن
+  // غيرها بنفس الحجم الافتراضي، فهذا يسمح بالتكبير/التصغير يدوياً).
+  double titleDesignFontSize;
+
   EventCategory category;
   String? coverImagePath;
-  String? backgroundImagePath; // صورة خلفية عامة تغطي كامل الدعوة (بدل اللون فقط)
-  String? revealVideoPath; // فيديو يرفعه المستخدم خاص بهذه الدعوة
+  String? backgroundImagePath; // صورة خلفية عامة تغطي كامل الدعوة
+  String? revealVideoPath;
 
-  // -------- قسم: شعر / آية / عبارة ترحيبية --------
-  String welcomeNoteText;
-
-  // -------- قسم: أسماء الطرفين (كل عائلة سطر لحالها) --------
+  // ============================================================
+  // قسم A: الترحيب والأسماء (العنوان + الشعر + يتشرف + العائلات + الحضور)
+  // ============================================================
+  String welcomeNoteText; // شعر / آية / عبارة
+  // محاذاة نص الشعر/الآية/العبارة - إحدى القيم: 'right' | 'center' | 'left'
+  // | 'justify'. افتراضياً 'center' (نفس السلوك القديم قبل إضافة الخيار).
+  String welcomeNoteAlign;
+  double welcomeNoteFontSize; // حجم خط الشعر/الآية/العبارة (افتراضي 16)
+  String hostIntroText; // نص "يتشرف" حر - مثال: "يتشرف عائلة فلان بدعوتكم"
+  double hostIntroFontSize; // حجم خط نص "يتشرف" (افتراضي 15)
   String hostFamilyLine1; // مثال: "عائلة الشيخ فلان"
+  double hostFamilyLine1FontSize; // حجم خط اسم العائلة الأول (افتراضي 18)
   String hostFamilyLine2; // مثال: "عائلة فلان"
+  double hostFamilyLine2FontSize; // حجم خط اسم العائلة الثاني (افتراضي 18)
+  String attendanceNoteText; // نص حضور الحفل (مثال: "يسعدنا حضوركم")
+  double attendanceNoteFontSize; // حجم خط نص حضور الحفل (افتراضي 14)
 
-  // -------- قسم: التاريخ والوقت --------
+  // ============================================================
+  // قسم B: اسم/أسماء صاحب المناسبة (العروسين أو اسم واحد) + نص اختياري
+  // ============================================================
+  String closingNamesText; // مثال: "محمد & فاطمة"
+  double closingNamesFontSize; // حجم خط اسم العروس والعريس (افتراضي 22)
+  String extraNoteText; // نص اختياري تحت الأسماء
+  double extraNoteFontSize; // حجم خط النص الإضافي (افتراضي 14)
+
+  // ============================================================
+  // قسم C: الموعد والقاعة
+  // ============================================================
+  String? venueSectionNoteText; // نص تعريفي قصير اختياري
+  String? locationText; // اسم القاعة/الموقع
+  String? locationMapUrl;
   DateTime? eventDate;
 
-  // -------- قسم: الموقع --------
-  String? locationText;
-  String? locationMapUrl;
+  // ============================================================
+  // قسم D: برنامج الحفل وقواعده
+  // ============================================================
+  List<ProgramItem> programItems;
+  List<String> rulesList;
 
-  // -------- قسم: صور إضافية (حتى 4 صور) --------
+  // ============================================================
+  // قسم E: نص + عرض شرائح صور
+  // ============================================================
+  String slideshowCaptionText;
+  List<String> slideshowImagePaths;
+
+  // ============================================================
+  // قسم F: معرض صور (حتى 4) + العداد التنازلي (يعتمد على eventDate)
+  // ============================================================
   List<String> galleryImagePaths;
   GalleryLayout galleryLayout;
 
-  // -------- قسم: قواعد وتعليمات الحفل --------
-  String rulesText;
-
-  // -------- قسم: عداد تنازلي --------
-  // يعتمد على eventDate، لا يحتاج حقول إضافية
-
-  // -------- قسم: الهدايا (نص حر يظهر عند الضغط: آيبان/STC Pay/رقم حساب) --------
+  // ============================================================
+  // أزرار عائمة (مو أقسام سكرول): الهدايا + واتساب + الموقع
+  // ============================================================
   String? giftAccountsText;
-
-  // -------- قسم: تواصل واتساب --------
   String? whatsappNumber; // بصيغة دولية بدون +، مثال: 9665xxxxxxxx
 
   // -------- قسم: تأكيد الحضور (RSVP) --------
@@ -52,21 +93,33 @@ class InvitationDraft {
   String? backgroundAudioPath;
   bool backgroundAudioEnabled;
 
-  // -------- تأثير العناصر المتساقطة (إيموجي متساقط فوق الدعوة) --------
+  // -------- تأثير العناصر المتساقطة --------
   bool fallingAnimationEnabled;
-  List<String> fallingParticles; // مثال: ['🌹','✨']
-  String? fallingParticleImagePath; // صورة PNG مخصصة - لو محددة تُستخدم بدل الإيموجي
-  int fallingAnimationDurationSeconds; // "المؤقت": سرعة/مدة دورة التساقط الكاملة
+  List<String> fallingParticles;
+  String? fallingParticleImagePath;
+  int fallingAnimationDurationSeconds;
 
   // -------- الألوان --------
   int primaryColorValue;
   int secondaryColorValue;
   int backgroundColorValue;
+  // لون عام لكل النصوص اللي ما إلها لون مخصص (الوصف، تفاصيل القاعة،
+  // برنامج الحفل، ملاحظة تأكيد الحضور...) - قبل هذا الحقل كانت هذي
+  // النصوص بلون ثابت بالكود (أسود تقريباً) بدون أي تحكم من المستخدم.
+  int textColorValue;
+  // لون التسميات الصغيرة/الثانوية (تسميات العد التنازلي، "عدد الحضور
+  // المتوقع"...) - قبل هذا الحقل كانت هذي التسميات بلون رمادي ثابت
+  // بالكود، بدون أي تحكم من المستخدم.
+  int mutedTextColorValue;
 
-  // -------- الخطوط: كل نوع نص له خط مستقل يتحكم فيه الأدمن --------
-  String namesFontFamily; // الأسماء البارزة (العنوان الرئيسي + أسماء العائلتين)
-  String titlesFontFamily; // عناوين الأقسام الصغيرة داخل صفحة التفاصيل
-  String bodyFontFamily; // النصوص العادية (الشعر، القواعد، الوصف...)
+  // يتحكم بظهور زر "تحميل/طباعة PDF" العائم فوق الدعوة (للمصمم وللضيف
+  // على حد سواء) - مفعّل افتراضياً.
+  bool showPdfButton;
+
+  // -------- الخطوط --------
+  String namesFontFamily;
+  String titlesFontFamily;
+  String bodyFontFamily;
 
   // -------- إعدادات الأقسام: التفعيل والترتيب --------
   List<SectionConfig> sections;
@@ -74,11 +127,7 @@ class InvitationDraft {
   // -------- عناصر متحركة تظهر فوق الفيديو أثناء تشغيله --------
   List<OverlayElement> overlayElements;
 
-  // -------- تخصيص أيقونات الأقسام: SectionType.name -> فهرس الأيقونة المختارة --------
-  Map<String, int> sectionIconChoice;
-
-  // -------- صورة خلفية مخصصة لكل قسم على حدة: SectionType.name -> رابط/مسار الصورة --------
-  // مثلاً وضع صورة القاعة خلف قسم "الموقع"، أو صورة زخرفية خلف قسم "الشعر".
+  // -------- صورة خلفية مخصصة لكل قسم على حدة: SectionType.name -> رابط --------
   Map<String, String> sectionBackgroundImage;
 
   // -------- ربط/نشر --------
@@ -88,19 +137,38 @@ class InvitationDraft {
 
   InvitationDraft({
     this.titleText = '',
+    this.titleDesignFontFamily,
+    this.titleDesignChar,
+    this.titleDesignFontSize = 60,
     this.category = EventCategory.general,
     this.coverImagePath,
     this.backgroundImagePath,
     this.revealVideoPath,
     this.welcomeNoteText = '',
+    this.welcomeNoteAlign = 'center',
+    this.welcomeNoteFontSize = 16,
+    this.hostIntroText = '',
+    this.hostIntroFontSize = 15,
     this.hostFamilyLine1 = '',
+    this.hostFamilyLine1FontSize = 18,
     this.hostFamilyLine2 = '',
-    this.eventDate,
+    this.hostFamilyLine2FontSize = 18,
+    this.attendanceNoteText = '',
+    this.attendanceNoteFontSize = 14,
+    this.closingNamesText = '',
+    this.closingNamesFontSize = 22,
+    this.extraNoteText = '',
+    this.extraNoteFontSize = 14,
+    this.venueSectionNoteText,
     this.locationText,
     this.locationMapUrl,
+    this.eventDate,
+    List<ProgramItem>? programItems,
+    List<String>? rulesList,
+    this.slideshowCaptionText = '',
+    List<String>? slideshowImagePaths,
     List<String>? galleryImagePaths,
     this.galleryLayout = GalleryLayout.sideBySide,
-    this.rulesText = '',
     this.giftAccountsText,
     this.whatsappNumber,
     this.rsvpAllowGuestCount = true,
@@ -114,21 +182,25 @@ class InvitationDraft {
     required this.primaryColorValue,
     required this.secondaryColorValue,
     required this.backgroundColorValue,
+    this.textColorValue = 0xFF2D2D2D,
+    this.mutedTextColorValue = 0xFF757575,
+    this.showPdfButton = true,
     this.namesFontFamily = 'Tajawal',
     this.titlesFontFamily = 'Tajawal',
     this.bodyFontFamily = 'Tajawal',
     List<SectionConfig>? sections,
     List<OverlayElement>? overlayElements,
-    Map<String, int>? sectionIconChoice,
     Map<String, String>? sectionBackgroundImage,
     this.baseTemplateId,
     this.slug,
     this.isPublished = false,
-  })  : galleryImagePaths = galleryImagePaths ?? [],
+  })  : programItems = programItems ?? [],
+        rulesList = rulesList ?? [],
+        slideshowImagePaths = slideshowImagePaths ?? [],
+        galleryImagePaths = galleryImagePaths ?? [],
         fallingParticles = fallingParticles ?? [],
         sections = sections ?? SectionConfig.defaults(),
         overlayElements = overlayElements ?? [],
-        sectionIconChoice = sectionIconChoice ?? {},
         sectionBackgroundImage = sectionBackgroundImage ?? {};
 
   /// ترتيب الأقسام المفعّلة فقط، جاهزة للعرض بالترتيب الصحيح
@@ -138,92 +210,147 @@ class InvitationDraft {
     return list;
   }
 
+  /// توافق رجعي: أي دعوة قديمة محفوظة قبل هذا التحديث ما راح تكون كل
+  /// الأقسام الجديدة موجودة بقائمتها - نضيفها هنا تلقائياً.
+  static List<SectionConfig> _parseSections(List? raw) {
+    final list = raw?.map((e) => SectionConfig.fromJson(e as Map<String, dynamic>)).toList();
+    if (list == null || list.isEmpty) return SectionConfig.defaults();
+    for (final defaultConfig in SectionConfig.defaults()) {
+      if (!list.any((s) => s.type == defaultConfig.type)) {
+        list.add(defaultConfig);
+      }
+    }
+    return list;
+  }
+
   InvitationDraft copy() => InvitationDraft.fromJson(toJson());
 
   Map<String, dynamic> toJson() => {
-        'titleText': titleText,
-        'category': category.name,
-        'coverImagePath': coverImagePath,
-        'backgroundImagePath': backgroundImagePath,
-        'revealVideoPath': revealVideoPath,
-        'welcomeNoteText': welcomeNoteText,
-        'hostFamilyLine1': hostFamilyLine1,
-        'hostFamilyLine2': hostFamilyLine2,
-        'eventDate': eventDate?.toIso8601String(),
-        'locationText': locationText,
-        'locationMapUrl': locationMapUrl,
-        'galleryImagePaths': galleryImagePaths,
-        'galleryLayout': galleryLayout.name,
-        'rulesText': rulesText,
-        'giftAccountsText': giftAccountsText,
-        'whatsappNumber': whatsappNumber,
-        'rsvpAllowGuestCount': rsvpAllowGuestCount,
-        'rsvpNote': rsvpNote,
-        'backgroundAudioPath': backgroundAudioPath,
-        'backgroundAudioEnabled': backgroundAudioEnabled,
-        'fallingAnimationEnabled': fallingAnimationEnabled,
-        'fallingParticles': fallingParticles,
-        'fallingParticleImagePath': fallingParticleImagePath,
-        'fallingAnimationDurationSeconds': fallingAnimationDurationSeconds,
-        'primaryColorValue': primaryColorValue,
-        'secondaryColorValue': secondaryColorValue,
-        'backgroundColorValue': backgroundColorValue,
-        'namesFontFamily': namesFontFamily,
-        'titlesFontFamily': titlesFontFamily,
-        'bodyFontFamily': bodyFontFamily,
-        'sections': sections.map((s) => s.toJson()).toList(),
-        'overlayElements': overlayElements.map((e) => e.toJson()).toList(),
-        'sectionIconChoice': sectionIconChoice,
-        'sectionBackgroundImage': sectionBackgroundImage,
-        'baseTemplateId': baseTemplateId,
-        'slug': slug,
-        'isPublished': isPublished,
-      };
+    'titleText': titleText,
+    'titleDesignFontFamily': titleDesignFontFamily,
+    'titleDesignChar': titleDesignChar,
+    'titleDesignFontSize': titleDesignFontSize,
+    'category': category.name,
+    'coverImagePath': coverImagePath,
+    'backgroundImagePath': backgroundImagePath,
+    'revealVideoPath': revealVideoPath,
+    'welcomeNoteText': welcomeNoteText,
+    'welcomeNoteAlign': welcomeNoteAlign,
+    'welcomeNoteFontSize': welcomeNoteFontSize,
+    'hostIntroText': hostIntroText,
+    'hostIntroFontSize': hostIntroFontSize,
+    'hostFamilyLine1': hostFamilyLine1,
+    'hostFamilyLine1FontSize': hostFamilyLine1FontSize,
+    'hostFamilyLine2': hostFamilyLine2,
+    'hostFamilyLine2FontSize': hostFamilyLine2FontSize,
+    'attendanceNoteText': attendanceNoteText,
+    'attendanceNoteFontSize': attendanceNoteFontSize,
+    'closingNamesText': closingNamesText,
+    'closingNamesFontSize': closingNamesFontSize,
+    'extraNoteText': extraNoteText,
+    'extraNoteFontSize': extraNoteFontSize,
+    'venueSectionNoteText': venueSectionNoteText,
+    'locationText': locationText,
+    'locationMapUrl': locationMapUrl,
+    'eventDate': eventDate?.toIso8601String(),
+    'programItems': programItems.map((e) => e.toJson()).toList(),
+    'rulesList': rulesList,
+    'slideshowCaptionText': slideshowCaptionText,
+    'slideshowImagePaths': slideshowImagePaths,
+    'galleryImagePaths': galleryImagePaths,
+    'galleryLayout': galleryLayout.name,
+    'giftAccountsText': giftAccountsText,
+    'whatsappNumber': whatsappNumber,
+    'rsvpAllowGuestCount': rsvpAllowGuestCount,
+    'rsvpNote': rsvpNote,
+    'backgroundAudioPath': backgroundAudioPath,
+    'backgroundAudioEnabled': backgroundAudioEnabled,
+    'fallingAnimationEnabled': fallingAnimationEnabled,
+    'fallingParticles': fallingParticles,
+    'fallingParticleImagePath': fallingParticleImagePath,
+    'fallingAnimationDurationSeconds': fallingAnimationDurationSeconds,
+    'primaryColorValue': primaryColorValue,
+    'secondaryColorValue': secondaryColorValue,
+    'backgroundColorValue': backgroundColorValue,
+    'textColorValue': textColorValue,
+    'mutedTextColorValue': mutedTextColorValue,
+    'showPdfButton': showPdfButton,
+    'namesFontFamily': namesFontFamily,
+    'titlesFontFamily': titlesFontFamily,
+    'bodyFontFamily': bodyFontFamily,
+    'sections': sections.map((s) => s.toJson()).toList(),
+    'overlayElements': overlayElements.map((e) => e.toJson()).toList(),
+    'sectionBackgroundImage': sectionBackgroundImage,
+    'baseTemplateId': baseTemplateId,
+    'slug': slug,
+    'isPublished': isPublished,
+  };
 
   factory InvitationDraft.fromJson(Map<String, dynamic> json) => InvitationDraft(
-        titleText: json['titleText'] as String? ?? '',
-        category: EventCategoryLabel.fromKey(json['category'] as String? ?? 'general'),
-        coverImagePath: json['coverImagePath'] as String?,
-        backgroundImagePath: json['backgroundImagePath'] as String?,
-        revealVideoPath: json['revealVideoPath'] as String?,
-        welcomeNoteText: json['welcomeNoteText'] as String? ?? '',
-        hostFamilyLine1: json['hostFamilyLine1'] as String? ?? '',
-        hostFamilyLine2: json['hostFamilyLine2'] as String? ?? '',
-        eventDate: json['eventDate'] != null ? DateTime.parse(json['eventDate'] as String) : null,
-        locationText: json['locationText'] as String?,
-        locationMapUrl: json['locationMapUrl'] as String?,
-        galleryImagePaths: (json['galleryImagePaths'] as List?)?.map((e) => e as String).toList() ?? [],
-        galleryLayout: GalleryLayoutLabel.fromKey(json['galleryLayout'] as String? ?? 'sideBySide'),
-        rulesText: json['rulesText'] as String? ?? '',
-        giftAccountsText: json['giftAccountsText'] as String?,
-        whatsappNumber: json['whatsappNumber'] as String?,
-        rsvpAllowGuestCount: json['rsvpAllowGuestCount'] as bool? ?? true,
-        rsvpNote: json['rsvpNote'] as String?,
-        backgroundAudioPath: json['backgroundAudioPath'] as String?,
-        backgroundAudioEnabled: json['backgroundAudioEnabled'] as bool? ?? false,
-        fallingAnimationEnabled: json['fallingAnimationEnabled'] as bool? ?? false,
-        fallingParticles: (json['fallingParticles'] as List?)?.map((e) => e as String).toList() ?? [],
-        fallingParticleImagePath: json['fallingParticleImagePath'] as String?,
-        fallingAnimationDurationSeconds: json['fallingAnimationDurationSeconds'] as int? ?? 8,
-        primaryColorValue: json['primaryColorValue'] as int,
-        secondaryColorValue: json['secondaryColorValue'] as int,
-        backgroundColorValue: json['backgroundColorValue'] as int,
-        namesFontFamily: json['namesFontFamily'] as String? ?? 'Tajawal',
-        titlesFontFamily: json['titlesFontFamily'] as String? ?? 'Tajawal',
-        bodyFontFamily: json['bodyFontFamily'] as String? ?? 'Tajawal',
-        sections: (json['sections'] as List?)
-                ?.map((e) => SectionConfig.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            SectionConfig.defaults(),
-        overlayElements: (json['overlayElements'] as List?)
-                ?.map((e) => OverlayElement.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-        sectionIconChoice: (json['sectionIconChoice'] as Map?)?.map((k, v) => MapEntry(k as String, v as int)) ?? {},
-        sectionBackgroundImage:
-            (json['sectionBackgroundImage'] as Map?)?.map((k, v) => MapEntry(k as String, v as String)) ?? {},
-        baseTemplateId: json['baseTemplateId'] as String?,
-        slug: json['slug'] as String?,
-        isPublished: json['isPublished'] as bool? ?? false,
-      );
+    titleText: json['titleText'] as String? ?? '',
+    titleDesignFontFamily: json['titleDesignFontFamily'] as String?,
+    titleDesignChar: json['titleDesignChar'] as String?,
+    titleDesignFontSize: (json['titleDesignFontSize'] as num?)?.toDouble() ?? 60,
+    category: EventCategoryLabel.fromKey(json['category'] as String? ?? 'general'),
+    coverImagePath: json['coverImagePath'] as String?,
+    backgroundImagePath: json['backgroundImagePath'] as String?,
+    revealVideoPath: json['revealVideoPath'] as String?,
+    welcomeNoteText: json['welcomeNoteText'] as String? ?? '',
+    welcomeNoteAlign: json['welcomeNoteAlign'] as String? ?? 'center',
+    welcomeNoteFontSize: (json['welcomeNoteFontSize'] as num?)?.toDouble() ?? 16,
+    hostIntroText: json['hostIntroText'] as String? ?? '',
+    hostIntroFontSize: (json['hostIntroFontSize'] as num?)?.toDouble() ?? 15,
+    hostFamilyLine1: json['hostFamilyLine1'] as String? ?? '',
+    hostFamilyLine1FontSize: (json['hostFamilyLine1FontSize'] as num?)?.toDouble() ?? 18,
+    hostFamilyLine2: json['hostFamilyLine2'] as String? ?? '',
+    hostFamilyLine2FontSize: (json['hostFamilyLine2FontSize'] as num?)?.toDouble() ?? 18,
+    attendanceNoteText: json['attendanceNoteText'] as String? ?? '',
+    attendanceNoteFontSize: (json['attendanceNoteFontSize'] as num?)?.toDouble() ?? 14,
+    closingNamesText: json['closingNamesText'] as String? ?? '',
+    closingNamesFontSize: (json['closingNamesFontSize'] as num?)?.toDouble() ?? 22,
+    extraNoteText: json['extraNoteText'] as String? ?? '',
+    extraNoteFontSize: (json['extraNoteFontSize'] as num?)?.toDouble() ?? 14,
+    venueSectionNoteText: json['venueSectionNoteText'] as String?,
+    locationText: json['locationText'] as String?,
+    locationMapUrl: json['locationMapUrl'] as String?,
+    eventDate: json['eventDate'] != null ? DateTime.parse(json['eventDate'] as String) : null,
+    programItems: (json['programItems'] as List?)
+        ?.map((e) => ProgramItem.fromJson(e as Map<String, dynamic>))
+        .toList() ??
+        [],
+    rulesList: (json['rulesList'] as List?)?.map((e) => e as String).toList() ?? [],
+    slideshowCaptionText: json['slideshowCaptionText'] as String? ?? '',
+    slideshowImagePaths: (json['slideshowImagePaths'] as List?)?.map((e) => e as String).toList() ?? [],
+    galleryImagePaths: (json['galleryImagePaths'] as List?)?.map((e) => e as String).toList() ?? [],
+    galleryLayout: GalleryLayoutLabel.fromKey(json['galleryLayout'] as String? ?? 'sideBySide'),
+    giftAccountsText: json['giftAccountsText'] as String?,
+    whatsappNumber: json['whatsappNumber'] as String?,
+    rsvpAllowGuestCount: json['rsvpAllowGuestCount'] as bool? ?? true,
+    rsvpNote: json['rsvpNote'] as String?,
+    backgroundAudioPath: json['backgroundAudioPath'] as String?,
+    backgroundAudioEnabled: json['backgroundAudioEnabled'] as bool? ?? false,
+    fallingAnimationEnabled: json['fallingAnimationEnabled'] as bool? ?? false,
+    fallingParticles: (json['fallingParticles'] as List?)?.map((e) => e as String).toList() ?? [],
+    fallingParticleImagePath: json['fallingParticleImagePath'] as String?,
+    fallingAnimationDurationSeconds: json['fallingAnimationDurationSeconds'] as int? ?? 8,
+    primaryColorValue: json['primaryColorValue'] as int,
+    secondaryColorValue: json['secondaryColorValue'] as int,
+    backgroundColorValue: json['backgroundColorValue'] as int,
+    textColorValue: json['textColorValue'] as int? ?? 0xFF2D2D2D,
+    mutedTextColorValue: json['mutedTextColorValue'] as int? ?? 0xFF757575,
+    showPdfButton: json['showPdfButton'] as bool? ?? true,
+    namesFontFamily: json['namesFontFamily'] as String? ?? 'Tajawal',
+    titlesFontFamily: json['titlesFontFamily'] as String? ?? 'Tajawal',
+    bodyFontFamily: json['bodyFontFamily'] as String? ?? 'Tajawal',
+    sections: _parseSections(json['sections'] as List?),
+    overlayElements: (json['overlayElements'] as List?)
+        ?.map((e) => OverlayElement.fromJson(e as Map<String, dynamic>))
+        .toList() ??
+        [],
+    sectionBackgroundImage:
+    (json['sectionBackgroundImage'] as Map?)?.map((k, v) => MapEntry(k as String, v as String)) ?? {},
+    baseTemplateId: json['baseTemplateId'] as String?,
+    slug: json['slug'] as String?,
+    isPublished: json['isPublished'] as bool? ?? false,
+  );
 }

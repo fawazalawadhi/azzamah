@@ -1,10 +1,20 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import '../models/event_category.dart';
 import '../models/gallery_layout.dart';
 import '../models/invitation_draft.dart';
 import '../models/invitation_section.dart';
 import '../models/overlay_element.dart';
+import '../models/plan_limits.dart';
+import '../models/program_item.dart';
 import '../models/template_model.dart';
+import '../models/theme_preset.dart';
+import '../services/html_export/invitation_html_generator.dart';
+import '../services/pending_upload_cache.dart';
+import '../services/storage_service.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
 
@@ -20,6 +30,50 @@ class DesignProvider extends ChangeNotifier {
 
   InvitationDraft get draft => _draft;
 
+  String? editingInvitationId;
+  bool get isEditing => editingInvitationId != null;
+
+  // ============================================================
+  // نظام الباقات (باقة لكل دعوة) - انظر خطة تنفيذ نظام الباقات
+  // ============================================================
+
+  /// باقة الدعوة الحالية - تُقرأ من invitations.plan_tier عند تحميل دعوة
+  /// موجودة للتعديل/العرض، وتبقى 'free' لأي دعوة جديدة لسه ما نُشرت (نفس
+  /// القيمة الافتراضية بقاعدة البيانات).
+  String planTier = 'free';
+
+  /// حدود الباقة الحالية - تبدأ بحدود المجانية (أكثر تقييداً، آمنة كخط
+  /// دفاع أول) لحين ما يوصل الرد الفعلي من plan_limits.
+  PlanLimits planLimits = PlanLimits.free();
+
+  /// الرقم المرجعي القصير (6 أرقام) لإثبات الدفع - يُولَّد تلقائياً بقاعدة
+  /// البيانات (trigger) لحظة إنشاء الدعوة (أول نشر)، منفصل تماماً عن
+  /// guard_access_code الأمني. null قبل أول نشر لأن الدعوة لسه ما انعملت
+  /// لها صف بجدول invitations. يُعرض للمستخدم بشاشة التصميم بعد النشر
+  /// وبنافذة "تم النشر" عشان يرفقه بإيصال واتساب وقت طلب الترقية (راجع
+  /// المرحلة 5 بخطة تنفيذ نظام الباقات).
+  String? referenceCode;
+
+  /// يجلب حدود [planTier] الحالية من جدول public.plan_limits (بيانات عامة
+  /// غير حساسة، مقروءة للجميع - انظر RLS بملف SQL المرحلة 1). يُستدعى من
+  /// شاشة التصميم عند فتحها ("didChangeDependencies"/initState)، وبعد أي
+  /// تحميل لدعوة (loadInvitationForEdit/loadDraftForViewing/loadFromTemplate/
+  /// resetBlank) لأن الباقة قد تختلف من دعوة لأخرى.
+  Future<void> loadPlanLimits() async {
+    try {
+      final row = await supabase.from('plan_limits').select().eq('tier', planTier).maybeSingle();
+      if (row != null) {
+        planLimits = PlanLimits.fromJson(row);
+        notifyListeners();
+      }
+    } catch (_) {
+      // فشل الشبكة/الاتصال: نبقى على آخر حدود معروفة (أو حدود المجانية
+      // الافتراضية) بدل ما تنكسر الشاشة - أكثر تقييداً أسلم من الأقل.
+    }
+  }
+
+
+
   /// معرّف الدعوة (من جدول public.invitations) وقت عرض دعوة منشورة للزوار،
   /// null دائماً أثناء وضع "تصميم/تعديل" العادي. يُستخدم فقط لمعرفة أين
   /// تُحفظ ردود تأكيد الحضور (RSVP).
@@ -27,17 +81,37 @@ class DesignProvider extends ChangeNotifier {
 
   /// يحمّل دعوة منشورة (بيانات جاهزة قادمة من جدول public.invitations) لعرضها
   /// للزوار بشكل للقراءة فقط، بدون التأثير على أي دعوة يعدّلها المستخدم حالياً.
-  void loadDraftForViewing(InvitationDraft draft, {required String invitationId}) {
+  void loadDraftForViewing(InvitationDraft draft, {required String invitationId, String? planTier}) {
     _draft = draft;
     viewingInvitationId = invitationId;
+    this.planTier = planTier ?? 'free';
+    referenceCode = null; // وضع عرض للزوار - لا علاقة له بترقية أي أحد
+    loadPlanLimits();
     notifyListeners();
   }
 
+  /// **لازم يكون [template] معبّى باللقطة الكاملة** (draftSnapshot != null)
+  /// قبل الاستدعاء - القوائم المحمّلة من TemplateProvider.loadTemplates()
+  /// مختصرة عمداً لتسريع فتح المعرض ولا تحمل draftSnapshot تلقائياً.
+  /// المتصل مسؤول عن جلبها أولاً عبر TemplateProvider.fetchDraftFor().
   void loadFromTemplate(TemplateModel template) {
-    _draft = template.draftSnapshot.copy()
+    _draft = template.draftSnapshot!.copy()
       ..baseTemplateId = template.id
       ..isPublished = false
       ..slug = null;
+    viewingInvitationId = null;
+    planTier = 'free'; // دعوة جديدة لسه ما نُشرت = مجانية دايماً لحد الدفع
+    referenceCode = null; // ما فيه رقم مرجعي لحد أول نشر فعلي
+    loadPlanLimits();
+    notifyListeners();
+  }
+
+  void loadInvitationForEditing({
+    required String invitationId,
+    required InvitationDraft draft,
+  }) {
+    _draft = draft;
+    editingInvitationId = invitationId;
     viewingInvitationId = null;
     notifyListeners();
   }
@@ -48,7 +122,13 @@ class DesignProvider extends ChangeNotifier {
       secondaryColorValue: AppColors.pinkDeep.value,
       backgroundColorValue: AppColors.beige.value,
     );
+
+    editingInvitationId = null;
     viewingInvitationId = null;
+    planTier = 'free';
+    referenceCode = null;
+    loadPlanLimits();
+
     notifyListeners();
   }
 
@@ -57,6 +137,29 @@ class DesignProvider extends ChangeNotifier {
   // --- الغلاف والنصوص الأساسية ---
   void setTitleText(String value) {
     _draft.titleText = value;
+    notifyListeners();
+  }
+
+  /// يختار تصميم زخرفي جاهز للعنوان الرئيسي (من معرض "اختر تصميم للعنوان")
+  /// - هذا يحل محل النص المكتوب يدوياً بالعرض النهائي (انظر titleDesignFontFamily
+  /// بـ InvitationDraft)، بدون ما يمسح النص المكتوب فعلياً (يرجع يظهر لو
+  /// المستخدم أزال التصميم لاحقاً بـ clearTitleDesign).
+  void setTitleDesign(String fontFamily, String char) {
+    _draft.titleDesignFontFamily = fontFamily;
+    _draft.titleDesignChar = char;
+    notifyListeners();
+  }
+
+  void clearTitleDesign() {
+    _draft.titleDesignFontFamily = null;
+    _draft.titleDesignChar = null;
+    notifyListeners();
+  }
+
+  /// يتحكم بحجم خط تصميم العنوان الزخرفي (بعض تصاميم معرض "اختر تصميم
+  /// للعنوان" تطلع أصغر من غيرها بنفس الحجم الافتراضي).
+  void setTitleDesignFontSize(double size) {
+    _draft.titleDesignFontSize = size.clamp(16, 120);
     notifyListeners();
   }
 
@@ -76,7 +179,53 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void clearBackgroundImage() {
+    PendingUploadCache.discard(_draft.backgroundImagePath);
     _draft.backgroundImagePath = null;
+    notifyListeners();
+  }
+
+  void setExtraNoteText(String value) {
+    _draft.extraNoteText = value;
+    notifyListeners();
+  }
+
+  void setExtraNoteFontSize(double size) {
+    _draft.extraNoteFontSize = size.clamp(12, 26);
+    notifyListeners();
+  }
+
+  void setClosingNamesText(String value) {
+    _draft.closingNamesText = value;
+    notifyListeners();
+  }
+
+  void setClosingNamesFontSize(double size) {
+    _draft.closingNamesFontSize = size.clamp(16, 38);
+    notifyListeners();
+  }
+
+  void setHostIntroText(String value) {
+    _draft.hostIntroText = value;
+    notifyListeners();
+  }
+
+  void setHostIntroFontSize(double size) {
+    _draft.hostIntroFontSize = size.clamp(12, 26);
+    notifyListeners();
+  }
+
+  void setAttendanceNoteText(String value) {
+    _draft.attendanceNoteText = value;
+    notifyListeners();
+  }
+
+  void setAttendanceNoteFontSize(double size) {
+    _draft.attendanceNoteFontSize = size.clamp(12, 24);
+    notifyListeners();
+  }
+
+  void setVenueSectionNoteText(String value) {
+    _draft.venueSectionNoteText = value;
     notifyListeners();
   }
 
@@ -85,9 +234,47 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- شعر / آية / عبارة ترحيبية ---
+  // --- شعر / آية / عبارة ---
   void setWelcomeNoteText(String value) {
     _draft.welcomeNoteText = value;
+    notifyListeners();
+  }
+
+  // محاذاة نص الشعر/الآية/العبارة - 'right' | 'center' | 'left' | 'justify'
+  void setWelcomeNoteAlign(String align) {
+    _draft.welcomeNoteAlign = align;
+    notifyListeners();
+  }
+
+  void setWelcomeNoteFontSize(double size) {
+    _draft.welcomeNoteFontSize = size.clamp(12, 30);
+    notifyListeners();
+  }
+
+  // --- برنامج الحفل (خط زمني: وقت + وصف لكل عنصر) ---
+  void addProgramItem(String time, String label) {
+    final max = planLimits.maxProgramItems;
+    if (max != null && _draft.programItems.length >= max) return;
+    final id = _newId('prog');
+    _draft.programItems.add(ProgramItem(id: id, time: time, label: label));
+    // القسم D (برنامج الحفل) معطّل افتراضياً (enabled: false) لكل دعوة
+    // جديدة - لو ما فعّلنا هنا تلقائياً، المستخدم يعبّي البرنامج كامل
+    // وينشر الدعوة وهو ناسي يفعّل السويتش يدوياً، فيختفي القسم كله من
+    // الدعوة المنشورة رغم إنه معبّى بيانات صحيحة.
+    _ensureSectionEnabled(SectionType.sectionD);
+    notifyListeners();
+  }
+
+  void removeProgramItem(String id) {
+    _draft.programItems.removeWhere((e) => e.id == id);
+    notifyListeners();
+  }
+
+  void updateProgramItem(String id, {String? time, String? label}) {
+    final idx = _draft.programItems.indexWhere((e) => e.id == id);
+    if (idx == -1) return;
+    if (time != null) _draft.programItems[idx].time = time;
+    if (label != null) _draft.programItems[idx].label = label;
     notifyListeners();
   }
 
@@ -97,8 +284,18 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setHostFamilyLine1FontSize(double size) {
+    _draft.hostFamilyLine1FontSize = size.clamp(14, 32);
+    notifyListeners();
+  }
+
   void setHostFamilyLine2(String value) {
     _draft.hostFamilyLine2 = value;
+    notifyListeners();
+  }
+
+  void setHostFamilyLine2FontSize(double size) {
+    _draft.hostFamilyLine2FontSize = size.clamp(14, 32);
     notifyListeners();
   }
 
@@ -119,15 +316,36 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- معرض الصور (حتى 4 صور) ---
+  // --- معرض الصور (حتى حد الباقة) ---
   void addGalleryImage(String path) {
-    if (_draft.galleryImagePaths.length >= 4) return;
+    final max = planLimits.maxGalleryImages;
+    if (max != null && _draft.galleryImagePaths.length >= max) return;
     _draft.galleryImagePaths.add(path);
     notifyListeners();
   }
 
   void removeGalleryImage(String path) {
+    PendingUploadCache.discard(path);
     _draft.galleryImagePaths.remove(path);
+    notifyListeners();
+  }
+
+  // --- عرض شرائح صور متحركة (صور مستقلة عن معرض الصور) ---
+  void addSlideshowImage(String path) {
+    if (!planLimits.allowSlideshow) return;
+    if (_draft.slideshowImagePaths.length >= 8) return;
+    _draft.slideshowImagePaths.add(path);
+    notifyListeners();
+  }
+
+  void removeSlideshowImage(String path) {
+    PendingUploadCache.discard(path);
+    _draft.slideshowImagePaths.remove(path);
+    notifyListeners();
+  }
+
+  void setSlideshowCaptionText(String value) {
+    _draft.slideshowCaptionText = value;
     notifyListeners();
   }
 
@@ -136,14 +354,52 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- قواعد وتعليمات الحفل ---
-  void setRulesText(String value) {
-    _draft.rulesText = value;
+  // --- قواعد وتعليمات الحفل: كل شرط عنصر مستقل بالقائمة ---
+  void addRule(String value) {
+    final v = value.trim();
+    if (v.isEmpty) return;
+    final max = planLimits.maxRulesLines;
+    if (max != null && _draft.rulesList.length >= max) return;
+    _draft.rulesList.add(v);
+    // نفس سبب addProgramItem بالأعلى - القواعد جزء من قسم D نفسه.
+    _ensureSectionEnabled(SectionType.sectionD);
+    notifyListeners();
+  }
+
+  /// يتأكد إن القسم المحدد مفعّل (enabled = true) بقائمة draft.sections.
+  /// لو القسم غير موجود أصلاً بالقائمة (دعوة قديمة انحفظت قبل إضافة هذا
+  /// القسم لبنية الدعوة) نضيفه بنفسه بدل ما نتجاهله بصمت.
+  void _ensureSectionEnabled(SectionType type) {
+    final idx = _draft.sections.indexWhere((s) => s.type == type);
+    if (idx == -1) {
+      _draft.sections.add(SectionConfig(type: type, order: _draft.sections.length));
+      return;
+    }
+    _draft.sections[idx].enabled = true;
+  }
+
+  void updateRule(int index, String value) {
+    if (index < 0 || index >= _draft.rulesList.length) return;
+    _draft.rulesList[index] = value;
+    notifyListeners();
+  }
+
+  void removeRule(int index) {
+    if (index < 0 || index >= _draft.rulesList.length) return;
+    _draft.rulesList.removeAt(index);
+    notifyListeners();
+  }
+
+  void reorderRules(int oldIndex, int newIndex) {
+    if (oldIndex < newIndex) newIndex -= 1;
+    final item = _draft.rulesList.removeAt(oldIndex);
+    _draft.rulesList.insert(newIndex, item);
     notifyListeners();
   }
 
   // --- الهدايا (نص حر) ---
   void setGiftAccountsText(String value) {
+    if (!planLimits.allowGifts) return;
     _draft.giftAccountsText = value;
     notifyListeners();
   }
@@ -167,18 +423,21 @@ class DesignProvider extends ChangeNotifier {
 
   // --- الصوت الخلفي ---
   void setBackgroundAudio(String path) {
+    if (!planLimits.allowMusic) return;
     _draft.backgroundAudioPath = path;
     _draft.backgroundAudioEnabled = true;
     notifyListeners();
   }
 
   void setBackgroundAudioEnabled(bool value) {
+    if (!planLimits.allowMusic) return;
     _draft.backgroundAudioEnabled = value;
     notifyListeners();
   }
 
   // --- تأثير العناصر المتساقطة ---
   void setFallingAnimationEnabled(bool value) {
+    if (!planLimits.allowParticles) return;
     _draft.fallingAnimationEnabled = value;
     notifyListeners();
   }
@@ -198,6 +457,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void clearFallingParticleImage() {
+    PendingUploadCache.discard(_draft.fallingParticleImagePath);
     _draft.fallingParticleImagePath = null;
     notifyListeners();
   }
@@ -227,20 +487,86 @@ class DesignProvider extends ChangeNotifier {
   }
 
   // --- العناصر المتحركة فوق الفيديو ---
-  String _newOverlayId() => 'ov_${DateTime.now().microsecondsSinceEpoch}';
+  // مولّد IDs موحّد لكل شيء بالمسودة (عناصر متحركة، عناصر برنامج الحفل...).
+  // **لماذا فيه عدّاد مع الوقت مو بس الوقت لحاله؟** لأن DateTime.now() على
+  // فلاتر ويب بالذات دقّته ميلي ثانية بس فعلياً (JS Date.now()) رغم إن
+  // الاسم microsecondsSinceEpoch يوحي بدقة أعلى - فلو استدعيناها مرتين
+  // متتاليتين بنفس دورة التنفيذ المتزامنة (زي حلقة for بإضافة حرفين
+  // دفعة وحدة بـ addLettersOverlay) ترجع نفس الرقم بالضبط مرتين، فيصير
+  // العنصرين بنفس الـ id تماماً - والنتيجة: تعديل أي وحد منهم يعدّل نفس
+  // العنصر الأول دايماً (firstWhere يوقف عند أول تطابق)، وعرض "العنصر
+  // الآخر" كشبح مرجعي يختفي لأن الفلترة (id != elementId) تستبعدهم
+  // الاثنين. العدّاد يضمن رقم مختلف تماماً بكل استدعاء بغض النظر عن دقة
+  // الساعة.
+  int _idCounter = 0;
+  String _newId(String prefix) {
+    _idCounter++;
+    return '${prefix}_${DateTime.now().microsecondsSinceEpoch}_$_idCounter';
+  }
 
-  OverlayElement addTextOverlay() {
+  String _newOverlayId() => _newId('ov');
+
+  // مسموح بعنصر متحرك واحد بس فوق الفيديو (نص أو صورة، مش الاثنين سوا).
+  // الاستثناء الوحيد هو نوع "أحرف" (شوف addLettersOverlay/lettersMaxCount
+  // بالأسفل) اللي يسمح باثنين. لو فيه عنصر موجود مسبقاً، الإضافة تُرفض هنا
+  // كخط دفاع أخير حتى لو واجهة المستخدم سمحت بالضغط بأي طريقة.
+  OverlayElement? addTextOverlay() {
+    if (_draft.overlayElements.isNotEmpty) return null;
     final element = OverlayElement(id: _newOverlayId(), type: OverlayElementType.text, text: 'نص جديد');
     _draft.overlayElements.add(element);
     notifyListeners();
     return element;
   }
 
-  OverlayElement addImageOverlay(String path) {
+  OverlayElement? addImageOverlay(String path) {
+    if (_draft.overlayElements.isNotEmpty) return null;
     final element = OverlayElement(id: _newOverlayId(), type: OverlayElementType.image, imagePath: path, widthFraction: 0.4);
     _draft.overlayElements.add(element);
     notifyListeners();
     return element;
+  }
+
+  // عنصر/عناصر "أحرف" (مونوغرام العروس/العريس) - استثناء الوحيد لقيد
+  // "عنصر متحرك واحد بس" أعلاه: مسموح بعنصرين مستقلّين تماماً (كل حرف
+  // لحاله بكل خصائصه: موقع، حركة، توقيت، قلب، ظل، ميلان، وخطه الخاص من
+  // lettersFontFamilies)، طالما كل العناصر الحالية من نوع "أحرف" فقط.
+  bool get canAddMoreLettersOverlay {
+    if (_draft.overlayElements.isEmpty) return true;
+    return _draft.overlayElements.length < lettersMaxCount &&
+        _draft.overlayElements.every((e) => e.type == OverlayElementType.letters);
+  }
+
+  // إعدادات افتراضية بسيطة لكل عنصر أحرف جديد بحسب ترتيبه (الأول/الثاني) -
+  // بس نقطة انطلاق يعدّلها المستخدم بحرية بعدين، بموقعين متباعدين شوي
+  // حتى ما يطلعوا فوق بعض تماماً أول ما يُضافوا.
+  static const List<String> _defaultLetterChars = ['ح', 'ع'];
+  static const List<double> _defaultLetterOffsetX = [-0.18, 0.18];
+
+  /// يضيف عنصر/عنصري "أحرف" الناقصين للوصول لسقف [lettersMaxCount] (اثنين):
+  /// لو ما فيه عناصر إطلاقاً يضيف الاثنين دفعة وحدة، ولو فيه عنصر أحرف
+  /// واحد بس (بعد حذف الثاني مثلاً) يضيف الناقص فقط. يرجّع العناصر
+  /// المُضافة (فاضية لو الإضافة مرفوضة - سقف وصل أو فيه نوع ثاني موجود).
+  List<OverlayElement> addLettersOverlay() {
+    if (!canAddMoreLettersOverlay) return const [];
+    final startIndex = _draft.overlayElements.length; // 0 أو 1
+    final slotsToAdd = lettersMaxCount - startIndex;
+    final added = <OverlayElement>[];
+    for (var i = 0; i < slotsToAdd; i++) {
+      final slot = startIndex + i;
+      final element = OverlayElement(
+        id: _newOverlayId(),
+        type: OverlayElementType.letters,
+        text: _defaultLetterChars[slot % _defaultLetterChars.length],
+        fontFamily: lettersFontFamily,
+        fontSize: 40,
+        widthFraction: 0.28,
+        positionX: slotsToAdd > 1 ? _defaultLetterOffsetX[slot % _defaultLetterOffsetX.length] : 0,
+      );
+      _draft.overlayElements.add(element);
+      added.add(element);
+    }
+    notifyListeners();
+    return added;
   }
 
   void updateOverlay(String id, void Function(OverlayElement el) update) {
@@ -254,12 +580,6 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- تخصيص أيقونات الأقسام ---
-  void setSectionIcon(SectionType type, int iconIndex) {
-    _draft.sectionIconChoice[type.name] = iconIndex;
-    notifyListeners();
-  }
-
   // --- صورة خلفية مخصصة لكل قسم ---
   void setSectionBackgroundImage(SectionType type, String path) {
     _draft.sectionBackgroundImage[type.name] = path;
@@ -267,6 +587,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void clearSectionBackgroundImage(SectionType type) {
+    PendingUploadCache.discard(_draft.sectionBackgroundImage[type.name]);
     _draft.sectionBackgroundImage.remove(type.name);
     notifyListeners();
   }
@@ -284,6 +605,35 @@ class DesignProvider extends ChangeNotifier {
 
   void setBackgroundColor(Color color) {
     _draft.backgroundColorValue = color.value;
+    notifyListeners();
+  }
+
+  /// لون عام لكل النصوص اللي ما إلها لون مخصص أصلاً (وصف، تفاصيل قاعة،
+  /// برنامج حفل، ملاحظة تأكيد حضور...).
+  void setTextColor(Color color) {
+    _draft.textColorValue = color.value;
+    notifyListeners();
+  }
+
+  /// لون التسميات الصغيرة/الثانوية (تسميات العد التنازلي، "عدد الحضور
+  /// المتوقع"...).
+  void setMutedTextColor(Color color) {
+    _draft.mutedTextColorValue = color.value;
+    notifyListeners();
+  }
+
+  void setShowPdfButton(bool value) {
+    if (!planLimits.allowPdf) return;
+    _draft.showPdfButton = value;
+    notifyListeners();
+  }
+
+  /// يطبّق مجموعة ألوان جاهزة (الأساسي/الثانوي/الخلفية) دفعة وحدة.
+  /// اختياري بالكامل - المستخدم يقدر يعدّل أي لون يدوياً بعدها زي المعتاد.
+  void applyThemePreset(ThemePreset preset) {
+    _draft.primaryColorValue = preset.primary.value;
+    _draft.secondaryColorValue = preset.secondary.value;
+    _draft.backgroundColorValue = preset.background.value;
     notifyListeners();
   }
 
@@ -306,33 +656,301 @@ class DesignProvider extends ChangeNotifier {
   // --- التحقق قبل النشر ---
   /// يرجع رسالة خطأ لو ناقص شي أساسي، أو null لو كل شي تمام
   String? validate() {
-    if (_draft.titleText.trim().isEmpty) return 'أدخل الاسم / العنوان الرئيسي قبل النشر';
+    final hasTitleDesign = (_draft.titleDesignFontFamily ?? '').isNotEmpty && (_draft.titleDesignChar ?? '').isNotEmpty;
+    if (_draft.titleText.trim().isEmpty && !hasTitleDesign) {
+      return 'أدخل الاسم / العنوان الرئيسي أو اختر تصميم له قبل النشر';
+    }
     if (_draft.coverImagePath == null || _draft.coverImagePath!.isEmpty) {
       return 'أضف صورة الغلاف قبل النشر';
     }
     return null;
   }
+  Future<void> loadInvitationForEdit(Map invitation) async {
+    _draft = InvitationDraft.fromJson(invitation['draft_json']);
+
+    editingInvitationId = invitation['id'];
+
+    _draft.slug = invitation['slug'];
+    _draft.isPublished = true;
+
+    planTier = invitation['plan_tier'] as String? ?? 'free';
+    referenceCode = invitation['reference_code'] as String?;
+    await loadPlanLimits();
+
+    notifyListeners();
+  }
 
   // --- النشر ---
-  /// ينشر الدعوة ويحفظها بجدول public.invitations. [ownerUserId] مطلوب لأن
-  /// سياسة RLS بالجدول تسمح بالإدراج فقط لصاحب الدعوة (auth.uid() = owner_user_id).
-  Future<String> publish({required String ownerUserId}) async {
-    final base = _draft.titleText
-        .trim()
-        .replaceAll(RegExp(r'\s+'), '-')
-        .replaceAll(RegExp(r'[^\w\-\u0600-\u06FF]'), '');
-    final shortId = DateTime.now().millisecondsSinceEpoch.toRadixString(36).substring(4);
-    final slug = '${base.isEmpty ? 'invite' : base}-$shortId';
+  /// ينشر الدعوة ويحفظها بجدول public.invitations، ويولّد نسخة HTML ثابتة
+  /// من التصميم الحالي ويرفعها لباكت invitations-html بنفس اسم الـ slug -
+  /// هذا الملف الثابت هو اللي يفتحه الضيف فعلياً (عبر invite.azzamah.com)،
+  /// مو تطبيق فلاتر. [ownerUserId] مطلوب لأن سياسة RLS بالجدول تسمح
+  /// بالإدراج فقط لصاحب الدعوة (auth.uid() = owner_user_id).
+  /// يولّد slug عشوائي فريد (10 محارف)، متأكد إنه غير مستخدم بجدول
+  /// invitations قبل ما يرجّعه. مستخدمة من publish() (نشر فعلي) ومن
+  /// createPendingInvitationForLockedTemplate() (حجز رقم مرجعي مسبق الدفع).
+  Future<String> _generateUniqueSlug() async {
+    String slug;
+    do {
+      final random = Random.secure();
+      const chars =
+          'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
-    await supabase.from('invitations').insert({
+      slug = List.generate(
+        10,
+            (_) => chars[random.nextInt(chars.length)],
+      ).join();
+
+      final exists = await supabase
+          .from('invitations')
+          .select('id')
+          .eq('slug', slug)
+          .maybeSingle();
+
+      if (exists == null) break;
+    } while (true);
+    return slug;
+  }
+
+  /// حجز رقم مرجعي مسبق الدفع لقالب مقفول (يتطلب باقة أعلى من المجانية).
+  ///
+  /// **السياق:** الرقم المرجعي أصلاً ما يتولّد إلا بأول نشر فعلي - بس
+  /// النشر الفعلي مستحيل قبل ما تفتح شاشة التصميم، والقالب المقفول يمنع
+  /// حتى الدخول لشاشة التصميم من الأساس (حلقة مقفلة على نفسها: ما تقدر
+  /// تطلب ترقية لأنه ما عندك رقم مرجعي، وما تحصل على رقم مرجعي لأنك ما
+  /// تقدر تنشر بقالب مقفول).
+  ///
+  /// الحل: ننشئ صف invitations حقيقي فوراً (بـ draft_json = القالب
+  /// المختار نفسه، بدون أي تعديل من المستخدم بعد) بحالة
+  /// payment_status='pending' - يعطي رقم مرجعي فعلي فوراً للاستخدام
+  /// بشاشة الدفع اليدوي، لكن بدون أي ملف HTML منشور فعلياً (ما نستدعي
+  /// _publishHtmlSnapshot هنا) - فما فيه رابط دعوة حقيقي يشوفه أحد قبل ما
+  /// الأدمن يأكد الدفع ويتغيّر payment_status تلقائياً لـ 'active' (تريغر
+  /// بقاعدة البيانات)، وبعدها يكمل صاحبها التصميم والنشر عادي بنفس هذا
+  /// الصف (isEditing = true لأن editingInvitationId معبّى).
+  /// نفس شرط [loadFromTemplate] أعلاه: [template] لازم يوصل هنا معبّى
+  /// باللقطة الكاملة (المتصل بـ template_gallery_screen.dart يجلبها
+  /// صراحة عبر fetchDraftFor() قبل الاستدعاء).
+  Future<String> createPendingInvitationForLockedTemplate({
+    required TemplateModel template,
+    required String requestedPlanTier,
+    required String ownerUserId,
+  }) async {
+    _draft = template.draftSnapshot!.copy()
+      ..baseTemplateId = template.id
+      ..isPublished = false
+      ..slug = null;
+
+    final slug = await _generateUniqueSlug();
+
+    final inserted = await supabase
+        .from('invitations')
+        .insert({
       'slug': slug,
       'owner_user_id': ownerUserId,
       'draft_json': _draft.toJson(),
-    });
+      'payment_status': 'pending',
+      'requested_plan_tier': requestedPlanTier,
+    })
+        .select('reference_code, id')
+        .single();
+
+    referenceCode = inserted['reference_code'] as String?;
+    editingInvitationId = inserted['id'] as String?;
+    viewingInvitationId = null;
+    planTier = 'free';
+    _draft.slug = slug;
+
+    loadPlanLimits();
+    notifyListeners();
+
+    return referenceCode!;
+  }
+
+  Future<String> publish({required String ownerUserId}) async {
+    // نرفع فعلياً لـ Supabase الآن أي ملف كان لسه محلي بس (blob:) - قبل هذي
+    // اللحظة كل الصور/الفيديو/الصوت كانت تُعرض من المتصفح مباشرة بدون أي
+    // رفع فعلي، فما تتراكم ملفات يتيمة لو المستخدم جرّب وتراجع قبل النشر.
+    await resolvePendingUploads();
+
+
+    // ======================
+    // تعديل دعوة موجودة
+    // ======================
+    if (isEditing) {
+      await supabase
+          .from('invitations')
+          .update({
+        'draft_json': _draft.toJson(),
+      })
+          .eq('id', editingInvitationId!);
+
+      // الـ slug ثابت من أول نشر، فنعيد توليد ورفع ملف الـ HTML بنفس
+      // الاسم (upsert) عشان أي تعديل يظهر فوراً على رابط الضيف نفسه.
+      await _publishHtmlSnapshot();
+
+      notifyListeners();
+
+      return _draft.slug!;
+    }
+
+    // ======================
+    // إنشاء دعوة جديدة
+    // ======================
+
+    final slug = await _generateUniqueSlug();
+
+    // .select().single() عشان نرجّع reference_code اللي يُولَّد تلقائياً
+    // بـ trigger على قاعدة البيانات (لا يوجد بجسم الإدراج نفسه) - نحتاجه
+    // فوراً لعرضه للمستخدم بنافذة "تم النشر" (المرحلة 5).
+    final inserted = await supabase
+        .from('invitations')
+        .insert({
+      'slug': slug,
+      'owner_user_id': ownerUserId,
+      'draft_json': _draft.toJson(),
+    })
+        .select('reference_code')
+        .single();
+
+    referenceCode = inserted['reference_code'] as String?;
 
     _draft.slug = slug;
     _draft.isPublished = true;
+
+    await _publishHtmlSnapshot();
+
     notifyListeners();
+
     return slug;
+  }
+
+  /// يولّد صفحة الـ HTML الثابتة من [_draft] الحالي ويرفعها لباكت
+  /// invitations-html باسم `{slug}.html` (upsert - يستبدل القديم لو موجود).
+  /// يتطلب إن [_draft.slug] معبّى مسبقاً (بعد الإدراج/عند التعديل).
+  Future<void> _publishHtmlSnapshot() async {
+    // planLimits هنا هي حدود باقة صاحب الدعوة الفعلية (محمّلة مسبقاً بهذا
+    // الـ Provider) - هذا ما يفرض العلامة المائية/قيود المعرض/العداد
+    // الثابت... إلخ فعلياً على صفحة الدعوة المنشورة اللي يفتحها الضيف.
+    final html = await generateInvitationHtml(_draft, limits: planLimits);
+    final bytes = Uint8List.fromList(utf8.encode(html));
+    await StorageService.uploadHtmlBySlug(bytes, _draft.slug!);
+  }
+
+  /// يمرّ على كل حقول الوسائط بالدعوة، ويرفع فعلياً لـ Supabase أي ملف لسه
+  /// محلي بس (blob:)، ويستبدل قيمته برابط Supabase الدائم. يُستدعى تلقائياً
+  /// من [publish] ومن TemplateProvider.saveDraftAsTemplate قبل الحفظ الفعلي.
+  Future<void> resolvePendingUploads() async {
+    Future<void> resolveField(String? Function() get, void Function(String) set) async {
+      final value = get();
+      if (PendingUploadCache.isPending(value)) {
+        set(await PendingUploadCache.resolve(value!));
+      }
+    }
+
+    await resolveField(() => _draft.coverImagePath, (v) => _draft.coverImagePath = v);
+    await resolveField(() => _draft.backgroundImagePath, (v) => _draft.backgroundImagePath = v);
+    await resolveField(() => _draft.revealVideoPath, (v) => _draft.revealVideoPath = v);
+    await resolveField(() => _draft.backgroundAudioPath, (v) => _draft.backgroundAudioPath = v);
+    await resolveField(() => _draft.fallingParticleImagePath, (v) => _draft.fallingParticleImagePath = v);
+
+    for (var i = 0; i < _draft.galleryImagePaths.length; i++) {
+      final value = _draft.galleryImagePaths[i];
+      if (PendingUploadCache.isPending(value)) {
+        _draft.galleryImagePaths[i] = await PendingUploadCache.resolve(value);
+      }
+    }
+
+    for (var i = 0; i < _draft.slideshowImagePaths.length; i++) {
+      final value = _draft.slideshowImagePaths[i];
+      if (PendingUploadCache.isPending(value)) {
+        _draft.slideshowImagePaths[i] = await PendingUploadCache.resolve(value);
+      }
+    }
+
+    for (final key in _draft.sectionBackgroundImage.keys.toList()) {
+      final value = _draft.sectionBackgroundImage[key];
+      if (PendingUploadCache.isPending(value)) {
+        _draft.sectionBackgroundImage[key] = await PendingUploadCache.resolve(value!);
+      }
+    }
+
+    for (final overlay in _draft.overlayElements) {
+      if (PendingUploadCache.isPending(overlay.imagePath)) {
+        overlay.imagePath = await PendingUploadCache.resolve(overlay.imagePath!);
+      }
+    }
+
+    notifyListeners();
+  }
+
+  //حذف دعوه
+  /// يحذف دعوة بكل أصولها المرفوعة (صور/فيديو/صوت) من التخزين، ثم صف
+  /// الدعوة نفسه من قاعدة البيانات.
+  ///
+  /// **تصحيح خطأ جوهري:** كانت هذي الدالة تحذف أصول [_draft] الحالي
+  /// المحمَّل بمزوّد التصميم (أياً كان وقتها - غالباً دعوة فاضية جديدة أو
+  /// دعوة أخرى مختلفة تماماً)، مو أصول الدعوة [invitationId] المطلوب حذفها
+  /// فعلاً. يعني حذف دعوة من شاشة "دعواتي" مباشرة (بدون فتحها بالتصميم
+  /// أولاً) كان يحذف صف قاعدة البيانات بس، ويسيب كل صورها وفيديوهاتها
+  /// وصوتها يتيمة بالتخزين للأبد (خصوصاً الدعوات المعلَّقة بانتظار تأكيد
+  /// الدفع - أكثر حالة يُحذف منها بدون فتح المحرر أصلاً).
+  ///
+  /// الحل: يُمرَّر [invitationRow] (صف الدعوة كما يُقرأ من جدول
+  /// invitations، وتحديداً عمود draft_json) من المستدعي، فتُحلَّل أصولها
+  /// الحقيقية منه بغض النظر عمّا هو محمَّل حالياً بـ[_draft]. لو ما
+  /// انمرَّر (أو فشل تحليله)، ترجع الدالة لسلوكها القديم (أصول [_draft])
+  /// كخط دفاع أخير - أفضل من رمي استثناء يمنع حذف صف القاعدة بالكامل.
+  Future<void> deleteInvitation(String invitationId, {Map<String, dynamic>? invitationRow}) async {
+    Future<void> deleteIfExists(String? url, String bucket) async {
+      if (url == null || url.isEmpty) return;
+
+      try {
+        await StorageService.deletePublicUrl(
+          url,
+          bucket: bucket,
+        );
+      } catch (_) {}
+    }
+
+    InvitationDraft assetsSource = _draft;
+    final rawDraftJson = invitationRow?['draft_json'];
+    if (rawDraftJson is Map) {
+      try {
+        assetsSource = InvitationDraft.fromJson(Map<String, dynamic>.from(rawDraftJson));
+      } catch (_) {
+        // فشل تحليل draft_json (بنية قديمة/معطوبة) - نكمل بأصول _draft
+        // الحالية كخط دفاع أخير بدل إيقاف الحذف بالكامل.
+      }
+    }
+
+    await deleteIfExists(assetsSource.coverImagePath, 'covers');
+    await deleteIfExists(assetsSource.backgroundImagePath, 'covers');
+    await deleteIfExists(assetsSource.revealVideoPath, 'videos');
+    await deleteIfExists(assetsSource.backgroundAudioPath, 'audio');
+    await deleteIfExists(assetsSource.fallingParticleImagePath, 'covers');
+
+    for (final image in assetsSource.galleryImagePaths) {
+      await deleteIfExists(image, 'covers');
+    }
+
+    for (final image in assetsSource.slideshowImagePaths) {
+      await deleteIfExists(image, 'covers');
+    }
+
+    for (final image in assetsSource.sectionBackgroundImage.values) {
+      await deleteIfExists(image, 'covers');
+    }
+
+    for (final overlay in assetsSource.overlayElements) {
+      if (overlay.imagePath != null) {
+        await deleteIfExists(overlay.imagePath!, 'covers');
+      }
+    }
+
+    await supabase
+        .from('invitations')
+        .delete()
+        .eq('id', invitationId);
   }
 }

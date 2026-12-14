@@ -172,3 +172,11 @@ create policy "logged in users can upload videos" on storage.objects for insert 
 create policy "logged in users can upload audio" on storage.objects for insert with check (
   bucket_id = 'audio' and auth.uid() is not null
 );
+
+-- كانت مفقودة: بدونها، أي محاولة حذف ملف (زي دالة deleteInvitation و
+-- deletePublicUrl) تفشل بصمت لأن RLS يرفض أي عملية بدون سياسة صريحة لها.
+-- كل مستخدم يقدر يحذف بس الملفات اللي رفعها هو (owner معبّى تلقائياً من
+-- Supabase Storage وقت الرفع بالمستخدم المصادق).
+create policy "owners can delete own files" on storage.objects for delete using (
+  bucket_id in ('covers', 'videos', 'audio') and auth.uid() = owner
+);

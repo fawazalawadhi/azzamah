@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>عزّامة — صمّم دعوة مناسبتك في دقائق</title>
+<meta name="description" content="عزّامة منصة يمنية لصناعة دعوات المناسبات: زفاف، خطوبة، مولود. قوالب جاهزة، تخصيص كامل، وبوابة حارس بتذاكر QR لضبط الحضور يوم الحفل.">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="عزّامة — صمّم دعوة مناسبتك في دقائق">
+<meta property="og:description" content="قوالب دعوات جاهزة، معاينة حية، وبوابة حارس بتذاكر QR لضبط الحضور يوم الحفل. جرّب مجاناً بدون تسجيل.">
+<meta property="og:image" content="https://azzamah.com/assets/images/og-image.jpg">
+<meta property="og:url" content="https://azzamah.com">
+<meta property="og:locale" content="ar_YE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://azzamah.com/assets/images/og-image.jpg">
+
+<link rel="icon" type="image/png" href="assets/images/logo-removebg-preview.png">
+
+<!-- ============================================================
+     Google Analytics (GA4) — azzamah — G-8CY0V2FG53
+     ============================================================ -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-8CY0V2FG53"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-8CY0V2FG53');
+</script>
+
+<!-- ============================================================
+     Meta Pixel — azzamahPixel — 1062231326255719
+     ============================================================ -->
+<script>
+  !function(f,b,e,v,n,t,s)
+  {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+  if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+  n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];
+  s.parentNode.insertBefore(t,s)}(window, document,'script',
+  'https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', '1062231326255719');
+  fbq('track', 'PageView');
+</script>
+<noscript>
+  <img height="1" width="1" style="display:none"
+       src="https://www.facebook.com/tr?id=1062231326255719&ev=PageView&noscript=1"/>
+</noscript>
+
+<!--
+  ============================================================================
+  ملاحظات تسليم للمطوّر (تُحذف هذي الكتلة قبل الرفع النهائي):
+
+  1) التحليلات (بند 4 من خطة المرحلة 1): ✅ تم تركيب GA4 وMeta Pixel أعلاه
+     بمعرّفات المشروع الفعلية. تمرير UTM parameters لروابط /app موجود
+     بنهاية الملف قرب </body> (سكربت جاهز، مفعّل فعلياً - راجع أسفل).
+     - تتبع أحداث إضافية (زي "اختيار قالب" أو "بدء تصميم") ممكن يُضاف لاحقاً
+       بنفس الأسلوب: gtag('event', 'اسم_الحدث') و fbq('trackCustom', 'اسم_الحدث')
+       على أزرار الـ CTA تحديداً - لسا ما نُفّذ، يحتاج تحديد الأحداث المطلوب
+       تتبعها أول.
+
+  2) الرقم المتغيّر "دعوة منشورة حتى الآن" (بند 5 من خطة المرحلة 1):
+     - العنصر يحمل id="live-invitation-count"، حالياً يعرض رقم مبدئي ثابت.
+     - يُستبدل بطلب JS بسيط لـ Supabase عند تحميل الصفحة (راجع التعليق
+       بنهاية الملف قرب </body> لمكان الكود المقترح بالضبط) - بانتظار رابط
+       مشروع Supabase + anon key.
+
+  3) روابط /app: ✅ منتهي - التطبيق منقول فعلياً لمسار /app على Firebase
+     Hosting، وتحقق فعلياً إن /app/guard يفتح صح.
+
+  4) og:image: ✅ منتهي - صورة مشاركة فعلية 1200×630 (assets/images/og-image.jpg)
+     مصمّمة بنفس هوية الموقع الجديدة (خط Aref Ruqaa + ألوان خمري/ذهبي + شعار
+     عزّامة الفعلي) وربطها بقسم Open Graph أعلاه.
+
+  5) [تحديث توحيد الهوية]: أعيد بناء كامل الموقع بصرياً (الألوان، الخطوط،
+     شكل القوالب، اللوجو) ليطابق ملف azzamah-design-plan.md والتطبيق. كل
+     منطق الجافاسكربت بالأسفل (Supabase، UTM، التحليلات) بقي كما هو 100%
+     بدون أي تعديل — التغيير بصري فقط بالـ CSS/HTML.
+  ============================================================================
+-->
+
+<style>
+  @font-face {
+    font-family: 'Tajawal';
+    src: url('assets/fonts/Tajawal-Regular.ttf') format('truetype');
+    font-weight: 400; font-display: swap;
+  }
+  @font-face {
+    font-family: 'Tajawal';
+    src: url('assets/fonts/Tajawal-Medium.ttf') format('truetype');
+    font-weight: 500; font-display: swap;
+  }
+  @font-face {
+    font-family: 'Tajawal';
+    src: url('assets/fonts/Tajawal-Bold.ttf') format('truetype');
+    font-weight: 700; font-display: swap;
+  }
+
+  /* خطوط الهوية الرسمية — عزّامة (راجع azzamah-design-plan.md بند 3) */
+  @import url('https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+  :root{
+    /* ===== لوحة عزّامة الرسمية (مطابقة تماماً لملف الهوية ولثيم فلاتر) ===== */
+    --cream:        #FDF6E9;
+    --cream-deep:   #FBEFDA;
+    --cream-panel:  #FFFFFF;
+    --ink:          #3A2A18;
+    --ink-soft:     #6B5A47;
+    --gold:         #C9931F;
+    --gold-deep:    #A6740F;
+    --maroon:       #7A2230;
+    --maroon-deep:  #5A1522;
+    --rose:         #C24B68;
+    --olive:        #3E6B4F;
+    --shadow:       0 20px 50px -20px rgba(58,42,24,.35);
+    --radius-lg:    28px;
+    --radius-md:    18px;
+    --radius-sm:    12px;
+    --font-display: 'Aref Ruqaa', serif;
+    --font-body:    'IBM Plex Sans Arabic', 'Tajawal', sans-serif;
+    --font-mono:    'JetBrains Mono', monospace;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:var(--font-body);
+    background:var(--cream);
+    color:var(--ink);
+    line-height:1.7;
+    overflow-x:hidden;
+  }
+  img{max-width:100%; display:block;}
+  a{color:inherit; text-decoration:none;}
+  ul{list-style:none;}
+  .container{
+    width:100%;
+    max-width:1180px;
+    margin:0 auto;
+    padding:0 28px;
+  }
+
+  /* ---------- الشريط المنقوش (Ribbon) — بصمة الهوية المتكررة ---------- */
+  .ribbon{
+    height:9px;
+    background:repeating-linear-gradient(90deg,
+      var(--maroon) 0 40px, var(--gold) 40px 80px,
+      var(--olive) 80px 120px, var(--cream) 120px 160px,
+      var(--rose) 160px 200px);
+  }
+
+  .eyebrow{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:17px;
+    color:var(--gold-deep);
+    letter-spacing:.5px;
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:18px;
+  }
+  .eyebrow::before, .eyebrow::after{
+    content:"";
+    width:22px; height:1px;
+    background:var(--gold);
+  }
+  h1,h2,h3{
+    font-family:var(--font-display);
+    font-weight:700;
+    line-height:1.3;
+    color:var(--maroon);
+  }
+  .section-title{
+    font-size:clamp(28px, 4vw, 42px);
+    max-width:640px;
+  }
+  .section-sub{
+    font-family:var(--font-body);
+    color:var(--ink-soft);
+    font-size:17px;
+    max-width:560px;
+    margin-top:14px;
+  }
+  section{ padding:100px 0; position:relative; }
+
+  .btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    padding:16px 34px;
+    border-radius:14px;
+    font-family:var(--font-body);
+    font-weight:700;
+    font-size:16px;
+    cursor:pointer;
+    border:none;
+    transition:transform .25s ease, box-shadow .25s ease, background .25s ease;
+    white-space:nowrap;
+  }
+  .btn-primary{
+    background:linear-gradient(100deg, var(--gold-deep), var(--gold), var(--gold-deep));
+    background-size:220% 100%;
+    color:#fff;
+    box-shadow:0 14px 30px -10px rgba(166,116,15,.55);
+    animation:shimmer 4.5s linear infinite;
+  }
+  @keyframes shimmer{ 0%{background-position:0% 0;} 100%{background-position:220% 0;} }
+  .btn-primary:hover{ transform:translateY(-3px); box-shadow:0 18px 36px -10px rgba(166,116,15,.65); }
+  .btn-ghost{
+    background:transparent;
+    color:var(--maroon);
+    border:1.6px solid var(--maroon);
+  }
+  .btn-ghost:hover{ background:rgba(122,34,48,.06); transform:translateY(-3px); }
+  .btn-on-dark{
+    background:#fff;
+    color:var(--maroon);
+  }
+  .btn-on-dark:hover{ transform:translateY(-3px); box-shadow:0 14px 30px -10px rgba(0,0,0,.35); }
+  @media (prefers-reduced-motion: reduce){ .btn-primary{ animation:none; } }
+
+  /* ---------- reveal on scroll ---------- */
+  .reveal{ opacity:0; transform:translateY(28px); transition:opacity .8s ease, transform .8s ease; }
+  .reveal.in{ opacity:1; transform:translateY(0); }
+
+  /* ---------- header ---------- */
+  header{
+    position:fixed; top:0; right:0; left:0; z-index:100;
+    background:rgba(253,246,233,.86);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(122,34,48,.12);
+  }
+  .nav{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 28px;
+    max-width:1180px; margin:0 auto;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand img{ height:44px; width:auto; }
+  .brand span{ font-family:var(--font-display); font-weight:700; font-size:26px; color:var(--maroon); }
+  .nav-links{ display:flex; align-items:center; gap:34px; font-weight:600; font-size:15px; color:var(--ink-soft); }
+  .nav-links a:hover{ color:var(--gold-deep); }
+  .nav-cta{ display:flex; align-items:center; gap:14px; }
+  .nav-cta .btn{ padding:12px 26px; font-size:14.5px; }
+  @media (max-width:860px){ .nav-links{ display:none; } }
+
+  /* ---------- hero ---------- */
+  .hero{
+    padding:180px 0 90px;
+    position:relative;
+    background:
+      radial-gradient(ellipse at top left, rgba(201,147,31,.16), transparent 55%),
+      url('assets/images/panner.png') center top / cover no-repeat;
+  }
+  .hero::after{
+    content:"";
+    position:absolute; inset:0;
+    background:linear-gradient(180deg, rgba(253,246,233,.4) 0%, rgba(253,246,233,.94) 88%);
+    pointer-events:none;
+  }
+  .hero-inner{
+    position:relative; z-index:2;
+    display:grid;
+    grid-template-columns:1.05fr .95fr;
+    gap:56px;
+    align-items:center;
+  }
+  @media (max-width:940px){
+    .hero-inner{ grid-template-columns:1fr; text-align:center; }
+    .hero-inner .eyebrow{ justify-content:center; }
+    .hero-actions, .hero-trustline{ justify-content:center; }
+  }
+  .hero h1{
+    font-size:clamp(34px, 5vw, 54px);
+  }
+  .hero h1 em{
+    font-style:normal;
+    background:linear-gradient(120deg, var(--maroon), var(--gold-deep));
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+  }
+  .hero p.lead{
+    margin-top:22px;
+    font-size:18px;
+    color:var(--ink-soft);
+    max-width:520px;
+  }
+  .hero-actions{ margin-top:34px; display:flex; gap:16px; flex-wrap:wrap; }
+  .hero-trustline{ margin-top:28px; display:flex; gap:10px; align-items:center; font-size:14px; color:var(--ink-soft); }
+  .hero-trustline b{ font-family:var(--font-mono); color:var(--maroon); font-weight:700; }
+
+  /* ---------- صورة عزّامة الرئيسية (واجهة الهيرو) ---------- */
+  .hero-visual{ position:relative; max-width:460px; margin:0 auto; }
+  .hero-woman-img{
+    width:100%; height:auto; display:block;
+    filter:drop-shadow(0 30px 50px rgba(58,42,24,.35));
+    animation:hero-float 6s ease-in-out infinite;
+  }
+  @keyframes hero-float{
+    0%,100%{ transform:translateY(0); }
+    50%{ transform:translateY(-14px); }
+  }
+  @media (prefers-reduced-motion: reduce){ .hero-woman-img{ animation:none; } }
+  .ticket-pulse{
+    animation:ticket-pulse 2.6s ease-in-out infinite;
+    transform-origin:center;
+  }
+  @keyframes ticket-pulse{
+    0%,100%{ opacity:1; }
+    50%{ opacity:.55; }
+  }
+  @media (prefers-reduced-motion: reduce){ .ticket-pulse{ animation:none; } }
+
+  /* ---------- trust bar ---------- */
+  .trust-bar{ padding:56px 0; border-top:1px solid rgba(122,34,48,.14); border-bottom:1px solid rgba(122,34,48,.14); }
+  .trust-grid{ display:grid; grid-template-columns:repeat(4, 1fr); gap:24px; text-align:center; }
+  @media (max-width:760px){ .trust-grid{ grid-template-columns:repeat(2,1fr); } }
+  .trust-num{ font-family:var(--font-mono); font-size:clamp(24px,3.4vw,34px); font-weight:700; color:var(--maroon); }
+  .trust-label{ font-size:14px; color:var(--ink-soft); margin-top:8px; }
+
+  /* ---------- معرض القوالب — فريم موبايل حقيقي ---------- */
+  .templates-grid{
+    margin-top:64px;
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:48px 36px;
+  }
+  @media (max-width:900px){ .templates-grid{ grid-template-columns:1fr 1fr; gap:40px 24px; } }
+  @media (max-width:600px){ .templates-grid{ grid-template-columns:1fr; max-width:280px; margin-inline:auto; } }
+
+  .template-card{ position:relative; text-align:center; transition:transform .35s ease; }
+  .template-card:hover{ transform:translateY(-6px); }
+
+  /* .template-photo تُحوَّل بصرياً لإطار موبايل حقيقي بدون تعديل الـ JS/HTML */
+  .template-photo{
+    position:relative;
+    aspect-ratio:9/17.5;
+    max-width:210px;
+    margin:0 auto;
+    background:#1c1c1c;
+    border-radius:34px;
+    padding:9px;
+    box-shadow:0 24px 40px -20px rgba(58,42,24,.45);
+    overflow:visible;
+  }
+  .template-photo::before{
+    content:"";
+    position:absolute; top:20px; left:50%; transform:translateX(-50%);
+    width:44px; height:6px; border-radius:4px; background:#333; z-index:2;
+  }
+  .template-photo img{
+    position:relative;
+    width:100%; height:100%;
+    object-fit:cover;
+    border-radius:26px;
+    transition:transform .6s ease;
+  }
+  .template-card:hover .template-photo img{ transform:scale(1.04); }
+  .template-tag{
+    position:absolute; top:-14px; right:8px; z-index:3;
+    background:linear-gradient(100deg, var(--gold-deep), var(--gold));
+    color:#fff;
+    font-size:11.5px; font-weight:700;
+    padding:6px 14px; border-radius:100px;
+  }
+  .template-card:first-child .template-tag::before{
+    content:"⭐ الأكثر طلباً — ";
+  }
+  .template-body{ padding:22px 8px 0; }
+  .template-body h3{ font-size:19px; margin-bottom:6px; color:var(--maroon); }
+  .template-body p{ font-family:var(--font-body); color:var(--ink-soft); font-size:14px; margin-bottom:18px; }
+  .template-body .btn{ width:100%; padding:12px; font-size:14px; }
+  .template-actions{ display:flex; gap:10px; }
+  .template-actions .btn{ width:auto; flex:1; padding:12px; font-size:13.5px; }
+  .template-preview-link{
+    flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    width:44px; height:44px;
+    border-radius:var(--radius-sm);
+    border:1px solid rgba(122,34,48,.3);
+    color:var(--maroon);
+    transition:background .25s ease, transform .25s ease;
+  }
+  .template-preview-link:hover{ background:rgba(122,34,48,.08); transform:translateY(-3px); }
+  .template-preview-link svg{ width:18px; height:18px; }
+  /* كود القالب بخط Mono (يُقرأ من data-code لو أُضيف مستقبلاً، وإلا يبقى مخفياً بأمان) */
+  .template-body h3::after{
+    content:attr(data-code);
+    display:block;
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:var(--gold-deep);
+    font-weight:600;
+    margin-top:4px;
+  }
+
+  /* ---------- المميزات ---------- */
+  .features-grid{ margin-top:56px; display:grid; grid-template-columns:repeat(3, 1fr); gap:26px; }
+  @media (max-width:900px){ .features-grid{ grid-template-columns:1fr 1fr; } }
+  @media (max-width:600px){ .features-grid{ grid-template-columns:1fr; } }
+  .feature-card{
+    background:var(--cream-panel);
+    border:1px solid rgba(122,34,48,.1);
+    border-radius:var(--radius-md);
+    padding:30px 26px;
+    box-shadow:0 10px 30px -22px rgba(58,42,24,.25);
+  }
+  .feature-icon{
+    width:52px; height:52px;
+    border-radius:50%;
+    background:linear-gradient(135deg, var(--gold), var(--gold-deep));
+    display:flex; align-items:center; justify-content:center;
+    margin-bottom:18px;
+    font-size:22px;
+  }
+  .feature-card h3{ font-size:17.5px; margin-bottom:8px; color:var(--maroon); }
+  .feature-card p{ font-family:var(--font-body); font-size:14.5px; color:var(--ink-soft); }
+
+  /* ---------- كيف تعمل ---------- */
+  .steps{ margin-top:60px; display:grid; grid-template-columns:repeat(4, 1fr); gap:0; position:relative; }
+  @media (max-width:900px){ .steps{ grid-template-columns:1fr 1fr; gap:36px 20px; } }
+  @media (max-width:560px){ .steps{ grid-template-columns:1fr; } }
+  .step{ position:relative; padding:0 22px; text-align:center; }
+  .step-num{
+    width:56px; height:56px; margin:0 auto 18px;
+    border-radius:50%;
+    background:linear-gradient(135deg, var(--gold), var(--gold-deep));
+    color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:24px;
+    font-family:var(--font-display);
+  }
+  .step h3{ font-size:16.5px; margin-bottom:8px; color:var(--maroon); }
+  .step p{ font-family:var(--font-body); font-size:13.5px; color:var(--ink-soft); }
+  .step::after{
+    content:"";
+    position:absolute; top:28px; left:-8%;
+    width:16%; height:1px;
+    background:repeating-linear-gradient(90deg, var(--gold) 0 6px, transparent 6px 12px);
+  }
+  .step:last-child::after{ display:none; }
+  @media (max-width:900px){ .step::after{ display:none; } }
+
+  /* ---------- بوابة الحارس ---------- */
+  .guard-section{
+    background:
+      linear-gradient(160deg, rgba(122,34,48,.92), rgba(90,21,34,.94)),
+      url('assets/images/pannerup.png') center / cover no-repeat;
+    color:#fff;
+    border-radius:var(--radius-lg);
+    margin:0 28px;
+    padding:80px 60px;
+  }
+  @media (max-width:1180px){ .guard-section{ margin:0 20px; padding:60px 30px; } }
+  .guard-inner{ display:grid; grid-template-columns:1fr 1fr; gap:50px; align-items:center; max-width:1120px; margin:0 auto; }
+  @media (max-width:860px){ .guard-inner{ grid-template-columns:1fr; text-align:center; } }
+  .guard-section .eyebrow{ color:var(--gold); }
+  .guard-section .eyebrow::before, .guard-section .eyebrow::after{ background:rgba(255,255,255,.5); }
+  .guard-section h2{ color:#fff; font-size:clamp(26px,3.6vw,36px); }
+  .guard-section p{ font-family:var(--font-body); color:rgba(255,255,255,.85); margin-top:16px; font-size:16px; }
+  .guard-list{ margin-top:26px; display:flex; flex-direction:column; gap:12px; }
+  .guard-list li{ font-family:var(--font-body); display:flex; align-items:flex-start; gap:12px; font-size:15px; color:rgba(255,255,255,.94); }
+  .guard-list li::before{ content:"◆"; color:var(--gold); font-size:11px; margin-top:6px; }
+  .guard-visual{
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.22);
+    border-radius:20px;
+    padding:34px;
+    backdrop-filter:blur(6px);
+    text-align:center;
+  }
+  .guard-visual .scan-icon{ font-size:52px; margin-bottom:14px; }
+  .guard-visual .ticket-id{
+    font-family:var(--font-mono);
+    background:rgba(0,0,0,.28);
+    border-radius:10px;
+    padding:10px 16px;
+    display:inline-block;
+    letter-spacing:2px;
+    margin-top:14px;
+    font-size:13px;
+  }
+  .guard-visual .status-ok{
+    margin-top:18px;
+    display:inline-flex; align-items:center; gap:8px;
+    background:rgba(255,255,255,.96);
+    color:var(--olive);
+    font-weight:700; font-size:14px;
+    padding:9px 20px; border-radius:100px;
+    font-family:var(--font-body);
+  }
+  .guard-section .btn{ margin-top:30px; }
+
+  /* ---------- الأسعار ---------- */
+  .pricing-grid{ margin-top:56px; display:grid; grid-template-columns:repeat(4, 1fr); gap:22px; align-items:stretch; }
+  @media (max-width:1100px){ .pricing-grid{ grid-template-columns:repeat(2, 1fr); } }
+  @media (max-width:900px){ .pricing-grid{ grid-template-columns:1fr; } }
+  .price-card{
+    background:var(--cream-panel);
+    border:1px solid rgba(122,34,48,.14);
+    border-radius:var(--radius-lg);
+    padding:36px 30px;
+    display:flex; flex-direction:column;
+  }
+  .price-card.featured{
+    background:var(--maroon);
+    color:#fff;
+    border-color:var(--maroon);
+    position:relative;
+    transform:translateY(-10px) scale(1.02);
+    box-shadow:var(--shadow);
+  }
+  .price-card.featured .price-badge{
+    position:absolute; top:-14px; right:50%; transform:translateX(50%);
+    background:linear-gradient(100deg, var(--gold-deep), var(--gold));
+    color:#fff; font-size:12.5px; font-weight:700;
+    padding:7px 18px; border-radius:100px;
+    white-space:nowrap;
+    font-family:var(--font-body);
+  }
+  .price-card h3{ font-size:19px; color:var(--maroon); }
+  .price-card.featured h3{ color:#fff; }
+  .price-value{ font-family:var(--font-mono); font-size:38px; font-weight:700; margin:16px 0 4px; }
+  .price-note{ font-family:var(--font-body); font-size:13px; color:var(--ink-soft); margin-bottom:22px; }
+  .price-card.featured .price-note{ color:rgba(255,255,255,.72); }
+  .price-list{ display:flex; flex-direction:column; gap:11px; margin-bottom:28px; flex:1; }
+  .price-list li{ font-family:var(--font-body); font-size:14px; display:flex; align-items:flex-start; gap:9px; }
+  .price-list li::before{ content:"✓"; color:var(--gold-deep); font-weight:700; }
+  .price-card.featured .price-list li::before{ color:var(--gold); }
+  .price-card .btn{ width:100%; }
+
+  /* ---------- من نحن ---------- */
+  .about{ display:grid; grid-template-columns:.9fr 1.1fr; gap:60px; align-items:center; }
+  @media (max-width:900px){ .about{ grid-template-columns:1fr; } }
+  .about-photo{
+    border-radius:var(--radius-lg);
+    overflow:hidden;
+    box-shadow:var(--shadow);
+    position:relative;
+    aspect-ratio:4/3;
+    background:radial-gradient(circle at 50% 45%, var(--cream-deep), var(--cream) 70%);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:28px;
+  }
+  .about-photo img{
+    width:100%; height:100%; object-fit:contain;
+    filter:drop-shadow(0 18px 30px rgba(58,42,24,.25));
+  }
+  .about-text p{ font-family:var(--font-body); color:var(--ink-soft); margin-top:16px; font-size:16px; }
+
+  /* ---------- الدعوة الختامية ---------- */
+  .final-cta{ text-align:center; padding:100px 0; background:linear-gradient(180deg, var(--cream), var(--cream-deep)); }
+  .final-cta h2{ font-size:clamp(30px,4.4vw,46px); max-width:680px; margin:0 auto; }
+  .final-cta p{ font-family:var(--font-body); color:var(--ink-soft); margin:18px auto 34px; max-width:480px; font-size:17px; }
+
+  /* ---------- الفوتر ---------- */
+  footer{ background:var(--maroon-deep); color:rgba(255,255,255,.78); padding:0 0 28px; }
+  .footer-grid{
+    display:grid;
+    grid-template-columns:1.4fr 1fr 1fr 1fr;
+    gap:40px;
+    padding:64px 0 44px;
+    border-bottom:1px solid rgba(255,255,255,.12);
+  }
+  @media (max-width:760px){ .footer-grid{ grid-template-columns:1fr 1fr; } }
+  .footer-brand{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .footer-brand img{ height:38px; }
+  .footer-brand span{ font-family:var(--font-display); font-weight:700; font-size:22px; color:#fff; }
+  footer h4{ font-family:var(--font-body); color:#fff; font-size:14.5px; margin-bottom:16px; }
+  footer ul{ display:flex; flex-direction:column; gap:11px; font-size:14px; font-family:var(--font-body); }
+  footer ul a:hover{ color:var(--gold); }
+  .footer-bottom{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:26px 0 0; font-size:13px; flex-wrap:wrap; gap:12px;
+    font-family:var(--font-body);
+    max-width:1180px; margin:0 auto; padding-inline:28px;
+  }
+</style>
+</head>
+<body>
+
+<div class="ribbon"></div>
+
+<header>
+  <nav class="nav">
+    <a href="#" class="brand">
+      <img src="assets/images/logo-removebg-preview.png" alt="شعار عزّامة">
+      <span>عزّامة</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="#templates">القوالب</a></li>
+      <li><a href="#features">المميزات</a></li>
+      <li><a href="#how">كيف تعمل</a></li>
+      <li><a href="#guard">بوابة الحارس</a></li>
+      <li><a href="#pricing">الأسعار</a></li>
+    </ul>
+    <div class="nav-cta">
+      <a href="/app?login=1" class="btn btn-ghost">تسجيل الدخول</a>
+      <a href="/app?start=1" class="btn btn-primary">صمّم مجاناً</a>
+    </div>
+  </nav>
+</header>
+
+<!-- ======================= Hero ======================= -->
+<section class="hero">
+  <div class="container hero-inner">
+    <div>
+      <div class="eyebrow">منصة دعوات رقمية</div>
+      <h1>دعوتكم تفوح كالبخور، <em>وتُضبط عند الباب بلمسة</em></h1>
+      <p class="lead">
+        اختر قالباً، خصّصه بذوقك، وشاركه برابط واحد. ولو حفلتك كبيرة،
+        بوابة الحارس تتحقق من كل ضيف بمسح تذكرته عند الدخول — بدون ورق، وبدون فوضى.
+      </p>
+      <div class="hero-actions">
+        <a href="/app?start=1" class="btn btn-primary">ابدأ التصميم مجاناً</a>
+        <a href="#templates" class="btn btn-ghost">تصفّح القوالب</a>
+      </div>
+      <div class="hero-trustline">
+        <span>✦ بدون تسجيل دخول للتجربة &nbsp;·&nbsp; <b id="live-invitation-count">+2,000</b> دعوة صُممت حتى الآن</span>
+      </div>
+    </div>
+
+    <div class="hero-visual">
+      <img src="assets/images/azzamah-hero-woman.png" alt="عزّامة — امرأة يمنية تحمل مبخرة بالزي التراثي" class="hero-woman-img">
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Trust bar ======================= -->
+<div class="trust-bar">
+  <div class="container trust-grid">
+    <div class="reveal">
+      <div class="trust-num">+2,000</div>
+      <div class="trust-label">دعوة مُنشأة</div>
+    </div>
+    <div class="reveal">
+      <div class="trust-num">15+</div>
+      <div class="trust-label">قالب احترافي</div>
+    </div>
+    <div class="reveal">
+      <div class="trust-num">كل محافظات اليمن</div>
+      <div class="trust-label">نخدم عملاءنا في</div>
+    </div>
+    <div class="reveal">
+      <div class="trust-num">&lt;3 ثوانٍ</div>
+      <div class="trust-label">سرعة فتح الدعوة</div>
+    </div>
+  </div>
+</div>
+
+<div class="ribbon"></div>
+
+<!-- ======================= Templates ======================= -->
+<section id="templates">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">معرض القوالب</div>
+      <h2 class="section-title">قالب لكل مناسبة، بلمسة عزّامة</h2>
+      <p class="section-sub">جرّب أي قالب مباشرة داخل محرر التصميم — بدون تسجيل دخول، وبدون التزام.</p>
+    </div>
+
+    <div class="templates-grid" id="templates-grid">
+      <!--
+        هذي البطاقات الثلاث الحالية هي fallback ثابت فقط: تظهر مؤقتاً وقت
+        تحميل الصفحة، وتبقى ظاهرة لو فشل الاتصال بقاعدة البيانات لأي سبب.
+        بمجرد ما تنجح fetchSystemTemplates() بالأسفل تجيب قوالب حقيقية من
+        جدول public.templates (أي قالب يضيفه الأدمن بخيار "قالب عام" وقت
+        الحفظ من شاشة التصميم نفسها)، تُستبدل هذي البطاقات بالكامل تلقائياً.
+        (شكل إطار الموبايل مُطبَّق بالكامل عبر CSS على .template-photo —
+        فيشتغل تلقائياً حتى على البطاقات اللي يولّدها الجافاسكربت لاحقاً)
+      -->
+      <div class="template-card reveal">
+        <div class="template-photo">
+          <span class="template-tag">زفاف</span>
+          <img src="assets/images/placeholder_wedding.jpg" alt="قالب دعوة زفاف">
+        </div>
+        <div class="template-body">
+          <h3 data-code="W-014">ليالي الوصال</h3>
+          <p>تصميم كلاسيكي بتدرجات ذهبية، مناسب لحفلات الزفاف الكبيرة.</p>
+          <a href="/app?template=wedding-classic" class="btn btn-ghost">جرّب هذا القالب</a>
+        </div>
+      </div>
+
+      <div class="template-card reveal">
+        <div class="template-photo">
+          <span class="template-tag">خطوبة</span>
+          <img src="assets/images/placeholder_engagement.jpg" alt="قالب دعوة خطوبة">
+        </div>
+        <div class="template-body">
+          <h3 data-code="E-007">عهد وياسمين</h3>
+          <p>ألوان وردية هادئة وخط عصري، مثالي لحفلات الخطوبة والملكة.</p>
+          <a href="/app?template=engagement-rose" class="btn btn-ghost">جرّب هذا القالب</a>
+        </div>
+      </div>
+
+      <div class="template-card reveal">
+        <div class="template-photo">
+          <span class="template-tag">مولود</span>
+          <img src="assets/images/placeholder_newborn.jpg" alt="قالب دعوة مولود">
+        </div>
+        <div class="template-body">
+          <h3 data-code="B-002">بشرى المولود</h3>
+          <p>تصميم لطيف بألوان ناعمة للاحتفال بقدوم مولود جديد.</p>
+          <a href="/app?template=newborn-soft" class="btn btn-ghost">جرّب هذا القالب</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Features ======================= -->
+<section id="features">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">المميزات</div>
+      <h2 class="section-title">كل اللي تحتاجه لمناسبة بلا قلق</h2>
+    </div>
+
+    <div class="features-grid">
+      <div class="feature-card reveal">
+        <div class="feature-icon">🎨</div>
+        <h3>تخصيص كامل</h3>
+        <p>ألوان، خطوط عربية أصيلة، وترتيب أقسام الدعوة حسب ذوقك تماماً.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">⚡</div>
+        <h3>معاينة حية فورية</h3>
+        <p>شاهد كل تعديل لحظة حدوثه، بنفس الشكل اللي بيوصل لضيوفك بالضبط.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">🔗</div>
+        <h3>رابط يفتح فوراً</h3>
+        <p>دعوتك تفتح خلال ثوانٍ حتى على إنترنت ضعيف — لا تطبيق، لا انتظار.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">✅</div>
+        <h3>تأكيد حضور ذكي</h3>
+        <p>يردّ عليك ضيوفك مباشرة من الدعوة، وتتابع الأعداد من لوحة واحدة.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">🛡️</div>
+        <h3>بوابة الحارس</h3>
+        <p>تذاكر QR فردية لكل ضيف، ومسح فوري عند الباب يتأكد من هويته.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">📄</div>
+        <h3>تصدير PDF</h3>
+        <p>نسخة قابلة للطباعة من دعوتك، لمن يفضّل التوزيع الورقي أيضاً.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= How it works ======================= -->
+<section id="how">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">كيف تعمل</div>
+      <h2 class="section-title">من الفكرة إلى دعوة منشورة، بأربع خطوات</h2>
+    </div>
+
+    <div class="steps">
+      <div class="step reveal">
+        <div class="step-num">١</div>
+        <h3>اختر قالباً</h3>
+        <p>تصفّح المعرض واختر التصميم الأقرب لذوقك ونوع مناسبتك.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">٢</div>
+        <h3>خصّصه بذوقك</h3>
+        <p>عدّل الألوان والخطوط والنصوص وشاهد النتيجة لحظياً.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">٣</div>
+        <h3>انشر وشارك</h3>
+        <p>احصل على رابط واحد شاركه بواتساب مع كل ضيوفك.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">٤</div>
+        <h3>استقبل بثقة</h3>
+        <p>تابع تأكيدات الحضور، وفعّل بوابة الحارس يوم الحفل.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Guard portal spotlight ======================= -->
+<section id="guard">
+  <div class="guard-section reveal">
+    <div class="guard-inner">
+      <div>
+        <div class="eyebrow">ميزة حصرية</div>
+        <h2>بديلك عن موظف الأمن الواقف بالباب</h2>
+        <p>
+          لكل ضيف تذكرة QR خاصة به، لا رابط عام يتشارك فيه الجميع.
+          فريقك عند الباب يمسح التذكرة ويعرف فوراً: هذا ضيف مدعو فعلاً أم لا.
+        </p>
+        <ul class="guard-list">
+          <li>تذاكر فردية مشفّرة لكل ضيف على حدة</li>
+          <li>تحقق فوري خلال أقل من ثانية عند المسح</li>
+          <li>إحصائية لحظية: كم أكّد الحضور مقابل كم دخل فعلياً</li>
+        </ul>
+        <a href="/app?plan=plus" class="btn btn-on-dark">جرّب بوابة الحارس</a>
+      </div>
+
+      <div class="guard-visual">
+        <div class="scan-icon ticket-pulse">📷</div>
+        <div style="font-weight:700; font-size:17px; font-family:var(--font-body);">جاري التحقق من التذكرة...</div>
+        <div class="ticket-id">TKT-2847-XQ19</div>
+        <div class="status-ok">✓ ضيف مؤكد — تفضّل بالدخول</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Pricing teaser ======================= -->
+<section id="pricing">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">الأسعار</div>
+      <h2 class="section-title">ابدأ مجاناً، وترقّى وقت ما تحتاج</h2>
+      <p class="section-sub">لا حد على رابط دعوتك العام أبداً، بأي باقة. الحدود فقط على أدوات الإدارة داخل حسابك.</p>
+    </div>
+
+    <div class="pricing-grid">
+      <div class="price-card reveal">
+        <h3>مجانية</h3>
+        <div class="price-value">0</div>
+        <div class="price-note">جرّب واقتنع، بدون بطاقة دفع</div>
+        <ul class="price-list">
+          <li>تصميم ومعاينة حية كاملة</li>
+          <li>حتى 5 ردود تأكيد حضور</li>
+          <li>نشر فعلي برابط عام دائم</li>
+          <li>برنامج حفل بعنصرين، وقواعد بـ3 أسطر</li>
+        </ul>
+        <a href="/app?plan=free" class="btn btn-ghost">ابدأ مجاناً</a>
+      </div>
+
+      <div class="price-card reveal">
+        <h3>الأساسية</h3>
+        <div class="price-value">3,000 ﷼</div>
+        <div class="price-note">لعائلة تبي تشارك الجميع بلا قيود بسيطة</div>
+        <ul class="price-list">
+          <li>بدون علامة "صُممت عبر عزّامة"</li>
+          <li>حتى 25 رد تأكيد حضور</li>
+          <li>معرض 4 صور + برنامج حفل بـ4 عناصر</li>
+          <li>تصدير PDF + هدايا وموسيقى وتساقط وعداد حي</li>
+        </ul>
+        <a href="/app?plan=standard" class="btn btn-ghost">اختر الأساسية</a>
+      </div>
+
+      <div class="price-card featured reveal">
+        <span class="price-badge">الأكثر طلباً</span>
+        <h3>بلس</h3>
+        <div class="price-value">7,500 ﷼</div>
+        <div class="price-note">لضبط الدخول فعلياً يوم الحفل</div>
+        <ul class="price-list">
+          <li>كل شي بالأساسية + معرض وبرنامج غير محدود</li>
+          <li>حتى 75 رد تأكيد حضور</li>
+          <li>تذاكر QR وبوابة الحارس (بحد 5 تذاكر)</li>
+          <li>عرض شرائح للصور</li>
+        </ul>
+        <a href="/app?plan=plus" class="btn btn-primary">اختر بلس</a>
+      </div>
+
+      <div class="price-card reveal">
+        <h3>برو</h3>
+        <div class="price-value">15,000 ﷼</div>
+        <div class="price-note">لحفلات كبيرة بلا أي قيود عملياً</div>
+        <ul class="price-list">
+          <li>كل شي ببلس بدون حدود</li>
+          <li>حتى 250 رد تأكيد حضور و250 تذكرة QR</li>
+          <li>بوابة الحارس كاملة بدون حد</li>
+          <li>كل قوالب النظام + أولوية دعم فني وقت الحفل</li>
+        </ul>
+        <a href="/app?plan=professional" class="btn btn-ghost">اختر برو</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= About ======================= -->
+<section id="about">
+  <div class="container about">
+    <div class="about-photo reveal">
+      <img src="assets/images/azzamah-hero-woman.png" alt="عزّامة — امرأة يمنية تحمل مبخرة بالزي التراثي">
+    </div>
+    <div class="about-text reveal">
+      <div class="eyebrow">من نحن</div>
+      <h2 class="section-title">صُنعت من واقع أفراحنا</h2>
+      <p>
+        عزّامة منصة يمنية بالكامل، بدأت من ملاحظة بسيطة: كل عرس تقريباً
+        يحتاج دعوة جميلة تُشارك بسرعة، وكثير من الحفلات الكبيرة تحتاج
+        ضبطاً حقيقياً لمين يدخل الباب.
+      </p>
+      <p>
+        بنينا عزّامة عشان تحل المشكلتين معاً، بأسلوب عربي بالكامل يراعي
+        ذوق وخصوصية مناسباتنا.
+      </p>
+    </div>
+  </div>
+</section>
+
+<div class="ribbon"></div>
+
+<!-- ======================= Final CTA ======================= -->
+<section class="final-cta">
+  <div class="container reveal">
+    <h2>جاهز تصمم دعوتك الآن؟</h2>
+    <p>يستغرق الأمر دقائق، وما يحتاج تسجيل دخول إلا وقت النشر.</p>
+    <a href="/app?start=1" class="btn btn-primary">ابدأ التصميم مجاناً</a>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">
+          <img src="assets/images/logo-removebg-preview.png" alt="شعار عزّامة">
+          <span>عزّامة</span>
+        </div>
+        <p style="font-size:14px; max-width:280px; color:rgba(255,255,255,.62); font-family:var(--font-body);">
+          منصة دعوات رقمية يمنية، من فكرة الدعوة إلى ضبط الباب يوم الحفل.
+        </p>
+      </div>
+      <div>
+        <h4>المنصة</h4>
+        <ul>
+          <li><a href="#templates">القوالب</a></li>
+          <li><a href="#features">المميزات</a></li>
+          <li><a href="#pricing">الأسعار</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>الدعم</h4>
+        <ul>
+          <li><a href="mailto:support@azzamah.com">support@azzamah.com</a></li>
+          <li><a href="#">الأسئلة الشائعة</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>قانوني</h4>
+        <ul>
+          <li><a href="#">سياسة الخصوصية</a></li>
+          <li><a href="#">الشروط والأحكام</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 عزّامة. جميع الحقوق محفوظة.</span>
+      <span>صُنعت بحب لأفراح اليمن 🤍</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // ---- Reveal on scroll ----
+  const revealEls = document.querySelectorAll('.reveal');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15 });
+  revealEls.forEach(el => io.observe(el));
+
+  // ---- بند 5 من خطة المرحلة 1: عدد الدعوات الحقيقي من Supabase (مُفعّل فعلياً) ----
+  (function fetchLiveInvitationCount(){
+    const SUPABASE_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+    const el = document.getElementById('live-invitation-count');
+    if (!el) return;
+
+    fetch(`${SUPABASE_URL}/rest/v1/invitations?select=id`, {
+      method: 'HEAD',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        Prefer: 'count=exact'
+      }
+    })
+    .then(res => {
+      const range = res.headers.get('content-range'); // مثال: "0-0/2437"
+      if (!range) throw new Error('no content-range header');
+      const total = Number(range.split('/')[1]);
+      if (!Number.isFinite(total) || total <= 0) return; // يبقى الرقم الثابت لو صفر أو خطأ
+      el.textContent = '+' + total.toLocaleString('ar');
+    })
+    .catch(() => { /* يبقى الرقم الثابت "+2,000" كخطة بديلة عند أي فشل بالشبكة */ });
+  })();
+
+  // ---- المرحلة 4: مزامنة معرض القوالب بالصفحة الرئيسية مع أي قالب "عام"
+  // يضيفه الأدمن فعلياً من شاشة التصميم (public.templates حيث is_system_template=true).
+  // البطاقات الثلاث المكتوبة بالـ HTML تبقى fallback ثابت فقط - تُستبدل
+  // بالكامل بمجرد ما تنجح هذي الدالة وترجع قالب واحد فأكثر. ============
+  (function fetchSystemTemplates(){
+    const SUPABASE_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+    const grid = document.getElementById('templates-grid');
+    if (!grid) return;
+
+    // نفس تسميات EventCategory بتطبيق فلاتر (lib/models/event_category.dart)
+    // - لازم تبقى متطابقة يدوياً لو أضيف تصنيف جديد بالتطبيق مستقبلاً.
+    const CATEGORY_LABELS = {
+      wedding: 'زفاف',
+      engagement: 'خطوبة',
+      newborn: 'مولود',
+      graduation: 'تخرج',
+      general: 'مناسبة عامة'
+    };
+
+    fetch(`${SUPABASE_URL}/rest/v1/templates?select=id,name,category,thumbnail_image_path,created_at&is_system_template=eq.true&order=created_at.desc&limit=6`, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+      }
+    })
+    .then(res => { if (!res.ok) throw new Error('bad status ' + res.status); return res.json(); })
+    .then(rows => {
+      if (!Array.isArray(rows) || rows.length === 0) return; // تبقى بطاقات الـ fallback الثابتة
+
+      grid.innerHTML = rows.map(row => {
+        const tag = CATEGORY_LABELS[row.category] || 'مناسبة عامة';
+        const photo = row.thumbnail_image_path
+          ? `<img src="${escapeHtml(row.thumbnail_image_path)}" alt="قالب ${escapeHtml(tag)}">`
+          : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#EADFC8,#C9A24B);"></div>`;
+        // رابط معاينة ثابت وحقيقي (نفس الرابط المستخدم بتطبيق فلاتر) -
+        // يُولَّد تلقائياً مرة واحدة وقت حفظ القالب كـ"قالب عام"، فهو جاهز
+        // دائماً هنا بدون أي طلب إضافي أو انتظار.
+        const previewUrl = `https://invite.azzamah.com/preview-${encodeURIComponent(row.id)}`;
+        return `
+          <div class="template-card reveal in">
+            <div class="template-photo">
+              <span class="template-tag">${escapeHtml(tag)}</span>
+              ${photo}
+            </div>
+            <div class="template-body">
+              <h3>${escapeHtml(row.name)}</h3>
+              <p>قالب جاهز — خصّصه بذوقك خلال دقائق.</p>
+              <div class="template-actions">
+                <a href="/app?template=${encodeURIComponent(row.id)}" class="btn btn-ghost">جرّب هذا القالب</a>
+                <a href="${previewUrl}" target="_blank" rel="noopener" class="template-preview-link" title="معاينة" aria-label="معاينة القالب">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </a>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      enhanceAppLinks(grid); // نفعّل تمرير UTM + تتبع النقرات على البطاقات الجديدة أيضاً
+    })
+    .catch(() => { /* تبقى بطاقات الـ fallback الثابتة بالـ HTML عند أي فشل بالشبكة */ });
+
+    function escapeHtml(str){
+      return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+  })();
+
+  // ---- بند 4 من خطة المرحلة 1: تمرير UTM لروابط /app + تتبع النقرات (مُفعّل فعلياً) ----
+  // مُجمَّعة بدالة واحدة قابلة لإعادة الاستدعاء عشان تشتغل برضه على بطاقات
+  // القوالب اللي تُضاف لاحقاً من fetchSystemTemplates() بالأعلى (بعد ردّ
+  // Supabase غير المتزامن) - مو بس على الروابط الموجودة وقت تحميل الصفحة أول مرة.
+  function enhanceAppLinks(root = document){
+    const params = new URLSearchParams(window.location.search);
+    const utmKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+    const present = utmKeys.filter(k => params.has(k));
+
+    root.querySelectorAll('a[href^="/app"]').forEach(a => {
+      if (a.dataset.enhanced) return; // تجنّب إعادة إرفاق نفس الرابط مرتين
+      a.dataset.enhanced = '1';
+
+      if (present.length) {
+        const url = new URL(a.getAttribute('href'), window.location.origin);
+        present.forEach(k => url.searchParams.set(k, params.get(k)));
+        a.setAttribute('href', url.pathname + url.search);
+      }
+
+      a.addEventListener('click', function () {
+        const label = this.textContent.trim();
+        if (typeof gtag === 'function') {
+          gtag('event', 'start_design_click', { link_text: label, link_url: this.getAttribute('href') });
+        }
+        if (typeof fbq === 'function') {
+          fbq('trackCustom', 'StartDesignClick', { link_text: label });
+        }
+      });
+    });
+  }
+  enhanceAppLinks();
+</script>
+
+<!-- ============================================================
+     زر عائم للواتساب — يفتح محادثة مباشرة مع الرقم +967783092182
+     ============================================================ -->
+<style>
+  .whatsapp-float{
+    position:fixed;
+    bottom:22px;
+    left:22px;
+    z-index:9999;
+    width:58px;
+    height:58px;
+    border-radius:50%;
+    background:#25D366;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow:0 6px 18px rgba(0,0,0,.28);
+    transition:transform .2s ease, box-shadow .2s ease;
+  }
+  .whatsapp-float:hover{
+    transform:scale(1.08);
+    box-shadow:0 8px 22px rgba(0,0,0,.35);
+  }
+  .whatsapp-float svg{ width:30px; height:30px; }
+  @media (max-width:480px){
+    .whatsapp-float{ width:52px; height:52px; bottom:16px; left:16px; }
+    .whatsapp-float svg{ width:26px; height:26px; }
+  }
+</style>
+<a href="https://wa.me/967783092182" target="_blank" rel="noopener noreferrer"
+   class="whatsapp-float" aria-label="تواصل معنا عبر واتساب"
+   onclick="if(typeof gtag==='function'){gtag('event','whatsapp_float_click');} if(typeof fbq==='function'){fbq('trackCustom','WhatsappFloatClick');}">
+  <svg viewBox="0 0 32 32" fill="#ffffff" xmlns="http://www.w3.org/2000/svg">
+    <path d="M16.004 3C9.377 3 4 8.373 4 15c0 2.386.7 4.61 1.902 6.484L4 29l7.72-1.865A11.94 11.94 0 0 0 16.004 27C22.63 27 28 21.627 28 15S22.63 3 16.004 3Zm0 21.75c-1.99 0-3.85-.55-5.44-1.51l-.39-.23-4.58 1.107 1.13-4.46-.25-.4A9.71 9.71 0 0 1 5.25 15c0-5.93 4.82-10.75 10.754-10.75S26.75 9.07 26.75 15 21.938 24.75 16.004 24.75Zm5.68-7.98c-.31-.156-1.83-.9-2.11-1.002-.283-.104-.49-.156-.696.156-.207.312-.8 1.002-.98 1.208-.18.207-.36.233-.67.078-.31-.156-1.31-.483-2.5-1.542-.923-.822-1.548-1.837-1.73-2.148-.18-.312-.02-.48.137-.635.14-.14.31-.36.465-.542.155-.182.207-.312.31-.52.104-.208.052-.39-.026-.546-.078-.156-.696-1.68-.954-2.302-.252-.605-.508-.523-.696-.533l-.593-.01c-.207 0-.543.078-.827.39-.283.313-1.082 1.058-1.082 2.58 0 1.522 1.107 2.994 1.26 3.202.156.208 2.176 3.324 5.273 4.66.737.318 1.312.508 1.76.65.74.235 1.413.202 1.945.123.593-.088 1.83-.748 2.088-1.47.259-.723.259-1.343.182-1.47-.078-.13-.284-.208-.594-.364Z"/>
+  </svg>
+</a>
+
+</body>
+</html>

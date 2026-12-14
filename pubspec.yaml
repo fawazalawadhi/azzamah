@@ -1,5 +1,5 @@
-name: shahooda
-description: "منصة شهودة لصناعة دعوات المناسبات (زفاف، خطوبة، مواليد) عبر قوالب جاهزة قابلة للتخصيص."
+name: azzamah
+description: "عزّامة — منصة يمنية لصناعة دعوات المناسبات (زفاف، خطوبة، مواليد) عبر قوالب جاهزة قابلة للتخصيص، مع بوابة حارس وتذاكر QR لضبط الحضور يوم الحفل."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -10,6 +10,13 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.6
+
+  #qr_code
+  qr_flutter: ^4.1.0
+  # قراءة الباركود بالكاميرا (بوابة الحارس) - تدعم Flutter Web
+  mobile_scanner: ^5.2.3
+  # اكتشاف دخول القسم لمجال الرؤية أثناء السكرول (لحركة الدخول - خفيفة ودقيقة)
+  visibility_detector: ^0.4.0+2
 
   # الاتصال بقاعدة البيانات وخدمة تسجيل الدخول (Supabase)
   supabase_flutter: ^2.6.0
@@ -36,6 +43,19 @@ dependencies:
   # قراءة/كتابة بيانات محلياً مؤقتاً (قبل ربط Firebase) لحفظ القوالب والمسودات
   shared_preferences: ^2.2.3
 
+  # مسار مجلد مؤقت بجهاز الموبايل - يُستخدم فقط بنسخة الأندرويد/iOS من
+  # pending_upload_cache.dart (معاينة الملفات محلياً قبل رفعها لـ Supabase).
+  # على الويب لا تُستدعى هذي الحزمة إطلاقاً (النسخة الأخرى تُستخدم بدلاً منها).
+  path_provider: ^2.1.4
+
+  # تصغير/ضغط صور المعاينة (المصغّرات بمعرض القوالب) - مكتبة Dart خالصة
+  # بدون أي اعتماد على dart:io، فتشتغل على Flutter Web بعكس
+  # flutter_image_compress (اللي يعتمد مكتبات native غير متاحة بالمتصفح).
+  image: ^4.2.0
+  # تحميل بايتات الصورة الأصلية من رابطها العام (Supabase) وقت توليد
+  # المصغّرة - الصورة أصلاً مرفوعة كرابط، مو بايتات جاهزة بهذي المرحلة.
+  http: ^1.2.2
+
   # تنسيق التاريخ/الوقت بالعربي في قسم "التاريخ والوقت" والعداد التنازلي
   intl: ^0.19.0
 
@@ -43,10 +63,21 @@ dependencies:
   google_fonts: ^6.2.1
 
   # اختيار ملف صوتي (موسيقى خلفية) من جهاز المستخدم
-  file_picker: ^8.0.0+1
+  file_picker: ^13.1.0
 
   # تشغيل الموسيقى الخلفية بعد الكشف
   audioplayers: ^6.0.0
+
+  # -------- تصدير الدعوة كملف PDF (زر "طباعة PDF") --------
+  # screenshot: يلتقط شجرة ويدجت الدعوة كاملة (خارج الشاشة) كصورة واحدة
+  # عالية الدقة، بنفس شكلها بالضبط (خطوط، تدرجات، Blur...) بدل إعادة بناء
+  # التصميم بعناصر PDF نصية (صعب جداً مع الخطوط العربية المخصصة).
+  screenshot: ^3.0.0
+  # pdf: يبني ملف PDF ويضمّن فيه الصورة الملتقطة كصفحة واحدة.
+  pdf: ^3.11.1
+  # printing: يفتح نافذة المشاركة/الحفظ/الطباعة الجاهزة من النظام
+  # (متوافقة مع iOS/Android/Web/Desktop بدون كود منفصل لكل منصة).
+  printing: ^5.13.1
 
   # -- ملاحظة: تم الربط بـ Supabase (وليس Firebase) عبر حزمة supabase_flutter أعلاه
 
@@ -54,6 +85,19 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/logo-removebg-preview.png"
+
+  web:
+    generate: true
+    image_path: "assets/images/logo-removebg-preview.png"
+    background_color: "#FFFFFF"
+    theme_color: "#8B4513"
 
 flutter:
   uses-material-design: true
@@ -61,5 +105,342 @@ flutter:
     - assets/images/
     - assets/videos/
     - assets/audio/
-  # ملاحظة: لم نعد نحتاج لتحميل ملفات خط يدوياً - google_fonts يحمّل
-  # الخطوط العربية المطلوبة تلقائياً عند أول استخدام (انظر lib/theme/app_fonts.dart)
+  fonts:
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/Tajawal-Regular.ttf
+        - asset: assets/fonts/Tajawal-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Tajawal-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Tajawal-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Tajawal-Black.ttf
+          weight: 900
+        - asset: assets/fonts/Tajawal-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Tajawal-ExtraLight.ttf
+          weight: 200
+    # -------- خطوط محلية مخصصة (رفعها المستخدم، مو من Google Fonts) --------
+    # تُستخدم داخل تصاميم الدعوات نفسها (انظر lib/theme/app_fonts.dart،
+    # المتغير localFontFamilies) - محمّلة محلياً بالكامل لأنها غير متوفرة
+    # على خوادم Google Fonts إطلاقاً.
+    - family: Al-Awwal
+      fonts:
+        - asset: assets/fonts/Al-Awwal/Regular.ttf
+        - asset: assets/fonts/Al-Awwal/Bold.ttf
+          weight: 700
+    - family: Saudi
+      fonts:
+        - asset: assets/fonts/Saudi/Regular.ttf
+        - asset: assets/fonts/Saudi/Bold.ttf
+          weight: 700
+    - family: Ah Manal
+      fonts:
+        - asset: assets/fonts/Ah Manal/Light.ttf
+          weight: 300
+        - asset: assets/fonts/Ah Manal/Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Ah Manal/Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Ah Manal/Black.ttf
+          weight: 900
+    - family: Haya
+      fonts:
+        - asset: assets/fonts/Haya/Thin.otf
+          weight: 100
+        - asset: assets/fonts/Haya/Regular.otf
+        - asset: assets/fonts/Haya/Bold.otf
+          weight: 700
+        - asset: assets/fonts/Haya/ExtraBold.otf
+          weight: 800
+        - asset: assets/fonts/Haya/Black.otf
+          weight: 900
+    - family: Lafeef
+      fonts:
+        - asset: assets/fonts/Lafeef/Air.otf
+          weight: 200
+        - asset: assets/fonts/Lafeef/Light.otf
+          weight: 300
+        - asset: assets/fonts/Lafeef/Regular.otf
+        - asset: assets/fonts/Lafeef/Bold.otf
+          weight: 700
+        - asset: assets/fonts/Lafeef/Fat.otf
+          weight: 900
+    - family: Zaatar
+      fonts:
+        - asset: assets/fonts/Zaatar/Regular.otf
+        - asset: assets/fonts/Zaatar/Bold.otf
+          weight: 700
+        - asset: assets/fonts/Zaatar/Black.otf
+          weight: 900
+    - family: Al-Mohanad
+      fonts:
+        - asset: assets/fonts/Al-Mohanad/Regular.ttf
+        - asset: assets/fonts/Al-Mohanad/Bold.ttf
+          weight: 700
+    - family: Amoshref Naskh
+      fonts:
+        - asset: assets/fonts/Amoshref Naskh/Regular.ttf
+    - family: Amoshref Thuluth
+      fonts:
+        - asset: assets/fonts/Amoshref Thuluth/Regular.ttf
+    - family: Tharwat Emara Ruqaa
+      fonts:
+        - asset: assets/fonts/Tharwat Emara Ruqaa/Regular.ttf
+    - family: Decotype Thuluth
+      fonts:
+        - asset: assets/fonts/Decotype Thuluth/Regular.ttf
+    - family: MJ King
+      fonts:
+        - asset: assets/fonts/MJ King/Regular.ttf
+    - family: MJ Ramollah
+      fonts:
+        - asset: assets/fonts/MJ Ramollah/Regular.ttf
+      #- family: Monasabat
+      # fonts:
+      #  - asset: assets/fonts/Monasabat/Regular.ttf
+    - family: Alarabiya
+      fonts:
+        - asset: assets/fonts/Alarabiya/Regular.ttf
+    - family: Dima Naskh
+      fonts:
+        - asset: assets/fonts/Dima Naskh/Regular.ttf
+    - family: NT Panorama Naskh
+      fonts:
+        - asset: assets/fonts/NT Panorama Naskh/Regular.otf
+    - family: Dima Shekasteh
+      fonts:
+        - asset: assets/fonts/Dima Shekasteh/Regular.ttf
+    - family: B-Kidnap
+      fonts:
+        - asset: assets/fonts/B-Kidnap/Regular.ttf
+    - family: Typokar
+      fonts:
+        - asset: assets/fonts/Typokar/Regular.ttf
+    - family: Alkhansaa
+      fonts:
+        - asset: assets/fonts/Alkhansaa/Regular.ttf
+    - family: Alyamani
+      fonts:
+        - asset: assets/fonts/Alyamani/Regular.otf
+    - family: Maraya
+      fonts:
+        - asset: assets/fonts/Maraya/Regular.otf
+    - family: Nihaya
+      fonts:
+        - asset: assets/fonts/Nihaya/Regular.otf
+    - family: Safwan
+      fonts:
+        - asset: assets/fonts/Safwan/Regular.otf
+    - family: Thaher
+      fonts:
+        - asset: assets/fonts/Thaher/Regular.otf
+    # -------- خطوط زخرفية (Dingbat) خاصة بمعرض "اختر تصميم للعنوان" فقط --------
+    # كل حرف بهذي الخطوط = عبارة عربية كاملة مرسومة، مو حرف عربي متغيّر.
+    # مسجّلة هنا فقط، وتُستخدم حصراً من lib/models/title_design_fonts.dart
+    - family: TitleDesignBasmala
+      fonts:
+        - asset: assets/fonts/title_designs/TitleDesignBasmala/Regular.ttf
+    - family: TitleDesignShukr
+      fonts:
+        - asset: assets/fonts/title_designs/TitleDesignShukr/Regular.ttf
+    - family: TitleDesignHanadi
+      fonts:
+        - asset: assets/fonts/title_designs/TitleDesignHanadi/Regular.ttf
+    - family: TitleDesignSahabatMatar
+      fonts:
+        - asset: assets/fonts/title_designs/TitleDesignSahabatMatar/Regular.ttf
+    - family: TitleDesignKholood
+      fonts:
+        - asset: assets/fonts/title_designs/TitleDesignKholood/Regular.ttf
+    # ============================================================
+    # خطوط جديدة مصنّفة (مضافة دفعة وحدة) - كل قسم يطابق تصنيف حزمة
+    # الخطوط المرفوعة، ونفس التصنيف مطابق لما يظهر بقائمة الاختيار
+    # بشاشة التصميم (انظر lib/theme/app_fonts.dart لشرح الفكرة كاملة).
+    # ============================================================
+    # -------- نسخ كلاسيكي للنصوص (جديد) --------
+    - family: Shafigh Bakh Thin
+      fonts:
+        - asset: assets/fonts/Shafigh Bakh Thin/Regular.ttf
+    # -------- عصري بسيط (جديد) --------
+    - family: Al Qassam
+      fonts:
+        - asset: assets/fonts/Al Qassam/Regular.ttf
+        - asset: assets/fonts/Al Qassam/Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Al Qassam/Extended.ttf
+          weight: 800
+    - family: Etab Plus
+      fonts:
+        - asset: assets/fonts/Etab Plus/Regular.ttf
+    - family: Medad Sony
+      fonts:
+        - asset: assets/fonts/Medad Sony/Regular.ttf
+    - family: Ping AR
+      fonts:
+        - asset: assets/fonts/Ping AR/Bold.otf
+          weight: 700
+        - asset: assets/fonts/Ping AR/Black.otf
+          weight: 900
+    - family: Qahwa Arabic
+      fonts:
+        - asset: assets/fonts/Qahwa Arabic/Bold.otf
+          weight: 700
+        - asset: assets/fonts/Qahwa Arabic/Black.otf
+          weight: 900
+    - family: Mocha Yemen
+      fonts:
+        - asset: assets/fonts/Mocha Yemen/Regular.otf
+    - family: Zain PC
+      fonts:
+        - asset: assets/fonts/Zain PC/Regular.ttf
+    - family: Zain PC V2
+      fonts:
+        - asset: assets/fonts/Zain PC V2/Regular.ttf
+    # -------- ثلث وديواني فخم (جديد) --------
+    - family: Diwan Thuluth
+      fonts:
+        - asset: assets/fonts/Diwan Thuluth/Regular.ttf
+    - family: MCS Diwan Jaly
+      fonts:
+        - asset: assets/fonts/MCS Diwan Jaly/Regular.ttf
+    # -------- رقعة وخط يد أنيق (جديد) --------
+    - family: Ma3shooqi
+      fonts:
+        - asset: assets/fonts/Ma3shooqi/Regular.otf
+    - family: Sahlab
+      fonts:
+        - asset: assets/fonts/Sahlab/Regular.otf
+    - family: Ara Etab Al Monee
+      fonts:
+        - asset: assets/fonts/Ara Etab Al Monee/Medium.otf
+          weight: 500
+        - asset: assets/fonts/Ara Etab Al Monee/Bold.otf
+          weight: 700
+    - family: Aref Ruqaa Swashes
+      fonts:
+        - asset: assets/fonts/Aref Ruqaa Swashes/Bold.ttf
+          weight: 700
+    - family: Lifta Swash
+      fonts:
+        - asset: assets/fonts/Lifta Swash/Regular.otf
+    - family: Mohawla
+      fonts:
+        - asset: assets/fonts/Mohawla/Regular.otf
+    - family: Bushra
+      fonts:
+        - asset: assets/fonts/Bushra/Medium.otf
+          weight: 500
+    - family: Sahara
+      fonts:
+        - asset: assets/fonts/Sahara/Bold.otf
+          weight: 700
+    - family: Thick Naskh Swash
+      fonts:
+        - asset: assets/fonts/Thick Naskh Swash/Regular.otf
+    - family: AZ Topaz
+      fonts:
+        - asset: assets/fonts/AZ Topaz/Regular.ttf
+    # -------- عناوين وأسماء مزخرفة (جديد) --------
+    - family: Azahar
+      fonts:
+        - asset: assets/fonts/Azahar/Regular.ttf
+        - asset: assets/fonts/Azahar/Black.ttf
+          weight: 900
+    - family: Azahar Display
+      fonts:
+        - asset: assets/fonts/Azahar Display/Regular.otf
+        - asset: assets/fonts/Azahar Display/Bold.otf
+          weight: 700
+    - family: Amira Typo
+      fonts:
+        - asset: assets/fonts/Amira Typo/Regular.ttf
+    - family: Tajarib Taweel
+      fonts:
+        - asset: assets/fonts/Tajarib Taweel/Regular.otf
+        - asset: assets/fonts/Tajarib Taweel/Medium.otf
+          weight: 500
+        - asset: assets/fonts/Tajarib Taweel/Bold.otf
+          weight: 700
+    - family: Ghadim
+      fonts:
+        - asset: assets/fonts/Ghadim/Regular.ttf
+    - family: Lama
+      fonts:
+        - asset: assets/fonts/Lama/Regular.ttf
+    - family: Medad Pronz
+      fonts:
+        - asset: assets/fonts/Medad Pronz/Regular.ttf
+    - family: Metras
+      fonts:
+        - asset: assets/fonts/Metras/Bold.ttf
+          weight: 700
+    - family: NaN SuperX Serif
+      fonts:
+        - asset: assets/fonts/NaN SuperX Serif/Bold.ttf
+          weight: 700
+    - family: R Mohammed
+      fonts:
+        - asset: assets/fonts/R Mohammed/Italic.otf
+          style: italic
+        - asset: assets/fonts/R Mohammed/Bold.otf
+          weight: 700
+        - asset: assets/fonts/R Mohammed/BlackExtra.otf
+          weight: 900
+    - family: Lustouus
+      fonts:
+        - asset: assets/fonts/Lustouus/Bold.otf
+          weight: 700
+    - family: Sultan Display
+      fonts:
+        - asset: assets/fonts/Sultan Display/Regular.ttf
+        - asset: assets/fonts/Sultan Display/Italic.ttf
+          style: italic
+    - family: Tafran Geometric
+      fonts:
+        - asset: assets/fonts/Tafran Geometric/Regular.otf
+    - family: The Originals
+      fonts:
+        - asset: assets/fonts/The Originals/Regular.ttf
+    - family: Zeyada Arabic
+      fonts:
+        - asset: assets/fonts/Zeyada Arabic/Regular.ttf
+    - family: Zeyada Arabic Condensed
+      fonts:
+        - asset: assets/fonts/Zeyada Arabic Condensed/Regular.otf
+    - family: Bree Arabic
+      fonts:
+        - asset: assets/fonts/Bree Arabic/Regular.otf
+    # -------- كاجوالي غير رسمي (جديد) --------
+    - family: Cairo Stories and Tales
+      fonts:
+        - asset: assets/fonts/Cairo Stories and Tales/Regular.ttf
+    - family: InstaArabi
+      fonts:
+        - asset: assets/fonts/InstaArabi/Regular.ttf
+    - family: Zain Tufuli
+      fonts:
+        - asset: assets/fonts/Zain Tufuli/Regular.ttf
+
+    # -------- خط "الأحرف المتحركة" (مونوغرام العروس/العريس) --------
+    # خط حصري لميزة "إضافة أحرف" بعناصر متحركة فوق الفيديو فقط
+    # (lib/models/overlay_element.dart::lettersFontFamily) - غير معروض
+    # بقائمة اختيار الخطوط العامة (AppFonts.available).
+    - family: SirajLetters
+      fonts:
+        - asset: assets/fonts/SirajLetters/Regular.ttf
+    # خطوط إضافية لعنصر "الأحرف" (مونوغرام) - تدعم العربي والإنجليزي معاً
+    # بنفس ملف الخط. انظر lib/models/overlay_element.dart::lettersFontFamilies
+    - family: SirajLetters2
+      fonts:
+        - asset: assets/fonts/SirajLetters2/Regular.ttf
+    - family: SirajLetters3
+      fonts:
+        - asset: assets/fonts/SirajLetters3/Regular.ttf
+  # ملاحظة: خطوط Google Fonts الأصلية (17 خط - انظر availableGoogleFonts
+  # بملف lib/theme/app_fonts.dart) بقيت تُحمَّل عند الطلب من الإنترنت ولم
+  # تُضَف محلياً، لأن كل دعوة تستخدم خط واحد فعلياً وقت العرض، وتحميلها
+  # كلها محلياً كان يكبّر حجم التطبيق الأساسي بدل ما يقلله. أما الخطوط
+  # المحلية أعلاه (Al-Awwal، Saudi، إلخ) فمرفوعة من المستخدم ومو متوفرة
+  # على خوادم Google إطلاقاً، فهذي وحدها لازم تُشحن مع التطبيق.

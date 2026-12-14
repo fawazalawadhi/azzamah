@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 import '../../providers/auth_provider.dart';
 import '../../services/supabase_config.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/shimmer_gold_button.dart';
+import '../template_gallery_screen.dart';
 
 /// شاشة تسجيل الدخول وإنشاء حساب جديد (بريد إلكتروني وكلمة مرور عبر Supabase).
 /// تُستخدم قبل أي عملية تتطلب مستخدم مسجّل: حفظ قالب، نشر دعوة، أو دخول لوحة الأدمن.
@@ -19,9 +22,39 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isSignUpMode = false;
+  bool _obscurePassword = true;
+
+  StreamSubscription<AuthState>? _oauthAuthSub;
+  // يمنع محاولة الانتقال مرتين (مرة من _submit ومرة من هذا المستمع) لو
+  // الاثنين لاحظا نفس تسجيل الدخول بفارق أجزاء من الثانية.
+  bool _hasNavigatedAfterAuth = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // على الويب، الرجوع من صفحة موافقة جوجل/آبل يعيد تحميل الصفحة كاملة
+    // (Uri.base يتغيّر لـ /app/) فالتطبيق يُقلع من الصفر مباشرة بالشاشة
+    // الرئيسية - ما يحتاج أي كود إضافي هنا.
+    // على أندرويد/iOS ما فيه "إعادة إقلاع": التطبيق يرجع من الخلفية عبر
+    // رابط عميق (Deep Link) بنفس حالته القديمة، وشاشة تسجيل الدخول تبقى
+    // مفتوحة فوق كل شي رغم إن الجلسة نجحت فعلياً. بدون هذا المستمع،
+    // المستخدم يكوّن جلسة حقيقية لكن يبقى ظاهرياً "عالق" بشاشة الدخول.
+    _oauthAuthSub = supabase.auth.onAuthStateChange.listen((state) {
+      if (!mounted || _hasNavigatedAfterAuth) return;
+      if (state.session != null) {
+        _hasNavigatedAfterAuth = true;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const TemplateGalleryScreen()),
+              (route) => false,
+        );
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _oauthAuthSub?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -51,12 +84,53 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         return;
       }
-      Navigator.pop(context);
+      // بعد نجاح تسجيل الدخول نروح دايمًا لمعرض القوالب مباشرة، ونمسح أي
+      // شاشات سابقة من الـ stack (بما فيها شاشة الدخول نفسها) عشان زر
+      // الرجوع ما يرجّع المستخدم لشاشة تسجيل الدخول بالغلط.
+      // الفحص هنا يمنع محاولة انتقال ثانية لو المستمع بـ initState (فوق)
+      // كان أسرع وانتقل أصلاً لنفس السبب (onAuthStateChange تُطلق لكل
+      // أنواع تسجيل الدخول، مو بس جوجل/آبل).
+      if (_hasNavigatedAfterAuth) return;
+      _hasNavigatedAfterAuth = true;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const TemplateGalleryScreen()),
+            (route) => false,
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(auth.errorMessage ?? 'تعذّر تسجيل الدخول')),
       );
     }
+  }
+
+  InputDecoration _fieldDecoration({
+    required String label,
+    required IconData icon,
+    Widget? suffixIcon,
+  }) {
+    final radius = BorderRadius.circular(14);
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, color: AppColors.blueDeep.withOpacity(0.55), size: 20),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: const Color(0xFFFAF6EE), // كريمي فاتح يماشي هوية عزّامة
+      contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+      border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: Colors.black.withOpacity(0.06)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFC9A24B), width: 1.6), // ذهبي
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFF8B1E2E), width: 1.2), // ماروني
+      ),
+    );
   }
 
   @override
@@ -65,7 +139,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.primaryGradient),
+        decoration: const BoxDecoration(
+          image: DecorationImage(
+            image: AssetImage('assets/images/homescreen.jpg'),
+            fit: BoxFit.cover,
+          ),
+        ),
         width: double.infinity,
         height: double.infinity,
         child: SafeArea(
@@ -74,82 +153,188 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 380),
-                child: Card(
-                  elevation: 6,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            _isSignUpMode ? 'إنشاء حساب جديد' : 'تسجيل الدخول',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.blueDeep),
-                          ),
-                          const SizedBox(height: 24),
-                          TextFormField(
-                            controller: _emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(labelText: 'البريد الإلكتروني'),
-                            validator: (v) {
-                              if (v == null || v.trim().isEmpty) return 'أدخل البريد الإلكتروني';
-                              if (!v.contains('@')) return 'بريد إلكتروني غير صالح';
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 14),
-                          TextFormField(
-                            controller: _passwordController,
-                            obscureText: true,
-                            decoration: const InputDecoration(labelText: 'كلمة المرور'),
-                            validator: (v) {
-                              if (v == null || v.length < 6) return 'كلمة المرور 6 أحرف على الأقل';
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 24),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.blueDeep,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                            onPressed: auth.isLoading ? null : () => _submit(context),
-                            child: auth.isLoading
-                                ? const SizedBox(
-                                    height: 18,
-                                    width: 18,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                  )
-                                : Text(_isSignUpMode ? 'إنشاء الحساب' : 'دخول'),
-                          ),
-                          const SizedBox(height: 10),
-                          ElevatedButton(onPressed: auth.isLoading
-                              ? null
-                              : ()async{
-                            await supabase.auth.signInWithOAuth(
-                              OAuthProvider.google,
-                              redirectTo: 'http://localhost:3000'
-                            );
-                          },
-                              child: const Text("تسجيل الدخول عبر جوجل")),
-                          const SizedBox(height: 10),
-                          TextButton(
-                            onPressed: auth.isLoading
-                                ? null
-                                : () => setState(() => _isSignUpMode = !_isSignUpMode),
-                            child: Text(
-                              _isSignUpMode
-                                  ? 'لديك حساب بالفعل؟ سجّل الدخول'
-                                  : 'ما عندك حساب؟ أنشئ واحد الآن',
-                            ),
-                          ),
-                        ],
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(28, 32, 28, 24),
+                  decoration: BoxDecoration(
+                    // شبه-زجاجي خفيف: شفافية + ظل بس بدون BackdropFilter
+                    // عشان ما نثقّل السحب أثناء التمرير أو فتح الكيبورد
+                    color: Colors.white.withOpacity(0.92),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFFC9A24B).withOpacity(0.35)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.14),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
                       ),
+                    ],
+                  ),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // شعار مصغّر بدل ما تفتح الشاشة على نص مباشرة
+                        Center(
+                          child: Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFC9A24B), Color(0xFF8B1E2E)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFC9A24B).withOpacity(0.35),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(Icons.mail_lock_rounded, color: Colors.white, size: 26),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          child: Text(
+                            _isSignUpMode ? 'إنشاء حساب جديد' : 'تسجيل الدخول',
+                            key: ValueKey(_isSignUpMode),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.blueDeep,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _isSignUpMode
+                              ? 'خطوة وحدة تفصلك عن دعواتك'
+                              : 'حيّاك الله من جديد، أدخل بياناتك ونكمل',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: Colors.black.withOpacity(0.5)),
+                        ),
+                        const SizedBox(height: 26),
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          textDirection: TextDirection.ltr,
+                          decoration: _fieldDecoration(label: 'البريد الإلكتروني', icon: Icons.alternate_email_rounded),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) return 'أدخل البريد الإلكتروني';
+                            if (!v.contains('@')) return 'بريد إلكتروني غير صالح';
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          // مهم: key مرتبط بحالة الإخفاء عشان فلاتر يعيد بناء
+                          // EditableText من الصفر بدل ما يحاول يحدّثه حيّ - في
+                          // Flutter Web فيه Bug معروف يطيح بالتطبيق (null is not
+                          // a subtype of bool) لما obscureText يتغيّر على نفس
+                          // الـ instance وهو مركّز عليه المستخدم.
+                          key: ValueKey('password_field_$_obscurePassword'),
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          textDirection: TextDirection.ltr,
+                          decoration: _fieldDecoration(
+                            label: 'كلمة المرور',
+                            icon: Icons.lock_outline_rounded,
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                                size: 20,
+                                color: Colors.black.withOpacity(0.4),
+                              ),
+                              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                            ),
+                          ),
+                          validator: (v) {
+                            if (v == null || v.length < 6) return 'كلمة المرور 6 أحرف على الأقل';
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 22),
+                        ShimmerGoldButton(
+                          label: _isSignUpMode ? 'إنشاء الحساب' : 'دخول',
+                          loading: auth.isLoading,
+                          expand: true,
+                          onPressed: auth.isLoading ? null : () => _submit(context),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: auth.isLoading
+                              ? null
+                              : () => setState(() => _isSignUpMode = !_isSignUpMode),
+                          child: Text(
+                            _isSignUpMode
+                                ? 'لديك حساب بالفعل؟ سجّل الدخول'
+                                : 'ما عندك حساب؟ أنشئ واحد الآن',
+                            style: const TextStyle(color: Color(0xFF8B1E2E), fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(child: Divider(color: Colors.black.withOpacity(0.08))),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: Text('أو', style: TextStyle(color: Colors.black.withOpacity(0.4))),
+                            ),
+                            Expanded(child: Divider(color: Colors.black.withOpacity(0.08))),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            side: BorderSide(color: Colors.black.withOpacity(0.12)),
+                            foregroundColor: Colors.black87,
+                          ),
+                          onPressed: auth.isLoading ? null : () => auth.signInWithGoogle(),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              // حرف G ملوّن بسيط بدل الأيقونة الافتراضية الكبيرة - بدون أي أصول إضافية
+                              const Text(
+                                'G',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF4285F4),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              const Text('المتابعة عبر جوجل', style: TextStyle(fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        /*OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            side: BorderSide(color: Colors.black.withOpacity(0.12)),
+                            foregroundColor: Colors.black87,
+                          ),
+                          onPressed: auth.isLoading ? null : () => auth.signInWithApple(),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.apple_rounded, size: 21, color: Colors.black),
+                              SizedBox(width: 10),
+                              Text('المتابعة عبر آبل', style: TextStyle(fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),*/
+                      ],
                     ),
                   ),
                 ),

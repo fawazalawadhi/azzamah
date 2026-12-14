@@ -6,11 +6,17 @@ import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
 import '../widgets/live_preview.dart';
 
-/// شاشة عرض الدعوة العامة: هذي الشاشة التي يفتحها الضيف عند الضغط على رابط
-/// الدعوة المُرسَل له (مثلاً azzama.com/i/ahmad-sara-abc123)، بدون أي
-/// تسجيل دخول. تجلب بيانات الدعوة من public.invitations حسب [slug]
-/// (سياسة RLS "anyone can view published invitations" تسمح بهذا)
-/// وتعرضها للقراءة فقط عبر نفس [LivePreview] المستخدمة أثناء التصميم.
+/// شاشة معاينة (للمصمم فقط - القسم ٦): من هذا الرابط
+/// (azzamah.com/i/ahmad-sara-abc123 على تطبيق فلاتر نفسه) كانت هذي الشاشة
+/// قديماً هي اللي يفتحها الضيف مباشرة. من الآن رابط الضيف الفعلي أصبح
+/// ملف HTML ثابت عبر invite.azzamah.com (راجع
+/// StorageService.guestUrlForSlug و DesignProvider.publish)، وما عاد
+/// يمر بهذا المسار إطلاقاً. أبقيناها موجودة فقط كمعاينة احتياطية داخل
+/// تطبيق فلاتر (مثلاً لو المصمم بغى يشوف شكل الدعوة "الحي" بفلاتر
+/// قبل ما ينشر) - بدون أي حاجة لتغييرها، تجلب بيانات الدعوة من
+/// public.invitations حسب [slug] (سياسة RLS "anyone can view published
+/// invitations" تسمح بهذا) وتعرضها للقراءة فقط عبر نفس [LivePreview]
+/// المستخدمة أثناء التصميم.
 class InvitationViewScreen extends StatefulWidget {
   final String slug;
   const InvitationViewScreen({super.key, required this.slug});

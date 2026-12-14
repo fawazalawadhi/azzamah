@@ -1,10 +1,29 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../models/event_category.dart';
 import '../models/invitation_draft.dart';
+import '../models/plan_limits.dart';
 import '../models/template_model.dart';
+import '../services/html_export/invitation_html_generator.dart';
+import '../services/storage_service.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
+
+/// اسم الـ bucket المستخدم لتخزين صفحات HTML الثابتة (نفس الباكت المستخدم
+/// فعلياً لصفحات الدعوات المنشورة - invitations-html).
+const _htmlBucket = 'invitations-html';
+
+/// الـ slug الثابت لصفحة معاينة قالب معيّن - بنفس تنسيق slug الدعوات
+/// العادية، عشان يعمل تلقائياً عبر نفس Cloudflare Worker (invite.azzamah.com)
+/// بدون أي إعداد إضافي.
+String _previewSlugFor(String templateId) => 'preview-$templateId';
+
+/// الرابط العام الثابت لمعاينة قالب - نفس الرابط يُستخدم بشاشة معرض
+/// القوالب بفلاتر وبالموقع التسويقي (index.html) على حدٍ سواء.
+String previewUrlForTemplate(String templateId) =>
+    StorageService.guestUrlForSlug(_previewSlugFor(templateId));
 
 const _uuid = Uuid();
 
@@ -42,7 +61,19 @@ class TemplateProvider extends ChangeNotifier {
     lastErrorMessage = null;
     notifyListeners();
     try {
-      final rows = await supabase.from('templates').select();
+      // ترتيب بالأحدث أولاً - نفس الترتيب المستخدم بالضبط بالصفحة الرئيسية
+      // (fetchSystemTemplates بـ marketing-site/index.html) عشان القوالب
+      // العامة تظهر بنفس التسلسل بمكانين، بدل ترتيب DB الافتراضي العشوائي
+      // اللي كان يخليها تبدو مختلفة عن الموقع التسويقي.
+      // **تصحيح فجوة أداء:** كانت select() بلا تحديد تجيب draft_json كامل
+      // (كل عناصر التصميم) لكل قالب بمجرد فتح المعرض - وزن غير ضروري
+      // إطلاقاً لعرض بطاقة صغيرة (اسم + صورة + تصنيف)، وهو أحد أسباب بطء
+      // فتح صفحة الفلاتر على شبكات ضعيفة. draft_json الآن يُجلب فقط عند
+      // فتح قالب فعلياً عبر fetchDraftFor().
+      final rows = await supabase
+          .from('templates')
+          .select('id, name, category, thumbnail_image_path, is_system_template, owner_user_id, created_at, required_plan')
+          .order('created_at', ascending: false);
       _templates
         ..clear()
         ..addAll((rows as List).map((r) => _templateFromRow(r as Map<String, dynamic>)));
@@ -57,6 +88,30 @@ class TemplateProvider extends ChangeNotifier {
     }
   }
 
+  /// يجلب `draft_json` الكامل لقالب واحد فقط - يُستدعى فقط لحظة الحاجة
+  /// الفعلية (فتح القالب بالمحرر، حجز قالب مقفول، تعديل الأدمن، إعادة
+  /// توليد المعاينة)، بدل ما يُجلب لكل القوالب دفعة وحدة وقت فتح المعرض.
+  /// لو القالب أصلاً معبّى محلياً (مثلاً بعد أول فتح بنفس الجلسة) يرجعه
+  /// من الذاكرة مباشرة بدون أي طلب شبكة إضافي.
+  Future<InvitationDraft> fetchDraftFor(String templateId) async {
+    final index = _templates.indexWhere((t) => t.id == templateId);
+    final cached = index == -1 ? null : _templates[index].draftSnapshot;
+    if (cached != null) return cached;
+
+    final row = await supabase
+        .from('templates')
+        .select('draft_json')
+        .eq('id', templateId)
+        .single();
+    final draft = InvitationDraft.fromJson(row['draft_json'] as Map<String, dynamic>);
+
+    if (index != -1) {
+      _templates[index] = _templates[index].copyWith(draftSnapshot: draft);
+      notifyListeners();
+    }
+    return draft;
+  }
+
   /// حفظ التصميم الحالي كقالب. [category] هو التصنيف اللي يُدرج فيه القالب
   /// بمعرض القوالب - يُختار صراحة وقت الحفظ (قد يختلف عن تصنيف المسودة
   /// الحالي، مثلاً تصميم عام يبيه المستخدم يصنّفه "خطوبة" تحديداً).
@@ -66,17 +121,34 @@ class TemplateProvider extends ChangeNotifier {
     required String userId,
     required bool isPublicTemplate,
     required EventCategory category,
+    String requiredPlan = 'free',
   }) async {
     final snapshot = draft.copy()..category = category;
+    final coverUrl = draft.coverImagePath ?? '';
+
+    // نولّد نسخة مصغّرة فعلية (~480px JPEG) من الغلاف لبطاقة المعرض، بدل
+    // ما نحمّل نفس الصورة الأصلية كاملة الحجم لكل بطاقة بالمعرض (وهي
+    // بالأصل مرفوعة بجودة عرض/تحرير كاملة). فشل توليد المصغّرة لا يوقف
+    // حفظ القالب - نرجع للصورة الأصلية كخيار احتياطي فقط في هذي الحالة.
+    var thumbnailPath = coverUrl;
+    if (coverUrl.isNotEmpty) {
+      try {
+        thumbnailPath = await StorageService.generateAndUploadThumbnail(coverUrl);
+      } catch (_) {
+        thumbnailPath = coverUrl;
+      }
+    }
+
     final template = TemplateModel(
       id: _uuid.v4(),
       name: templateName,
       category: category,
-      thumbnailImagePath: draft.coverImagePath ?? '',
+      thumbnailImagePath: thumbnailPath,
       draftSnapshot: snapshot,
       isSystemTemplate: isPublicTemplate,
       ownerUserId: isPublicTemplate ? null : userId,
       createdAt: DateTime.now(),
+      requiredPlan: isPublicTemplate ? requiredPlan : 'free',
     );
     // لا نضيف القالب محلياً إلا بعد نجاح الحفظ فعلياً بقاعدة البيانات، وإلا
     // يرى المستخدم "تم الحفظ" رغم أن القالب لم يُحفظ (مثلاً بسبب تجاوز حد
@@ -84,6 +156,26 @@ class TemplateProvider extends ChangeNotifier {
     await supabase.from('templates').insert(_templateToRow(template));
     _templates.add(template);
     notifyListeners();
+
+    // القوالب العامة فقط تحتاج صفحة معاينة HTML حقيقية (تُعرض بالموقع
+    // التسويقي وبزر "معاينة" بالمعرض) - القوالب الخاصة تُفتح فقط داخل
+    // محرر التصميم ولا تحتاج رابطاً عاماً. فشل توليد/رفع الصفحة لا يوقف
+    // حفظ القالب نفسه - القالب محفوظ فعلياً بقاعدة البيانات بغض النظر.
+    if (isPublicTemplate) {
+      try {
+        // PlanLimits.professional() هنا (لا باقة مستخدم فعلية) لأن هذي صفحة
+        // معاينة تسويقية عامة للقالب نفسه، مو دعوة منشورة لمستخدم بباقة
+        // معيّنة - الهدف عرض إمكانيات القالب كاملة بدون أي قيود (العلامة
+        // المائية تظهر بكل الأحوال، لأنها إجبارية على كل الباقات).
+        final html = await generateInvitationHtml(snapshot, limits: PlanLimits.professional());
+        final bytes = Uint8List.fromList(utf8.encode(html));
+        await StorageService.uploadHtmlBySlug(bytes, _previewSlugFor(template.id));
+      } catch (_) {
+        // يبقى القالب مفعّلاً بالمعرض حتى لو تعذّر توليد صفحة المعاينة -
+        // زر "معاينة" فقط هو اللي بيفشل وقتها، مو القالب نفسه.
+      }
+    }
+
     return template;
   }
 
@@ -115,6 +207,15 @@ class TemplateProvider extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+
+    // تنظيف صفحة المعاينة HTML المرتبطة (لو كانت قالباً عاماً وله صفحة
+    // مولّدة). فشل هذا التنظيف لا يهم - القالب نفسه محذوف فعلاً بنجاح،
+    // وأسوأ حالة هي ملف يتيم بالمخزن بلا أي قالب يشير له.
+    if (removed.isSystemTemplate) {
+      try {
+        await supabase.storage.from(_htmlBucket).remove(['${_previewSlugFor(id)}.html']);
+      } catch (_) {}
+    }
   }
 
   TemplateModel _templateFromRow(Map<String, dynamic> row) => TemplateModel(
@@ -122,10 +223,15 @@ class TemplateProvider extends ChangeNotifier {
         name: row['name'] as String,
         category: EventCategoryLabel.fromKey(row['category'] as String),
         thumbnailImagePath: row['thumbnail_image_path'] as String? ?? '',
-        draftSnapshot: InvitationDraft.fromJson(row['draft_json'] as Map<String, dynamic>),
+        // غير موجود بنتيجة loadTemplates() المُقلَّصة عمداً (راجع أعلاه) -
+        // يبقى null لين يُطلَب صراحة عبر fetchDraftFor().
+        draftSnapshot: row['draft_json'] == null
+            ? null
+            : InvitationDraft.fromJson(row['draft_json'] as Map<String, dynamic>),
         isSystemTemplate: row['is_system_template'] as bool? ?? false,
         ownerUserId: row['owner_user_id'] as String?,
         createdAt: DateTime.parse(row['created_at'] as String),
+        requiredPlan: row['required_plan'] as String? ?? 'free',
       );
 
   Map<String, dynamic> _templateToRow(TemplateModel t) => {
@@ -135,8 +241,85 @@ class TemplateProvider extends ChangeNotifier {
         'is_system_template': t.isSystemTemplate,
         'owner_user_id': t.ownerUserId,
         'thumbnail_image_path': t.thumbnailImagePath,
-        'draft_json': t.draftSnapshot.toJson(),
+        // draftSnapshot دايماً معبّى هنا فعلياً - _templateToRow يُستدعى فقط
+        // من saveDraftAsTemplate() مباشرة بعد إنشاء TemplateModel جديد.
+        'draft_json': t.draftSnapshot!.toJson(),
+        'required_plan': t.requiredPlan,
       };
+
+  /// يغيّر الباقة المطلوبة لقالب عام موجود (مثلاً ترقيته من مجاني لقياسي).
+  Future<void> setRequiredPlan(String id, String requiredPlan) async {
+    final index = _templates.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+    final previous = _templates[index];
+    _templates[index] = previous.copyWith(requiredPlan: requiredPlan);
+    notifyListeners();
+    try {
+      await supabase.from('templates').update({'required_plan': requiredPlan}).eq('id', id);
+    } catch (e) {
+      _templates[index] = previous;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// يُعيد توليد صفحة المعاينة HTML لكل القوالب العامة (يشمل القوالب التي
+  /// حُفظت قبل إضافة نظام المعاينة الدائمة ولا تملك صفحة أصلاً). يُستخدم
+  /// من لوحة الأدمن كعملية دفعة واحدة، ويرجع عدد الناجح والفاشل.
+  Future<({int success, int failed})> regenerateAllPreviews({
+    void Function(String templateName)? onProgress,
+  }) async {
+    int success = 0, failed = 0;
+    for (final t in systemTemplates()) {
+      onProgress?.call(t.name);
+      try {
+        // draftSnapshot ما يكون معبّى بالضرورة (القائمة مُقلَّصة عمداً) -
+        // نجلبه صراحة هنا لكل قالب بالدفعة.
+        final draft = await fetchDraftFor(t.id);
+        // نفس سبب PlanLimits.professional() أعلاه بـ saveDraftAsTemplate -
+        // صفحات معاينة عامة، مو مرتبطة بباقة مستخدم فعلية.
+        final html = await generateInvitationHtml(draft, limits: PlanLimits.professional());
+        final bytes = Uint8List.fromList(utf8.encode(html));
+        await StorageService.uploadHtmlBySlug(bytes, _previewSlugFor(t.id));
+        success++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    return (success: success, failed: failed);
+  }
+
+  /// يعالج القوالب العامة المحفوظة **قبل** إضافة توليد المصغّرات (تحمل
+  /// حالياً رابط الغلاف الأصلي كامل الحجم بـ thumbnailImagePath) ويستبدله
+  /// بمصغّرة فعلية مضغوطة، بنفس نمط regenerateAllPreviews تماماً. يُستخدم
+  /// من لوحة الأدمن كعملية دفعة واحدة، ويرجع عدد الناجح والفاشل.
+  Future<({int success, int failed})> backfillThumbnails({
+    void Function(String templateName)? onProgress,
+  }) async {
+    int success = 0, failed = 0;
+    for (final t in systemTemplates()) {
+      onProgress?.call(t.name);
+      try {
+        final draft = await fetchDraftFor(t.id);
+        final coverUrl = draft.coverImagePath ?? '';
+        if (coverUrl.isEmpty) {
+          failed++;
+          continue;
+        }
+        final thumbUrl = await StorageService.generateAndUploadThumbnail(coverUrl);
+        await supabase.from('templates').update({'thumbnail_image_path': thumbUrl}).eq('id', t.id);
+        final index = _templates.indexWhere((x) => x.id == t.id);
+        if (index != -1) {
+          _templates[index] = _templates[index].copyWith(thumbnailImagePath: thumbUrl);
+        }
+        success++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    notifyListeners();
+    return (success: success, failed: failed);
+  }
 
   void seedIfEmpty() {
     if (_templates.isNotEmpty) return;

@@ -55,7 +55,10 @@ class SmartImage extends StatelessWidget {
       );
     }
 
-    if (p.startsWith('data:')) {
+    if (p.startsWith('data:') || p.startsWith('blob:')) {
+      // blob: روابط محلية مؤقتة من المتصفح (ملفات اختارها المستخدم بس لسه
+      // ما انرفعت لـ Supabase - انظر pending_upload_cache.dart)، لا تُكاش
+      // لأنها تنتهي بمجرد ما يحفظ/ينشر المستخدم فعلياً.
       return Image.network(
         p,
         width: width,

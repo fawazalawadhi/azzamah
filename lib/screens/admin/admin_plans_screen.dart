@@ -1,0 +1,555 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../models/template_model.dart' show kPlanTierOrder, planTierLabel;
+import '../../services/supabase_config.dart';
+import '../../theme/app_theme.dart';
+
+/// شاشة الأدمن لإدارة باقات الدعوات (المرحلة 4 من خطة نظام الباقات).
+///
+/// بعد الانتقال من نموذج "باقة على الحساب" إلى "باقة لكل دعوة"، الأدمن
+/// يبحث عن **دعوة** (بالبريد الإلكتروني لصاحبها أو بالرقم المرجعي القصير
+/// المرفق بإيصال الدفع)، يشوف باقتها الحالية، ويغيّرها بضغطة. الضغط على
+/// أي دعوة بالقائمة يفتح بطاقة استهلاكها الفعلي (ردود RSVP، تذاكر QR،
+/// القالب المستخدم) مقابل حدود باقتها.
+///
+/// كل التحقق من صلاحية الأدمن يصير فعلياً بقاعدة البيانات (admin_search_users
+/// و admin_set_invitation_plan و admin_get_invitation_usage)، مو بس بالواجهة
+/// - حتى لو حد لعب بالكود محلياً ما يقدر يغيّر باقة دعوة بدون صلاحية أدمن
+/// حقيقية.
+class AdminPlansScreen extends StatefulWidget {
+  const AdminPlansScreen({super.key});
+
+  @override
+  State<AdminPlansScreen> createState() => _AdminPlansScreenState();
+}
+
+class _AdminPlansScreenState extends State<AdminPlansScreen> {
+  final _searchController = TextEditingController();
+  bool _searching = false;
+  String? _error;
+  List<Map<String, dynamic>> _results = [];
+  // يتتبّع أي دعوة حالياً قيد تحديث الباقة عشان نعطّل زرها بس هي (مو كل القائمة)
+  String? _updatingInvitationId;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final query = _searchController.text.trim();
+    if (query.isEmpty) return;
+
+    setState(() { _searching = true; _error = null; });
+
+    try {
+      final rows = await supabase.rpc('admin_search_users', params: {'p_query': query}) as List;
+      if (!mounted) return;
+      setState(() {
+        _results = rows.cast<Map<String, dynamic>>();
+        _searching = false;
+        if (_results.isEmpty) _error = 'ما فيه دعوة بالبريد أو الرقم المرجعي "$query"';
+      });
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _searching = false;
+        _error = e.message.contains('غير مصرّح')
+            ? 'هذا الحساب ما عنده صلاحية أدمن فعلياً بقاعدة البيانات'
+            : 'تعذّر البحث: ${e.message}';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _searching = false; _error = 'تعذّر البحث، تأكد من الاتصال'; });
+    }
+  }
+
+  Future<void> _changePlan(Map<String, dynamic> invitation, String newTier) async {
+    final referenceCode = invitation['reference_code'] as String;
+    final invitationId = invitation['invitation_id'] as String;
+    final invitationName = invitation['invitation_name'] as String? ?? referenceCode;
+    final currentTier = invitation['plan_tier'] as String? ?? 'free';
+    if (newTier == currentTier) return;
+
+    final discountCodeController = TextEditingController();
+    bool checkingCode = false;
+    String? codeCheckResult; // null = لسه ما تحقق، غير null = نص النتيجة (صحيح أو سبب الرفض)
+    bool codeIsValid = false;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          Future<void> checkCode() async {
+            final code = discountCodeController.text.trim();
+            if (code.isEmpty) return;
+            setDialogState(() { checkingCode = true; codeCheckResult = null; });
+            try {
+              final rows = await supabase.rpc('validate_discount_code', params: {
+                'p_code': code,
+                'p_tier': newTier,
+              }) as List;
+              final row = rows.first as Map<String, dynamic>;
+              final reasons = {
+                'not_found': 'الكود غير موجود',
+                'inactive': 'الكود متوقف حالياً',
+                'expired': 'انتهت صلاحية الكود',
+                'max_uses_reached': 'استُنفد عدد استخدامات الكود',
+                'tier_not_applicable': 'الكود لا يطبّق على باقة "${planTierLabel(newTier)}"',
+              };
+              setDialogState(() {
+                checkingCode = false;
+                codeIsValid = row['valid'] == true;
+                codeCheckResult = codeIsValid
+                    ? '✓ صحيح - خصم ${row['discount_value']}${row['discount_type'] == 'percent' ? '٪' : ' ﷼'}'
+                    : (reasons[row['reason']] ?? 'كود غير صالح');
+              });
+            } catch (_) {
+              setDialogState(() { checkingCode = false; codeCheckResult = 'تعذّر التحقق، تأكد من الاتصال'; });
+            }
+          }
+
+          return AlertDialog(
+            title: const Text('تأكيد تغيير الباقة'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'تغيير باقة دعوة "$invitationName" (رقم مرجعي: $referenceCode)\n'
+                  'من "${planTierLabel(currentTier)}" إلى "${planTierLabel(newTier)}"؟',
+                ),
+                if (invitation['requested_plan_tier'] != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '💡 العميل طلب وقت الحجز: ${planTierLabel(invitation['requested_plan_tier'] as String? ?? 'free')}',
+                    style: const TextStyle(fontSize: 12.5, color: AppColors.goldDeep, fontWeight: FontWeight.w600),
+                  ),
+                ],
+                if (newTier != 'free') ...[
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: discountCodeController,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'كود خصم استخدمه العميل؟ (اختياري)',
+                      hintText: 'اتركه فاضي لو ما فيه كود',
+                    ),
+                    onChanged: (_) => setDialogState(() => codeCheckResult = null),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton(
+                      onPressed: checkingCode ? null : checkCode,
+                      child: checkingCode
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Text('تحقق من الكود'),
+                    ),
+                  ),
+                  if (codeCheckResult != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      codeCheckResult!,
+                      style: TextStyle(color: codeIsValid ? Colors.green : Colors.redAccent, fontSize: 13),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+              ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد')),
+            ],
+          );
+        },
+      ),
+    );
+    if (confirmed != true) return;
+
+    final discountCode = discountCodeController.text.trim();
+
+    setState(() => _updatingInvitationId = invitationId);
+
+    try {
+      if (discountCode.isNotEmpty) {
+        final redeemed = await supabase.rpc('redeem_discount_code', params: {'p_code': discountCode}) as bool;
+        if (!redeemed && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('⚠️ الكود "$discountCode" غير صالح أو استُنفد - راح تكمل ترقية الباقة بدونه')),
+          );
+        }
+      }
+
+      await supabase.rpc('admin_set_invitation_plan', params: {
+        'p_reference_code': referenceCode,
+        'p_plan_tier': newTier,
+      });
+      if (!mounted) return;
+      setState(() {
+        final idx = _results.indexWhere((r) => r['invitation_id'] == invitationId);
+        if (idx >= 0) _results[idx] = {..._results[idx], 'plan_tier': newTier};
+        _updatingInvitationId = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('✓ تم تحديث باقة "$invitationName" إلى ${planTierLabel(newTier)}')),
+      );
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() => _updatingInvitationId = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذّر التحديث: ${e.message}')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _updatingInvitationId = null);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر التحديث')));
+    }
+  }
+
+  Future<void> _openUsage(Map<String, dynamic> invitation) async {
+    final referenceCode = invitation['reference_code'] as String;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _UsageSheet(referenceCode: referenceCode),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('إدارة باقات الدعوات')),
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppColors.softGradient),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        hintText: 'ابحث بالبريد الإلكتروني أو الرقم المرجعي...',
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                        prefixIcon: const Icon(Icons.search),
+                      ),
+                      onSubmitted: (_) => _search(),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: _searching ? null : _search,
+                    child: _searching
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Text('بحث'),
+                  ),
+                ],
+              ),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+              ),
+            Expanded(
+              child: _results.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'ابحث ببريد صاحب الدعوة أو بالرقم المرجعي عشان تشوف باقة الدعوة الحالية وتغيّرها.\n'
+                          'اضغط على أي دعوة لعرض استهلاكها الفعلي (ردود، تذاكر QR، القالب المستخدم).\n'
+                          'مفيد خصوصاً لتفعيل الترقية اليدوية (تحويل بنكي/محفظة) لحد ما تُربط بوابة الدفع.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      itemCount: _results.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) => _InvitationPlanTile(
+                        invitation: _results[i],
+                        isUpdating: _updatingInvitationId == _results[i]['invitation_id'],
+                        onChangePlan: (tier) => _changePlan(_results[i], tier),
+                        onTap: () => _openUsage(_results[i]),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InvitationPlanTile extends StatelessWidget {
+  final Map<String, dynamic> invitation;
+  final bool isUpdating;
+  final ValueChanged<String> onChangePlan;
+  final VoidCallback onTap;
+
+  const _InvitationPlanTile({
+    required this.invitation,
+    required this.isUpdating,
+    required this.onChangePlan,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = invitation['invitation_name'] as String? ?? '(بدون اسم)';
+    final ownerEmail = invitation['owner_email'] as String? ?? '(بدون بريد)';
+    final referenceCode = invitation['reference_code'] as String? ?? '—';
+    final currentTier = invitation['plan_tier'] as String? ?? 'free';
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: _tierColor(currentTier),
+                child: Icon(_tierIcon(currentTier), color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                    Text(ownerEmail, style: const TextStyle(fontSize: 11, color: Colors.grey), overflow: TextOverflow.ellipsis),
+                    Text('رقم مرجعي: $referenceCode', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              isUpdating
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : DropdownButton<String>(
+                      value: currentTier,
+                      underline: const SizedBox.shrink(),
+                      items: kPlanTierOrder
+                          .map((tier) => DropdownMenuItem(value: tier, child: Text(planTierLabel(tier))))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) onChangePlan(v);
+                      },
+                    ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Color _tierColor(String tier) {
+    switch (tier) {
+      case 'professional':
+        return AppColors.pinkDeep;
+      case 'plus':
+        return AppColors.pink;
+      case 'standard':
+        return AppColors.blueDeep;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  IconData _tierIcon(String tier) {
+    switch (tier) {
+      case 'professional':
+        return Icons.workspace_premium;
+      case 'plus':
+        return Icons.auto_awesome;
+      case 'standard':
+        return Icons.star;
+      default:
+        return Icons.person_outline;
+    }
+  }
+}
+
+/// بطاقة استهلاك دعوة واحدة فعلياً مقابل حدود باقتها الحالية (بند 4 من
+/// المرحلة 4): عدد ردود RSVP من الحد، عدد تذاكر QR من الحد، والقالب
+/// المستخدم وباقته المطلوبة. تُحمَّل عند فتح الدعوة (admin_get_invitation_usage)
+/// كي تبقى الشاشة الرئيسية خفيفة ولا تجيب استهلاك كل دعوة مسبقاً.
+class _UsageSheet extends StatefulWidget {
+  final String referenceCode;
+  const _UsageSheet({required this.referenceCode});
+
+  @override
+  State<_UsageSheet> createState() => _UsageSheetState();
+}
+
+class _UsageSheetState extends State<_UsageSheet> {
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic>? _usage;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final rows = await supabase.rpc('admin_get_invitation_usage', params: {
+        'p_reference_code': widget.referenceCode,
+      }) as List;
+      if (!mounted) return;
+      setState(() {
+        _usage = rows.isNotEmpty ? Map<String, dynamic>.from(rows.first as Map) : null;
+        _loading = false;
+        if (_usage == null) _error = 'تعذّر إيجاد بيانات استهلاك لهذه الدعوة';
+      });
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = 'تعذّر تحميل الاستهلاك: ${e.message}'; });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = 'تعذّر تحميل الاستهلاك، تأكد من الاتصال'; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.45,
+      minChildSize: 0.3,
+      maxChildSize: 0.85,
+      expand: false,
+      builder: (context, scrollController) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(_error!, style: const TextStyle(color: Colors.redAccent), textAlign: TextAlign.center),
+                    ),
+                  )
+                : ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                        ),
+                      ),
+                      Text(
+                        _usage!['invitation_name'] as String? ?? widget.referenceCode,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'الباقة الحالية: ${planTierLabel(_usage!['plan_tier'] as String? ?? 'free')}',
+                        style: const TextStyle(color: Colors.grey, fontSize: 13),
+                      ),
+                      const SizedBox(height: 20),
+                      _UsageRow(
+                        icon: Icons.mark_email_read_outlined,
+                        label: 'ردود RSVP',
+                        used: (_usage!['rsvp_used'] as num?)?.toInt() ?? 0,
+                        limit: (_usage!['rsvp_limit'] as num?)?.toInt(),
+                      ),
+                      const SizedBox(height: 12),
+                      _UsageRow(
+                        icon: Icons.qr_code_2,
+                        label: 'تذاكر QR',
+                        used: (_usage!['qr_used'] as num?)?.toInt() ?? 0,
+                        limit: (_usage!['qr_limit'] as num?)?.toInt(),
+                      ),
+                      const SizedBox(height: 20),
+                      const Divider(),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(Icons.palette_outlined, size: 20, color: Colors.grey),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _usage!['template_name'] != null
+                                  ? 'القالب المستخدم: ${_usage!['template_name']}'
+                                      '${_usage!['template_required_plan'] != null ? ' (${planTierLabel(_usage!['template_required_plan'] as String? ?? 'free')})' : ''}'
+                                  : 'ما فيه قالب نظام مرتبط بهذه الدعوة',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+      ),
+    );
+  }
+}
+
+class _UsageRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final int used;
+  final int? limit;
+
+  const _UsageRow({required this.icon, required this.label, required this.used, required this.limit});
+
+  @override
+  Widget build(BuildContext context) {
+    final isOverOrAt = limit != null && used >= limit!;
+    final progress = limit != null && limit! > 0 ? (used / limit!).clamp(0.0, 1.0) : 0.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 20, color: Colors.grey),
+            const SizedBox(width: 8),
+            Text(label, style: const TextStyle(fontSize: 13)),
+            const Spacer(),
+            Text(
+              limit != null ? '$used من $limit' : '$used (غير محدود)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: isOverOrAt ? Colors.redAccent : AppColors.textDark,
+              ),
+            ),
+          ],
+        ),
+        if (limit != null) ...[
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 6,
+              backgroundColor: Colors.grey.shade200,
+              color: isOverOrAt ? Colors.redAccent : AppColors.blueDeep,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

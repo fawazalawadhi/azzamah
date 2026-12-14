@@ -1,0 +1,651 @@
+-- ============================================
+-- عزّامة (Azzamah) — إعداد قاعدة بيانات Supabase
+-- شغّل هذا الملف كامل مرة وحدة من SQL Editor
+-- ============================================
+
+-- جدول الملفات الشخصية (يمتد من auth.users المدمج بسوبا بيس)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  role text not null default 'user' check (role in ('user', 'admin')),
+  created_at timestamptz not null default now()
+);
+
+-- جدول القوالب (عامة من الأدمن أو خاصة بمستخدم)
+create table if not exists public.templates (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  category text not null,
+  is_system_template boolean not null default false,
+  owner_user_id uuid references auth.users(id) on delete cascade,
+  thumbnail_image_path text,
+  draft_json jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+-- جدول الدعوات المنشورة
+create table if not exists public.invitations (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  owner_user_id uuid references auth.users(id) on delete cascade,
+  draft_json jsonb not null,
+  published_at timestamptz not null default now(),
+  view_count integer not null default 0
+);
+
+-- جدول ردود تأكيد الحضور (RSVP)
+alter table rsvp_responses
+  add column if not exists guest_name text,
+  add column if not exists guest_phone text;
+create table if not exists public.rsvp_responses (
+  id uuid primary key default gen_random_uuid(),
+  invitation_id uuid not null references public.invitations(id) on delete cascade,
+  guest_name text,
+  attending boolean not null,
+  guest_count integer default 1,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+
+-- ============================================
+-- حذف الـ Triggers / Functions / Policies القديمة
+-- ============================================
+
+drop function if exists public.handle_new_user() cascade;
+drop function if exists public.enforce_template_limit() cascade;
+
+drop trigger if exists on_auth_user_created on auth.users;
+drop trigger if exists trg_enforce_template_limit on public.templates;
+
+-- profiles
+drop policy if exists "read own profile" on public.profiles;
+drop policy if exists "update own profile" on public.profiles;
+
+-- templates
+drop policy if exists "view system templates" on public.templates;
+drop policy if exists "view own templates" on public.templates;
+drop policy if exists "insert own templates" on public.templates;
+drop policy if exists "update own templates" on public.templates;
+drop policy if exists "delete own templates" on public.templates;
+drop policy if exists "update own or admin templates" on public.templates;
+drop policy if exists "delete own or admin templates" on public.templates;
+
+-- invitations
+drop policy if exists "anyone can view published invitations" on public.invitations;
+drop policy if exists "owner can insert invitation" on public.invitations;
+drop policy if exists "owner can update invitation" on public.invitations;
+drop policy if exists "owner can delete invitation" on public.invitations;
+
+-- rsvp
+drop policy if exists "anyone can submit rsvp" on public.rsvp_responses;
+drop policy if exists "owner can view rsvp" on public.rsvp_responses;
+
+-- storage
+drop policy if exists "public can view covers" on storage.objects;
+drop policy if exists "public can view videos" on storage.objects;
+drop policy if exists "public can view audio" on storage.objects;
+
+drop policy if exists "logged in users can upload covers" on storage.objects;
+drop policy if exists "logged in users can upload videos" on storage.objects;
+drop policy if exists "logged in users can upload audio" on storage.objects;
+-- ============================================
+-- الفهارس (تسريع البحث)
+-- ============================================
+create index if not exists idx_templates_category on public.templates(category);
+create index if not exists idx_templates_owner on public.templates(owner_user_id);
+create index if not exists idx_invitations_slug on public.invitations(slug);
+create index if not exists idx_rsvp_invitation on public.rsvp_responses(invitation_id);
+
+-- ============================================
+-- تفعيل Row Level Security (حماية أساسية إجبارية)
+-- ============================================
+alter table public.profiles enable row level security;
+alter table public.templates enable row level security;
+alter table public.invitations enable row level security;
+alter table public.rsvp_responses enable row level security;
+
+-- profiles: كل مستخدم يشوف ويعدّل ملفه بس
+create policy "read own profile" on public.profiles for select using (auth.uid() = id);
+create policy "update own profile" on public.profiles for update using (auth.uid() = id);
+
+-- templates: القوالب العامة يشوفها الجميع، الخاصة يشوفها صاحبها بس
+create policy "view system templates" on public.templates for select using (is_system_template = true);
+create policy "view own templates" on public.templates for select using (auth.uid() = owner_user_id);
+create policy "insert own templates" on public.templates for insert with check (
+  -- المستخدم يقدر يحفظ قالب خاص باسمه هو بس
+  (auth.uid() = owner_user_id and is_system_template = false)
+  or
+  -- القالب العام (is_system_template = true) يتطلب صلاحية أدمن فعلية من جدول profiles
+  (is_system_template = true and exists (
+    select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'
+  ))
+);
+-- تحديث/حذف: صاحب القالب الخاص، أو الأدمن لأي قالب (خاصة القوالب العامة اللي owner_user_id فيها فاضي)
+create policy "update own or admin templates" on public.templates for update using (
+  auth.uid() = owner_user_id
+  or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
+);
+create policy "delete own or admin templates" on public.templates for delete using (
+  auth.uid() = owner_user_id
+  or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
+);
+
+-- ============================================
+-- حد أقصى 3 قوالب خاصة لكل مستخدم عادي (الأدمن مستثنى)
+-- كانت موثّقة كـ"مطبّقة" لكنها لم تكن موجودة فعلياً بهذا الملف - أُضيفت الآن.
+-- ============================================
+create or replace function public.enforce_template_limit()
+returns trigger as $$
+declare
+  is_caller_admin boolean;
+  current_count integer;
+begin
+  -- القوالب العامة (is_system_template = true) غير محدودة أصلاً (الأدمن فقط يقدر يدرجها - مضمون بسياسة insert)
+  if new.is_system_template then
+    return new;
+  end if;
+
+  select (role = 'admin') into is_caller_admin from public.profiles where id = new.owner_user_id;
+  if coalesce(is_caller_admin, false) then
+    return new;
+  end if;
+
+  select count(*) into current_count
+  from public.templates
+  where owner_user_id = new.owner_user_id and is_system_template = false;
+
+  if current_count >= 3 then
+    raise exception 'الحد الأقصى 3 قوالب خاصة لكل مستخدم';
+  end if;
+
+  return new;
+end;
+$$ language plpgsql security definer;
+
+drop trigger if exists trg_enforce_template_limit on public.templates;
+create trigger trg_enforce_template_limit
+  before insert on public.templates
+  for each row execute procedure public.enforce_template_limit();
+
+-- invitations: الدعوة المنشورة يقدر أي زائر يشوفها (رابط عام)، بس صاحبها بس يعدّل/يحذف
+create policy "anyone can view published invitations" on public.invitations for select using (true);
+create policy "owner can insert invitation" on public.invitations for insert with check (auth.uid() = owner_user_id);
+create policy "owner can update invitation" on public.invitations for update using (auth.uid() = owner_user_id);
+create policy "owner can delete invitation" on public.invitations for delete using (auth.uid() = owner_user_id);
+
+-- rsvp: أي ضيف يقدر يرسل رد (بدون تسجيل دخول)، بس صاحب الدعوة يشوف الردود
+create policy "anyone can submit rsvp" on public.rsvp_responses for insert with check (true);
+create policy "owner can view rsvp" on public.rsvp_responses for select using (
+  exists (select 1 from public.invitations i where i.id = invitation_id and i.owner_user_id = auth.uid())
+);
+
+-- ============================================
+-- دالة تلقائية: تنشئ صف بجدول profiles عند تسجيل أي مستخدم جديد
+-- ============================================
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.profiles (id, email) values (new.id, new.email);
+  return new;
+end;
+$$ language plpgsql security definer;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- ============================================
+-- صلاحيات مخازن الملفات (Storage) — كانت مفقودة بالكامل!
+-- ملاحظة مهمة: تفعيل "Public bucket" من الواجهة يسمح بالعرض/التحميل فقط،
+-- ما يسمح بالرفع (Upload) إطلاقاً. لازم قواعد صريحة هنا وإلا أي محاولة
+-- رفع صورة/فيديو/صوت ترجع خطأ "غير مصرّح".
+-- شغّل هذا الجزء بعد ما تنشئ المخازن الثلاثة (covers, videos, audio) كـ Public.
+-- ============================================
+
+create policy "public can view covers" on storage.objects for select using (bucket_id = 'covers');
+create policy "public can view videos" on storage.objects for select using (bucket_id = 'videos');
+create policy "public can view audio" on storage.objects for select using (bucket_id = 'audio');
+
+create policy "logged in users can upload covers" on storage.objects for insert with check (
+  bucket_id = 'covers' and auth.uid() is not null
+);
+create policy "logged in users can upload videos" on storage.objects for insert with check (
+  bucket_id = 'videos' and auth.uid() is not null
+);
+create policy "logged in users can upload audio" on storage.objects for insert with check (
+  bucket_id = 'audio' and auth.uid() is not null
+);
+
+
+------------------------------------------------------------
+-- قائمه الادمن
+------------------------------------------------------------
+update public.profiles
+set role = 'admin'
+where email = 'fawazsenan6@gmail.com';
+update public.profiles
+set role = 'admin'
+where email = 'falawadhi8@gmail.com';
+
+
+-- ============================================
+-- نظام الباركود والحضور بالاسم (منفصل عن RSVP العام، اختياري لكل دعوة)
+-- ============================================
+
+create table if not exists public.invitation_guests (
+  id uuid primary key default gen_random_uuid(),
+  invitation_id uuid not null references public.invitations(id) on delete cascade,
+  guest_name text not null,
+  allowed_count int not null default 1 check (allowed_count >= 1), -- الحد الأقصى اللي يحدده صاحب الدعوة (شامل الضيف نفسه)
+  remaining_count int not null default 1, -- الرصيد المتبقي - ينقص بكل دخول جزئي، محد يزيده أبداً
+  checkin_token text not null unique default encode(gen_random_bytes(12), 'hex'), -- هذا اللي يتحوّل QR
+  total_checked_in int not null default 0, -- تراكمي للتقرير بس (كم دخل بالمجموع لحد الآن)
+  created_at timestamptz not null default now()
+);
+
+alter table public.invitation_guests enable row level security;
+
+drop policy if exists "owner manages own guests" on public.invitation_guests;
+drop policy if exists "anyone with token can view guest" on public.invitation_guests;
+
+-- صاحب الدعوة يدير قائمة ضيوفه بالكامل (إضافة/تعديل/حذف/قراءة)
+create policy "owner manages own guests" on public.invitation_guests for all using (
+  exists (select 1 from public.invitations i where i.id = invitation_id and i.owner_user_id = auth.uid())
+) with check (
+  exists (select 1 from public.invitations i where i.id = invitation_id and i.owner_user_id = auth.uid())
+);
+
+-- أي حد عنده الـ token يقدر يقرأ بيانات ضيف واحد بس (لازم لصفحة عرض
+-- الباركود للضيف نفسه بدون تسجيل دخول - نفس نمط "anyone can view published
+-- invitations" المستخدم أصلاً بمشروعك، الحماية الفعلية بعدم قابلية تخمين
+-- الـ token الطويل العشوائي)
+create policy "anyone with token can view guest" on public.invitation_guests for select using (true);
+
+-- عمود كود دخول الحارس (سري، يخص الدعوة كاملة مو ضيف معيّن)
+alter table public.invitations add column if not exists guard_access_code text unique default encode(gen_random_bytes(6), 'hex');
+
+-- ------------------------------------------------------------------
+-- الضيف ينقص عدد مرافقيه بنفسه (من صفحة عرض الباركود، بدون تسجيل دخول)
+-- عبر دالة بدل UPDATE مباشر - يمنع أي تلاعب غير النقصان المسموح فقط
+-- ------------------------------------------------------------------
+create or replace function public.guest_reduce_remaining(p_token text, p_new_count int)
+returns void as $$
+begin
+  update public.invitation_guests
+  set remaining_count = p_new_count
+  where checkin_token = p_token
+    and p_new_count >= 0
+    and p_new_count <= remaining_count; -- يسمح بالنقصان بس، أبداً بالزيادة
+end;
+$$ language plpgsql security definer;
+
+-- ------------------------------------------------------------------
+-- فحص الحارس عند الباب - كل منطق الأمان والحساب هنا، الحارس ما يحتاج
+-- حساب Supabase إطلاقاً، بس الكود السري
+-- ------------------------------------------------------------------
+create or replace function public.guard_checkin(p_guard_code text, p_checkin_token text, p_entering_now int)
+returns table(guest_name text, allowed_count int, remaining_after int, status text) as $$
+declare
+  v_invitation_id uuid;
+  v_guest record;
+begin
+  select id into v_invitation_id from public.invitations where guard_access_code = p_guard_code;
+  if v_invitation_id is null then
+    return query select null::text, null::int, null::int, 'invalid_guard_code'::text;
+    return;
+  end if;
+
+  select * into v_guest from public.invitation_guests
+  where checkin_token = p_checkin_token and invitation_id = v_invitation_id;
+
+  if v_guest is null then
+    return query select null::text, null::int, null::int, 'invalid_ticket'::text;
+    return;
+  end if;
+
+  if v_guest.remaining_count <= 0 then
+    return query select v_guest.guest_name, v_guest.allowed_count, 0, 'already_used'::text;
+    return;
+  end if;
+
+  if p_entering_now > v_guest.remaining_count or p_entering_now < 1 then
+    return query select v_guest.guest_name, v_guest.allowed_count, v_guest.remaining_count, 'exceeds_remaining'::text;
+    return;
+  end if;
+
+  update public.invitation_guests
+  set remaining_count = remaining_count - p_entering_now,
+      total_checked_in = total_checked_in + p_entering_now
+  where id = v_guest.id;
+
+  return query select v_guest.guest_name, v_guest.allowed_count, v_guest.remaining_count - p_entering_now, 'ok'::text;
+end;
+$$ language plpgsql security definer;
+
+
+-- ============================================
+-- إضافات دالتين فقط فوق سكيمة الحراسة الموجودة عندك
+-- (لا تلمس invitation_guests ولا guard_checkin ولا guest_reduce_remaining إطلاقاً)
+-- ============================================
+
+-- ------------------------------------------------------------------
+-- 1) التحقق من الرمز السري عند دخول الحارس لأول مرة (بدون كشف أي
+--    بيانات عن الدعوة - بس true/false)
+-- ------------------------------------------------------------------
+create or replace function public.guard_verify_code(p_guard_code text)
+returns boolean as $$
+begin
+  return exists (
+    select 1 from public.invitations where guard_access_code = p_guard_code
+  );
+end;
+$$ language plpgsql security definer;
+
+-- ------------------------------------------------------------------
+-- 2) "نظرة" على الباركود بعد التصوير مباشرة - بدون أي خصم -
+--    تسمح للحارس يشوف الاسم والعدد المتبقي، ويسأل "باقي متأخرين؟"
+--    قبل ما يأكد فعلياً عبر guard_checkin (الموجودة أصلاً عندك)
+-- ------------------------------------------------------------------
+create or replace function public.guard_peek_ticket(p_guard_code text, p_checkin_token text)
+returns table(guest_name text, allowed_count int, remaining_count int, status text) as $$
+declare
+  v_invitation_id uuid;
+  v_guest record;
+begin
+  select id into v_invitation_id from public.invitations where guard_access_code = p_guard_code;
+  if v_invitation_id is null then
+    return query select null::text, null::int, null::int, 'invalid_guard_code'::text;
+    return;
+  end if;
+
+  select * into v_guest from public.invitation_guests
+  where checkin_token = p_checkin_token and invitation_id = v_invitation_id;
+
+  if v_guest is null then
+    return query select null::text, null::int, null::int, 'invalid_ticket'::text;
+    return;
+  end if;
+
+  if v_guest.remaining_count <= 0 then
+    return query select v_guest.guest_name, v_guest.allowed_count, 0, 'already_used'::text;
+    return;
+  end if;
+
+  return query select v_guest.guest_name, v_guest.allowed_count, v_guest.remaining_count, 'ok'::text;
+end;
+$$ language plpgsql security definer; 
+
+-- ============================================
+-- إصلاح: الردود موجودة بالجدول لكن لا تظهر لصاحب الدعوة
+-- شغّل هذا المقطع لوحده في SQL Editor
+-- ============================================
+
+-- تأكيد تفعيل RLS على جدول الردود (لو انطفت لأي سبب)
+alter table public.rsvp_responses enable row level security;
+
+-- إعادة إنشاء سياسة "صاحب الدعوة يشوف ردودها" بشكل صريح ومضمون
+drop policy if exists "owner can view rsvp" on public.rsvp_responses;
+create policy "owner can view rsvp" on public.rsvp_responses for select using (
+  exists (
+    select 1 from public.invitations i
+    where i.id = rsvp_responses.invitation_id
+      and i.owner_user_id = auth.uid()
+  )
+);
+
+-- تأكد إن RLS مفعّلة أيضاً على invitations (تحتاجها الشرطية exists أعلاه)
+alter table public.invitations enable row level security; 
+
+-- ============================================================
+-- صلاحيات (Policies) باكت invitations-html
+-- شغّل هذا بـ Supabase SQL Editor بعد ما تتأكد إن الباكت نفسه
+-- موجود (Storage > Buckets) وخيار Public مفعّل عليه.
+-- ============================================================
+
+drop policy if exists "قراءة عامة - invitations-html" on storage.objects;
+drop policy if exists "رفع - invitations-html" on storage.objects;
+drop policy if exists "تحديث - invitations-html" on storage.objects;
+
+-- السماح للجميع (حتى بدون تسجيل دخول) بقراءة/عرض الملفات - لازم
+-- عشان الضيف يقدر يفتح رابط الدعوة بدون حساب.
+create policy "قراءة عامة - invitations-html"
+on storage.objects for select
+to public
+using (bucket_id = 'invitations-html');
+
+-- السماح برفع ملفات جديدة بهذا الباكت (من التطبيق وقت النشر).
+-- لو تطبيقك يرفع بدون تسجيل دخول (anon) خليها "to public"،
+-- لو المصمم لازم يكون مسجّل دخول قبل النشر خليها "to authenticated".
+create policy "رفع - invitations-html"
+on storage.objects for insert
+to public
+with check (bucket_id = 'invitations-html');
+
+-- (اختياري) السماح بتحديث/استبدال نفس الملف عند إعادة النشر
+create policy "تحديث - invitations-html"
+on storage.objects for update
+to public
+using (bucket_id = 'invitations-html');
+
+-- ============================================================
+-- 🆕 المرحلة 6.1 — تحميل مسبق لقائمة الضيوف (يدعم وضع أوفلاين
+-- ببوابة الحارس). لا تلمس guard_checkin ولا guard_peek_ticket ولا
+-- invitation_guests إطلاقاً - دالة قراءة فقط تُضاف فوق الموجود.
+-- ============================================================
+
+-- ------------------------------------------------------------------
+-- تحميل كامل قائمة ضيوف دعوة معيّنة دفعة واحدة، عبر الرمز السري بس
+-- (بدون تسجيل دخول) - يُستدعى مرة قبل الحفل من جهاز الحارس، ويُخزَّن
+-- محلياً على الجهاز (shared_preferences) عشان يشتغل المسح حتى لو
+-- انقطع النت لحظياً وقت استقبال الضيوف.
+-- ------------------------------------------------------------------
+create or replace function public.guard_load_guest_list(p_guard_code text)
+returns table(
+  checkin_token text,
+  guest_name text,
+  allowed_count int,
+  remaining_count int
+) as $$
+declare
+  v_invitation_id uuid;
+begin
+  select id into v_invitation_id from public.invitations where guard_access_code = p_guard_code;
+  if v_invitation_id is null then
+    return; -- قائمة فاضية = رمز غير صحيح، الشاشة أصلاً تتحقق من الرمز قبل هذا الاستدعاء
+  end if;
+
+  return query
+    select g.checkin_token, g.guest_name, g.allowed_count, g.remaining_count
+    from public.invitation_guests g
+    where g.invitation_id = v_invitation_id;
+end;
+$$ language plpgsql security definer;
+
+
+-- ============================================================
+-- 🆕 المرحلة 5.6 — أساس نظام الباقات (مجاني / قياسي / احترافي)
+-- تنفيذ بند 5.1: الحد أبداً على رابط الدعوة العام، فقط على أدوات
+-- الإدارة داخل حساب العميل (قائمة الضيوف + تذاكر QR + عرض الردود).
+-- ============================================================
+
+-- عمود باقة كل حساب (يبدأ الكل بالمجانية افتراضياً، والترقية تصير
+-- يدوياً من الأدمن حالياً لحد ما تُربط بوابة الدفع - راجع 5.6)
+alter table public.profiles add column if not exists plan_tier text not null default 'free'
+  check (plan_tier in ('free', 'standard', 'professional'));
+
+-- جدول حدود كل باقة - قيم قابلة للتعديل من لوحة الأدمن مستقبلاً
+-- بدون الحاجة لتعديل كود أو دوال SQL
+create table if not exists public.plan_limits (
+  tier text primary key check (tier in ('free', 'standard', 'professional')),
+  -- null = بدون حد
+  rsvp_visible_limit int,       -- كم رد RSVP يظهر بلوحة العميل (كلها تُقبل وتُخزَّن دائماً، هذا للعرض فقط)
+  guest_entry_limit int,        -- سقف إجمالي allowed_count بقائمة ضيوف الدعوة الواحدة (تذاكر QR)
+  qr_tickets_enabled boolean not null default false, -- هل ميزة تذاكر QR/بوابة الحارس متاحة أصلاً بهذي الباقة
+  has_watermark boolean not null default true,
+  template_access text not null default 'basic' check (template_access in ('basic', 'all'))
+);
+
+insert into public.plan_limits (tier, rsvp_visible_limit, guest_entry_limit, qr_tickets_enabled, has_watermark, template_access)
+values
+  ('free', 50, null, false, true, 'basic'),
+  ('standard', null, null, false, false, 'all'),
+  ('professional', null, 500, true, false, 'all')
+on conflict (tier) do update set
+  rsvp_visible_limit = excluded.rsvp_visible_limit,
+  guest_entry_limit = excluded.guest_entry_limit,
+  qr_tickets_enabled = excluded.qr_tickets_enabled,
+  has_watermark = excluded.has_watermark,
+  template_access = excluded.template_access;
+
+-- قراءة عامة لجدول الحدود (مش سري، والتطبيق يحتاجه لعرض صفحة التسعير
+-- ورسائل الترقية بدون أي حساب مسجّل)
+alter table public.plan_limits enable row level security;
+drop policy if exists "قراءة عامة - plan_limits" on public.plan_limits;
+create policy "قراءة عامة - plan_limits" on public.plan_limits for select to public using (true);
+
+-- ------------------------------------------------------------------
+-- فرض حد الباقة عند إضافة ضيف لقائمة تذاكر QR (invitation_guests)
+-- ⚠️ هذا الجدول فقط (تذاكر QR/بوابة الحارس) - أبداً على rsvp_responses
+-- أو صفحة الدعوة العامة، بالضبط زي ما ينص عليه بند 5.1 بالخطة.
+-- ------------------------------------------------------------------
+create or replace function public.enforce_guest_plan_limit()
+returns trigger as $$
+declare
+  v_owner uuid;
+  v_tier text;
+  v_qr_enabled boolean;
+  v_limit int;
+  v_current_total int;
+begin
+  select owner_user_id into v_owner from public.invitations where id = new.invitation_id;
+
+  select coalesce(p.plan_tier, 'free') into v_tier from public.profiles p where p.id = v_owner;
+  select qr_tickets_enabled, guest_entry_limit into v_qr_enabled, v_limit
+    from public.plan_limits where tier = v_tier;
+
+  if not coalesce(v_qr_enabled, false) then
+    raise exception 'plan_upgrade_required: qr tickets not available on current plan (%)', v_tier
+      using errcode = 'P0001';
+  end if;
+
+  if v_limit is not null then
+    select coalesce(sum(allowed_count), 0) into v_current_total
+      from public.invitation_guests
+      where invitation_id = new.invitation_id
+        and id <> coalesce(new.id, '00000000-0000-0000-0000-000000000000'::uuid);
+
+    if v_current_total + new.allowed_count > v_limit then
+      raise exception 'plan_limit_exceeded: guest entry limit (%) reached for plan (%)', v_limit, v_tier
+        using errcode = 'P0001';
+    end if;
+  end if;
+
+  return new;
+end;
+$$ language plpgsql security definer;
+
+drop trigger if exists trg_enforce_guest_plan_limit on public.invitation_guests;
+create trigger trg_enforce_guest_plan_limit
+  before insert or update on public.invitation_guests
+  for each row execute function public.enforce_guest_plan_limit();
+
+-- ------------------------------------------------------------------
+-- عرض ردود RSVP لصاحب الدعوة محترماً حد باقته (كل الردود تُقبل
+-- وتُخزَّن دائماً بجدول rsvp_responses بدون أي حد - هذا فقط يتحكم
+-- بكم رد يشوفه صاحب الحساب بلوحته). يرجع عمود إضافي total_responses
+-- عشان التطبيق يقدر يعرض "عندك X رد، تحتاج ترقية لتشوف الباقي".
+-- ------------------------------------------------------------------
+create or replace function public.get_rsvp_responses_for_owner(p_invitation_id uuid)
+returns table(
+  id uuid,
+  invitation_id uuid,
+  guest_name text,
+  attending boolean,
+  guest_count integer,
+  note text,
+  guest_phone text,
+  created_at timestamptz,
+  total_responses bigint
+) as $$
+declare
+  v_owner uuid;
+  v_tier text;
+  v_limit int;
+begin
+  select owner_user_id into v_owner from public.invitations inv where inv.id = p_invitation_id;
+  if v_owner is null or v_owner <> auth.uid() then
+    return; -- مو صاحب الدعوة - يرجع فاضي بدل ما يكشف بيانات
+  end if;
+
+  select coalesce(p.plan_tier, 'free') into v_tier from public.profiles p where p.id = v_owner;
+  select rsvp_visible_limit into v_limit from public.plan_limits where tier = v_tier;
+
+  return query
+    select r.id, r.invitation_id, r.guest_name, r.attending, r.guest_count, r.note, r.guest_phone, r.created_at,
+           count(*) over () as total_responses
+    from public.rsvp_responses r
+    where r.invitation_id = p_invitation_id
+    order by r.created_at desc
+    limit v_limit; -- null = بدون حد (Postgres يتجاهل limit null تلقائياً)
+end;
+$$ language plpgsql security definer;
+
+
+-- ============================================================
+-- 🆕 المرحلة 5.6 (تابع) — لوحة أدمن لتغيير باقة أي حساب يدوياً
+-- (يغطي جزء "لليمن: نظام يدوي بالبداية... تفعيل من لوحة الأدمن")
+-- دالتان محصورتان بالأدمن فقط - تحقق داخلي من الصلاحية بغض النظر
+-- عن أي شي تفرضه الواجهة، دفاع إضافي بدل الاعتماد على RLS فقط.
+-- ============================================================
+
+-- ------------------------------------------------------------------
+-- بحث الأدمن عن حساب بالبريد الإلكتروني (جزئي، بحد أقصى 20 نتيجة)
+-- ------------------------------------------------------------------
+create or replace function public.admin_search_users(p_query text)
+returns table(id uuid, email text, plan_tier text, role text, created_at timestamptz) as $$
+declare
+  v_caller_role text;
+begin
+  select prof.role into v_caller_role from public.profiles prof where prof.id = auth.uid();
+  if v_caller_role is distinct from 'admin' then
+    raise exception 'not_authorized: admin only' using errcode = 'P0001';
+  end if;
+
+  return query
+    select p.id, p.email, p.plan_tier, p.role, p.created_at
+    from public.profiles p
+    where p.email ilike '%' || p_query || '%'
+    order by p.created_at desc
+    limit 20;
+end;
+$$ language plpgsql security definer;
+
+-- ------------------------------------------------------------------
+-- تغيير باقة حساب معيّن يدوياً (تفعيل التحويل البنكي/المحفظة لليمن،
+-- أو أي ترقية/تخفيض يدوي يسويه الأدمن)
+-- ------------------------------------------------------------------
+create or replace function public.admin_set_user_plan(p_email text, p_plan_tier text)
+returns table(id uuid, email text, plan_tier text) as $$
+declare
+  v_caller_role text;
+begin
+  select prof.role into v_caller_role from public.profiles prof where prof.id = auth.uid();
+  if v_caller_role is distinct from 'admin' then
+    raise exception 'not_authorized: admin only' using errcode = 'P0001';
+  end if;
+
+  if p_plan_tier not in ('free', 'standard', 'professional') then
+    raise exception 'invalid_plan_tier: %', p_plan_tier using errcode = 'P0001';
+  end if;
+
+  update public.profiles set plan_tier = p_plan_tier where public.profiles.email = p_email;
+
+  if not found then
+    raise exception 'user_not_found: %', p_email using errcode = 'P0001';
+  end if;
+
+  return query select p.id, p.email, p.plan_tier from public.profiles p where p.email = p_email;
+end;
+$$ language plpgsql security definer;

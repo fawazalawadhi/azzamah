@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/app/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="عزّامة — صمّم دعوة مناسبتك (زفاف، خطوبة، مولود) بقالب احترافي جاهز، وتحكم بدخول ضيوفك يوم الحفل عبر بوابة الحارس وتذاكر QR.">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="عزّامة">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>عزّامة</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!--
+    شاشة تحميل حقيقية بـ HTML/CSS خالص (بدون أي جافاسكربت أو Flutter) -
+    تظهر فوراً مع أول بايت يوصل للمتصفح، قبل حتى ما يبدأ تحميل محرك
+    Flutter (الثقيل نسبياً على شبكة بطيئة). هذا يحل مشكلتين:
+    1. تجربة حقيقية: الزائر يشوف هوية عزّامة فوراً بدل شاشة بيضاء فاضية
+       لمدة قد تطول على شبكة ضعيفة (كانت المشكلة بتقرير PageSpeed).
+    2. Lighthouse يقدر يحدد عنصر LCP حقيقي (كان يرجع Error/NO_LCP قبل
+       كذا لأن Flutter برندر CanvasKit ما يعطي أي DOM قابل للقياس كـLCP
+       قبل أول فريم فعلي).
+    الألوان مطابقة تماماً لـ AppColors.primaryGradient بملف app_theme.dart
+    (maroon -> goldDeep -> gold) عشان ما يكون فيه أي قفزة بصرية لما يختفي
+    ويظهر التطبيق الفعلي تحته.
+  -->
+  <style>
+    html, body {
+      background: #FDF6E9; /* AppColors.cream - يمنع أي وميض أبيض قبل حتى ما يرسم الـstyle */
+      margin: 0;
+      height: 100%;
+    }
+    #azzamah-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: linear-gradient(135deg, #7A2230 0%, #A6740F 55%, #C9931F 100%);
+      transition: opacity 0.35s ease;
+    }
+    #azzamah-splash img {
+      width: 84px;
+      height: 84px;
+      border-radius: 20px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    #azzamah-splash .brand-name {
+      font-family: -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: #FDF6E9;
+      letter-spacing: 0.5px;
+    }
+    #azzamah-splash .spinner {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 3px solid rgba(253,246,233,0.35);
+      border-top-color: #FDF6E9;
+      animation: azzamah-spin 0.85s linear infinite;
+    }
+    @keyframes azzamah-spin {
+      to { transform: rotate(360deg); }
+    }
+    #azzamah-splash.azzamah-hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body dir="rtl">
+  <div id="azzamah-splash">
+    <img src="icons/Icon-192.png" alt="عزّامة" />
+    <div class="brand-name">عزّامة</div>
+    <div class="spinner"></div>
+  </div>
+  <script>
+    // Flutter يبثّ هذا الحدث فور رسم أول فريم فعلي بالتطبيق (سلوك موثّق
+    // ومستقر بمحرك Flutter Web، ما يحتاج تخصيص flutter_bootstrap.js) -
+    // هذي اللحظة الصح لإخفاء شاشة التحميل، مو مجرد تايمر ثابت.
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('azzamah-splash');
+      if (splash) {
+        splash.classList.add('azzamah-hide');
+        setTimeout(function () { splash.remove(); }, 400);
+      }
+    });
+  </script>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

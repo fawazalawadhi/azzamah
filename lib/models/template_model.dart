@@ -14,21 +14,34 @@ class TemplateModel {
   final EventCategory category;
   final String thumbnailImagePath; // نفس صورة الغلاف - تُستخدم كصورة مصغرة بالمعرض
 
-  final InvitationDraft draftSnapshot; // اللقطة الكاملة القابلة لإعادة التحميل بالكامل
+  // اللقطة الكاملة القابلة لإعادة التحميل بالكامل. **nullable عمداً:**
+  // القائمة الأولية بمعرض القوالب (loadTemplates) ما تجيب هذا الحقل من
+  // قاعدة البيانات - وزنه غير ضروري لمجرد عرض بطاقات المعرض (اسم + صورة
+  // مصغّرة + تصنيف)، وكان يُحمَّل لكل القوالب دفعة وحدة حتى لو المستخدم
+  // بيفتح قالب واحد بس. يُملأ لاحقاً فقط عند فتح قالب فعلياً عبر
+  // TemplateProvider.fetchDraftFor().
+  final InvitationDraft? draftSnapshot;
 
   final bool isSystemTemplate;
   final String? ownerUserId; // فارغ للقوالب العامة
   final DateTime createdAt;
+
+  /// الباقة الدنيا المطلوبة لاستخدام هذا القالب (قوالب عامة فقط - القوالب
+  /// الخاصة بالمستخدمين ليست مقيّدة بباقة). القيم: free / standard /
+  /// professional، بنفس تسميات plan_tier بجدول profiles. المرحلة 5:
+  /// "فرض تمييز القوالب حسب الباقة".
+  final String requiredPlan;
 
   const TemplateModel({
     required this.id,
     required this.name,
     required this.category,
     required this.thumbnailImagePath,
-    required this.draftSnapshot,
+    this.draftSnapshot,
     required this.isSystemTemplate,
     this.ownerUserId,
     required this.createdAt,
+    this.requiredPlan = 'free',
   });
 
   TemplateModel copyWith({
@@ -37,6 +50,7 @@ class TemplateModel {
     String? thumbnailImagePath,
     InvitationDraft? draftSnapshot,
     bool? isSystemTemplate,
+    String? requiredPlan,
   }) {
     return TemplateModel(
       id: id,
@@ -47,6 +61,7 @@ class TemplateModel {
       isSystemTemplate: isSystemTemplate ?? this.isSystemTemplate,
       ownerUserId: ownerUserId,
       createdAt: createdAt,
+      requiredPlan: requiredPlan ?? this.requiredPlan,
     );
   }
 
@@ -55,10 +70,11 @@ class TemplateModel {
         'name': name,
         'category': category.name,
         'thumbnailImagePath': thumbnailImagePath,
-        'draftSnapshot': draftSnapshot.toJson(),
+        'draftSnapshot': draftSnapshot?.toJson(),
         'isSystemTemplate': isSystemTemplate,
         'ownerUserId': ownerUserId,
         'createdAt': createdAt.toIso8601String(),
+        'requiredPlan': requiredPlan,
       };
 
   factory TemplateModel.fromJson(Map<String, dynamic> json) => TemplateModel(
@@ -66,9 +82,44 @@ class TemplateModel {
         name: json['name'] as String,
         category: EventCategoryLabel.fromKey(json['category'] as String),
         thumbnailImagePath: json['thumbnailImagePath'] as String,
-        draftSnapshot: InvitationDraft.fromJson(json['draftSnapshot'] as Map<String, dynamic>),
+        draftSnapshot: json['draftSnapshot'] == null
+            ? null
+            : InvitationDraft.fromJson(json['draftSnapshot'] as Map<String, dynamic>),
         isSystemTemplate: json['isSystemTemplate'] as bool,
         ownerUserId: json['ownerUserId'] as String?,
         createdAt: DateTime.parse(json['createdAt'] as String),
+        requiredPlan: json['requiredPlan'] as String? ?? 'free',
       );
 }
+
+/// ترتيب الباقات من الأدنى للأعلى - يُستخدم لمقارنة "هل باقة المستخدم
+/// تكفي لهذا القالب" (index الباقة >= index القالب المطلوب).
+/// **تصحيح فجوة حقيقية:** كانت هذي القائمة ناقصة 'plus' بالكامل. أي
+/// دعوة بباقة "بلس" كانت ترجع rank = 0 (نفس المجانية بالضبط، لأن
+/// indexOf يرجع -1 وplanTierRank يحوّلها لـ0) - يعني عميل دافع 7,500 ﷼
+/// كان يشوف كل القوالب القياسية/الاحترافية مقفولة عليه، عكس الجدول
+/// المرجعي تماماً ("بلس" = كل القوالب بما فيها الاحترافية).
+const kPlanTierOrder = ['free', 'standard', 'plus', 'professional'];
+
+int planTierRank(String tier) {
+  final i = kPlanTierOrder.indexOf(tier);
+  return i == -1 ? 0 : i;
+}
+
+/// المصدر الوحيد الموثوق لاسم الباقة بالعربي - يطابق تماماً الأسماء
+/// المعروضة فعلياً للعميل بشاشة الدفع اليدوي (manual_payment_screen.dart)
+/// وشاشة إدارة الباقات بالأدمن (admin_plans_screen.dart). قبل هذا الثابت،
+/// كل شاشة كانت تعرّف نسختها الخاصة من هذي التسميات (وبعضها كان ناقص
+/// 'plus' بالكامل، فيرجع النص الإنجليزي الخام "plus" للعميل بدل اسم
+/// عربي) - أي إضافة/تعديل مستقبلي لاسم باقة يكفي تعديله هنا فقط.
+const Map<String, String> kPlanTierLabels = {
+  'free': 'مجانية',
+  'standard': 'الأساسية',
+  'plus': 'بلس',
+  'professional': 'برو',
+};
+
+/// اسم الباقة بالعربي حسب [kPlanTierLabels]، مع رجوع آمن لمعرّف الباقة
+/// نفسه (tier) لو وصلت قيمة غير متوقعة - أفضل من إخفاء الخطأ بصمت لأنه
+/// يبيّن فوراً وجود باقة جديدة لم تُضَف بعد لهذي القائمة.
+String planTierLabel(String tier) => kPlanTierLabels[tier] ?? tier;

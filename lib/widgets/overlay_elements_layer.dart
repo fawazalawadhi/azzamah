@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/overlay_element.dart';
 import '../theme/app_fonts.dart';
@@ -15,12 +16,23 @@ class OverlayElementsLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (elements.isEmpty) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: Stack(children: elements.map(_buildElement).toList()),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // عامل تحجيم fontSize/shadowBlur نسبةً للعرض الفعلي للإطار هنا -
+        // شوف تعليق [overlayFontReferenceWidth] لسبب الحاجة له: بدونه، نفس
+        // رقم fontSize المحفوظ يطلع بحجم مختلف كل ما اختلف عرض الإطار
+        // (هنا مقابل التصدير النهائي).
+        final fontScale = constraints.maxWidth / overlayFontReferenceWidth;
+        return IgnorePointer(
+          child: Stack(
+            children: elements.map((e) => _buildElement(e, fontScale, constraints.biggest)).toList(),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildElement(OverlayElement el) {
+  Widget _buildElement(OverlayElement el, double fontScale, Size frameSize) {
     final localElapsed = elapsedSeconds - el.startDelaySeconds;
     if (localElapsed < 0) return const SizedBox.shrink(); // لسا ما جا وقت ظهوره
 
@@ -48,23 +60,69 @@ class OverlayElementsLayer extends StatelessWidget {
         break;
     }
 
-    final content = el.type == OverlayElementType.text
-        ? Text(
-            el.text,
-            textAlign: TextAlign.center,
-            style: AppFonts.style(el.fontFamily, fontSize: el.fontSize, fontWeight: FontWeight.w700, color: Color(el.colorValue)),
-          )
-        : _OverlayImage(path: el.imagePath);
+    Widget content;
+    if (el.type == OverlayElementType.text) {
+      content = Text(
+        el.text,
+        textAlign: TextAlign.center,
+        style: AppFonts.style(el.fontFamily, fontSize: el.fontSize * fontScale, fontWeight: FontWeight.w700, color: Color(el.colorValue)),
+      );
+    } else if (el.type == OverlayElementType.letters) {
+      content = Text(
+        el.text,
+        textAlign: TextAlign.center,
+        style: AppFonts.style(
+          // كل عنصر "أحرف" يختار خطه بنفسه من lettersFontFamilies (شوف
+          // el.fontFamily) - قبل كان مثبّت دائماً على lettersFontFamily
+          // الأصلي بغض النظر عمّا اختاره المستخدم فعلياً بنافذة التعديل.
+          el.fontFamily,
+          fontSize: el.fontSize * fontScale,
+          fontWeight: FontWeight.w700,
+          color: Color(el.colorValue),
+        ).copyWith(
+          shadows: el.shadowEnabled
+              ? [Shadow(color: Color(el.shadowColorValue), blurRadius: el.shadowBlur * fontScale)]
+              : null,
+        ),
+      );
+    } else {
+      content = _OverlayImage(path: el.imagePath);
+    }
 
-    return Align(
-      alignment: Alignment(el.positionX, el.positionY),
-      child: Opacity(
-        opacity: opacity,
-        child: Transform.translate(
-          offset: translate,
-          child: Transform.scale(
-            scale: scale,
-            child: FractionallySizedBox(widthFactor: el.widthFraction, child: content),
+    // قلب الاتجاه (رأسي/أفقي) - خاص بعنصر "الأحرف" حالياً، لكن مطبَّق
+    // بشكل عام هنا لأنه بلا أثر على الأنواع الأخرى (قيمه الافتراضية false).
+    if (el.flipVertical || el.flipHorizontal) {
+      content = Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.diagonal3Values(el.flipHorizontal ? -1.0 : 1.0, el.flipVertical ? -1.0 : 1.0, 1.0),
+        child: content,
+      );
+    }
+
+    // الموضع: نقطة (positionX, positionY) تمثّل *مركز* العنصر مباشرة، كنسبة
+    // خطّية من -1..1 لعرض/ارتفاع الإطار - بغض النظر عن حجم العنصر نفسه.
+    // هذا **يطابق بالضبط** صيغة التموضع بتصدير HTML (`left = (x+1)/2 * 100%`
+    // + `transform: translate(-50%, -50%)`), وهو سبب استبدال Align هنا: كان
+    // Align يوزّع الموقع بالاعتماد على حجم العنصر نفسه (يسحبه للداخل كل ما
+    // كبر)، بصيغة مختلفة تماماً عن صيغة الـHTML البسيطة - فكان نفس الموقع
+    // المحفوظ يطلع بمكان مختلف قليلاً بالمعاينة داخل التطبيق عن الصفحة
+    // المنشورة فعلياً، خصوصاً بالعناصر الكبيرة أو القريبة من الحواف.
+    final leftPx = (el.positionX + 1) / 2 * frameSize.width;
+    final topPx = (el.positionY + 1) / 2 * frameSize.height;
+    return Positioned(
+      left: leftPx,
+      top: topPx,
+      width: el.widthFraction * frameSize.width,
+      child: FractionalTranslation(
+        translation: const Offset(-0.5, -0.5),
+        child: Opacity(
+          opacity: opacity,
+          child: Transform.translate(
+            offset: translate,
+            child: Transform.rotate(
+              angle: el.rotationDegrees * math.pi / 180,
+              child: Transform.scale(scale: scale, child: content),
+            ),
           ),
         ),
       ),

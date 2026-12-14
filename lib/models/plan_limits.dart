@@ -1,0 +1,109 @@
+import 'template_model.dart' show planTierLabel;
+
+/// يمثّل حدود باقة واحدة (كما تُقرأ من جدول public.plan_limits) - انظر
+/// الجدول المرجعي بخطة تنفيذ نظام الباقات. أي قيمة null بحدود العدد
+/// (max...) تعني "غير محدود" لهذه الباقة.
+class PlanLimits {
+  final String tier;
+  final int? maxRsvp;
+  final int? maxQrTickets;
+  final int? maxProgramItems;
+  final int? maxRulesLines;
+  final int? maxGalleryImages;
+  final bool allowSlideshow;
+
+  /// **غير مُستخدَم لأي قرار فعلي بالتطبيق.** أُبقي بالموديل فقط لمطابقة
+  /// شكل صف public.plan_limits بقاعدة البيانات. علامة "صنع بواسطة عزّامة"
+  /// إجبارية بكل الباقات بلا استثناء (انظر lib/widgets/plan_watermark.dart
+  /// و_buildFooter بـ lib/services/html_export/invitation_html_generator.dart)
+  /// وهذا الحقل لا يُقرأ بأي منهما بعد الآن.
+  final bool allowWatermarkRemoval;
+  final bool allowPdf;
+  final bool allowGifts;
+  final bool allowMusic;
+  final bool allowParticles;
+  final bool allowLiveCountdown;
+  final bool allowGuardGate;
+
+  const PlanLimits({
+    required this.tier,
+    this.maxRsvp,
+    this.maxQrTickets,
+    this.maxProgramItems,
+    this.maxRulesLines,
+    this.maxGalleryImages,
+    this.allowSlideshow = false,
+    this.allowWatermarkRemoval = false,
+    this.allowPdf = false,
+    this.allowGifts = false,
+    this.allowMusic = false,
+    this.allowParticles = false,
+    this.allowLiveCountdown = false,
+    this.allowGuardGate = false,
+  });
+
+  /// القيم الافتراضية للباقة المجانية - تُستخدم كحد أدنى آمن قبل ما يوصل
+  /// رد فعلي من قاعدة البيانات (مثلاً أول فتح لشاشة التصميم)، وكخط دفاع
+  /// أخير لو فشل الاتصال. مطابقة تماماً للجدول المرجعي بخطة التنفيذ.
+  factory PlanLimits.free() => const PlanLimits(
+        tier: 'free',
+        maxRsvp: 5,
+        maxQrTickets: 0,
+        maxProgramItems: 2,
+        maxRulesLines: 3,
+        maxGalleryImages: 0,
+        allowSlideshow: false,
+        allowWatermarkRemoval: false,
+        allowPdf: false,
+        allowGifts: false,
+        allowMusic: false,
+        allowParticles: false,
+        allowLiveCountdown: false,
+        allowGuardGate: false,
+      );
+
+  /// أعلى باقة (كل شيء مفتوح/غير محدود) - مطابقة تماماً لصف 'professional'
+  /// بالجدول المرجعي. تُستخدم فقط لتوليد صفحات معاينة القوالب العامة
+  /// (TemplateProvider) اللي ما ترتبط بمستخدم/باقة فعلية بالأساس - الهدف
+  /// عرض إمكانيات القالب كاملة بصفحة المعاينة التسويقية، مو تطبيق قيود
+  /// باقة معيّنة.
+  factory PlanLimits.professional() => const PlanLimits(
+        tier: 'professional',
+        maxRsvp: 250,
+        maxQrTickets: 250,
+        maxProgramItems: null,
+        maxRulesLines: null,
+        maxGalleryImages: null,
+        allowSlideshow: true,
+        allowWatermarkRemoval: true,
+        allowPdf: true,
+        allowGifts: true,
+        allowMusic: true,
+        allowParticles: true,
+        allowLiveCountdown: true,
+        allowGuardGate: true,
+      );
+
+  factory PlanLimits.fromJson(Map<String, dynamic> json) => PlanLimits(
+        tier: json['tier'] as String? ?? 'free',
+        maxRsvp: json['max_rsvp'] as int?,
+        maxQrTickets: json['max_qr_tickets'] as int?,
+        maxProgramItems: json['max_program_items'] as int?,
+        maxRulesLines: json['max_rules_lines'] as int?,
+        maxGalleryImages: json['max_gallery_images'] as int?,
+        allowSlideshow: json['allow_slideshow'] as bool? ?? false,
+        allowWatermarkRemoval: json['allow_watermark_removal'] as bool? ?? false,
+        allowPdf: json['allow_pdf'] as bool? ?? false,
+        allowGifts: json['allow_gifts'] as bool? ?? false,
+        allowMusic: json['allow_music'] as bool? ?? false,
+        allowParticles: json['allow_particles'] as bool? ?? false,
+        allowLiveCountdown: json['allow_live_countdown'] as bool? ?? false,
+        allowGuardGate: json['allow_guard_gate'] as bool? ?? false,
+      );
+
+  // اسم الباقة بالعربي انتقل لـkPlanTierLabels/planTierLabel() الموحّدة
+  // بtemplate_model.dart - كانت هذي خريطة محلية مطابقة تماماً، أُبقيت هنا
+  // فقط كواجهة getter مختصرة (PlanLimits.arabicLabel) بدل حذفها بالكامل
+  // من كل أماكن استخدامها.
+  String get arabicLabel => planTierLabel(tier);
+}
