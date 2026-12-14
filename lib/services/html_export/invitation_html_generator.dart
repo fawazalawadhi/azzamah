@@ -8,6 +8,7 @@ import '../../models/plan_limits.dart';
 import '../../models/program_item.dart';
 import '../../theme/app_fonts.dart';
 import '../supabase_config.dart';
+import '../storage_service.dart';
 
 /// يحوّل [InvitationDraft] إلى صفحة HTML كاملة جاهزة للرفع على Supabase
 /// Storage وفتحها من أي متصفح بدون أي حاجة لفلاتر إطلاقاً.
@@ -2103,26 +2104,22 @@ const String _iconMap =
 
 /// -------- خطوط "تصميم العنوان" (Dingbat Fonts) الخمسة - lib/models/
 /// title_design_fonts.dart - مستضافة عام على Supabase Storage (باكت
-/// text_design). @font-face يُضاف فقط لو الدعوة فعلاً تستخدم أحد هالخمسة
+/// text_design، وتنتقل لـ R2 مع باقي الملفات لما يتفعّل). @font-face يُضاف فقط لو الدعوة فعلاً تستخدم أحد هالخمسة
 /// (draft.titleDesignFontFamily) - ما نحمّل خط ما نحتاجه. --------
-const Map<String, String> _titleDesignFontUrls = {
-  'TitleDesignBasmala':
-  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignBasmala/Regular.ttf',
-  'TitleDesignShukr':
-  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignShukr/Regular.ttf',
-  'TitleDesignHanadi':
-  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignHanadi/Regular.ttf',
-  'TitleDesignSahabatMatar':
-  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignSahabatMatar/Regular.ttf',
-  'TitleDesignKholood':
-  'https://sayhaiiirpecqioxhcke.supabase.co/storage/v1/object/public/text_design/TitleDesignKholood/Regular.ttf',
+const Map<String, String> _titleDesignFontPaths = {
+  'TitleDesignBasmala': 'TitleDesignBasmala/Regular.ttf',
+  'TitleDesignShukr': 'TitleDesignShukr/Regular.ttf',
+  'TitleDesignHanadi': 'TitleDesignHanadi/Regular.ttf',
+  'TitleDesignSahabatMatar': 'TitleDesignSahabatMatar/Regular.ttf',
+  'TitleDesignKholood': 'TitleDesignKholood/Regular.ttf',
 };
 
 String _titleDesignFontFaceCss(InvitationDraft draft) {
   final family = draft.titleDesignFontFamily;
   if (family == null || family.isEmpty) return '';
-  final url = _titleDesignFontUrls[family];
-  if (url == null) return '';
+  final path = _titleDesignFontPaths[family];
+  if (path == null) return '';
+  final url = StorageService.publicFileUrl('text_design', path);
   return '''@font-face {
       font-family: '$family';
       src: url('$url') format('truetype');

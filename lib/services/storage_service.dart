@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
@@ -45,6 +46,66 @@ class StorageService {
     return supabase.storage.from(bucket).getPublicUrl(path);
   }
 
+  /// ── Cloudflare R2 (راجع media-worker/README.md) ──
+  /// لما يكون true: الصور والفيديو والصوت الجديدة تنرفع إلى R2 عن طريق
+  /// Worker الرفع (media-api.azzamah.com) وتنعرض من media.azzamah.com
+  /// بدل Supabase. **لا تقلبه true إلا بعد ما تخلص خطوات Cloudflare في
+  /// الملف** (إنشاء الـ bucket وربط الدومين ونشر الـ Worker)، وإلا الرفع
+  /// بيفشل. صفحات الدعوات HTML (invitations-html) تبقى في Supabase.
+  static const bool _r2Enabled = false;
+  static const String _r2PublicDomain = 'media.azzamah.com';
+  static const String _r2ApiBase = 'https://media-api.azzamah.com';
+
+  /// رابط عام لملف ثابت معروف المسار (مثل خطوط تصميم العنوان في
+  /// text_design): من R2 لو مفعّل، وإلا رابط Supabase المباشر.
+  static String publicFileUrl(String bucket, String path) {
+    if (_r2Enabled) return 'https://$_r2PublicDomain/$bucket/$path';
+    return '${SupabaseConfig.url}/storage/v1/object/public/$bucket/$path';
+  }
+
+  /// يرفع البايتات إلى R2 عبر الـ Worker (اللي يتحقق من تسجيل الدخول
+  /// والنوع والحجم ويختار اسم الملف بنفسه) ويرجع الرابط العام.
+  static Future<String> _uploadToR2({
+    required String bucket,
+    required Uint8List bytes,
+    required String ext,
+  }) async {
+    final token = supabase.auth.currentSession?.accessToken;
+    if (token == null) {
+      throw Exception('لازم تسجّل دخولك عشان ترفع ملفات.');
+    }
+    final response = await http.post(
+      Uri.parse('$_r2ApiBase/upload/$bucket?ext=$ext'),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': _contentTypes[ext] ?? 'application/octet-stream',
+      },
+      body: bytes,
+    );
+    if (response.statusCode != 200) {
+      throw Exception('تعذّر رفع الملف (كود ${response.statusCode}).');
+    }
+    final url = (jsonDecode(response.body) as Map<String, dynamic>)['url'];
+    if (url is! String || url.isEmpty) {
+      throw Exception('تعذّر رفع الملف (رد غير متوقع من الخادم).');
+    }
+    return url;
+  }
+
+  /// يحذف ملف من R2 عبر الـ Worker (يحذف فقط لو المستخدم هو صاحب الملف).
+  static Future<void> _deleteFromR2(String bucket, String name) async {
+    final token = supabase.auth.currentSession?.accessToken;
+    if (token == null) return;
+    final encoded = name.split('/').map(Uri.encodeComponent).join('/');
+    final response = await http.delete(
+      Uri.parse('$_r2ApiBase/object/$bucket/$encoded'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (response.statusCode != 200) {
+      throw Exception('تعذّر حذف الملف (كود ${response.statusCode}).');
+    }
+  }
+
   /// يرفع صفحة HTML مصدّرة باسم ملف صريح = الـ slug (مو UUID عشوائي)،
   /// عشان Cloudflare Worker (invitation-proxy) يقدر يلقى الملف مباشرة من
   /// الرابط العام لما يوصله زائر بـ /<slug>. لازم يُستخدم فقط مع bucket
@@ -90,6 +151,10 @@ class StorageService {
     final resized = decoded.width > maxWidth ? img.copyResize(decoded, width: maxWidth) : decoded;
     final jpgBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 80));
 
+    if (_r2Enabled) {
+      return _uploadToR2(bucket: bucket, bytes: jpgBytes, ext: 'jpg');
+    }
+
     final path = '${_uuid.v4()}_thumb.jpg';
     await supabase.storage.from(bucket).uploadBinary(
       path,
@@ -115,6 +180,14 @@ class StorageService {
     if (publicUrl.isEmpty) return;
 
     final uri = Uri.parse(publicUrl);
+
+    // رابط R2 (media.azzamah.com/<bucket>/<name>) - يشتغل حتى لو المفتاح
+    // _r2Enabled رجع false، عشان ما تتيتّم الملفات اللي انرفعت لـ R2.
+    if (uri.host == _r2PublicDomain) {
+      if (uri.pathSegments.length < 2) return;
+      await _deleteFromR2(uri.pathSegments.first, uri.pathSegments.sublist(1).join('/'));
+      return;
+    }
 
     // رابط عبر الـCDN (cdn.azzamah.com/<bucket>/<path>) - المسار كامل بعد
     // اسم الباكت مباشرة، بدون segment "public" (خاص بصيغة رابط Supabase
@@ -185,6 +258,10 @@ class StorageService {
     if (maxBytes != null && bytes.length > maxBytes) {
       final maxMb = (maxBytes / (1024 * 1024)).toStringAsFixed(0);
       throw Exception('حجم الملف أكبر من الحد المسموح ($maxMb ميجابايت) لهذا المخزن.');
+    }
+
+    if (_r2Enabled && _allowedExtensions.containsKey(bucket)) {
+      return _uploadToR2(bucket: bucket, bytes: bytes, ext: ext);
     }
 
     final path = '${_uuid.v4()}.$ext';

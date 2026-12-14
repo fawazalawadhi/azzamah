@@ -1,0 +1,226 @@
+// azzamah-media-api
+// - POST   /upload/<bucket>?ext=<ext>   رفع ملف (للمستخدم المسجّل فقط)
+// - DELETE /object/<bucket>/<name>      حذف ملف (صاحبه فقط)
+// - POST   /migrate/<bucket>?offset=N   نقل دفعة ملفات من Supabase (بكلمة سر)
+//
+// القراءة ما تمر من هنا: الزوار يقرؤون من media.azzamah.com المربوط
+// بالـ bucket مباشرة، عشان ما نستهلك حد طلبات الـ Worker اليومي.
+
+const RULES = {
+  covers: { exts: ['jpg', 'jpeg', 'png', 'webp', 'gif'], max: 3 * 1024 * 1024 },
+  videos: { exts: ['mp4', 'mov', 'webm'], max: 15 * 1024 * 1024 },
+  audio: { exts: ['mp3', 'wav', 'm4a', 'aac', 'ogg'], max: 8 * 1024 * 1024 },
+};
+
+// المخازن اللي ينقلها مسار النقل من Supabase (text_design = خطوط العناوين)
+const MIGRATE_BUCKETS = ['covers', 'videos', 'audio', 'text_design'];
+
+const CONTENT_TYPES = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
+  mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+  mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg',
+  ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2',
+};
+
+const CACHE_FOREVER = 'public, max-age=31536000, immutable';
+const MIGRATE_BATCH = 20;
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Migrate-Token',
+  'Access-Control-Max-Age': '86400',
+};
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS },
+  });
+}
+
+function fail(status, message) {
+  return json({ error: message }, status);
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+
+    const url = new URL(request.url);
+    const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+
+    try {
+      if (request.method === 'POST' && parts[0] === 'upload' && parts.length === 2) {
+        return await handleUpload(request, env, parts[1], url);
+      }
+      if (request.method === 'DELETE' && parts[0] === 'object' && parts.length >= 3) {
+        return await handleDelete(request, env, parts[1], parts.slice(2).join('/'));
+      }
+      if (request.method === 'POST' && parts[0] === 'migrate' && parts.length === 2) {
+        return await handleMigrate(request, env, parts[1], url);
+      }
+      if (request.method === 'GET' && parts.length === 0) return json({ ok: true });
+      return fail(404, 'not found');
+    } catch (e) {
+      return fail(500, 'server error');
+    }
+  },
+};
+
+// يتحقق من توكن المستخدم عند Supabase نفسه ويرجع رقمه، أو null
+async function currentUserId(request, env) {
+  const auth = request.headers.get('Authorization') || '';
+  if (!auth.startsWith('Bearer ') || auth.length < 20) return null;
+  const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: auth },
+  });
+  if (!res.ok) return null;
+  const user = await res.json();
+  return typeof user?.id === 'string' && user.id ? user.id : null;
+}
+
+async function handleUpload(request, env, bucket, url) {
+  const rule = RULES[bucket];
+  if (!rule) return fail(400, 'bucket not allowed');
+
+  const ext = (url.searchParams.get('ext') || '').toLowerCase();
+  if (!rule.exts.includes(ext)) return fail(400, 'file type not allowed');
+
+  const declared = Number(request.headers.get('Content-Length') || '0');
+  if (declared > rule.max) return fail(413, 'file too large');
+
+  const userId = await currentUserId(request, env);
+  if (!userId) return fail(401, 'sign in required');
+
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length === 0) return fail(400, 'empty file');
+  if (bytes.length > rule.max) return fail(413, 'file too large');
+  if (!looksLike(ext, bytes)) return fail(400, 'file content does not match its type');
+
+  const name = `${crypto.randomUUID()}.${ext}`;
+  const key = `${bucket}/${name}`;
+  await env.MEDIA.put(key, bytes, {
+    httpMetadata: { contentType: CONTENT_TYPES[ext], cacheControl: CACHE_FOREVER },
+    customMetadata: { owner: userId },
+  });
+
+  return json({ url: `${env.PUBLIC_MEDIA_BASE}/${key}`, key });
+}
+
+async function handleDelete(request, env, bucket, name) {
+  if (!RULES[bucket]) return fail(400, 'bucket not allowed');
+  if (name.includes('..')) return fail(400, 'bad name');
+
+  const userId = await currentUserId(request, env);
+  if (!userId) return fail(401, 'sign in required');
+
+  const key = `${bucket}/${name}`;
+  const head = await env.MEDIA.head(key);
+  if (!head) return json({ deleted: false, reason: 'not found' });
+
+  // الملفات المنقولة من Supabase ما معها اسم صاحبها، فما تنحذف من هنا
+  // (أأمن من إن أي مستخدم يقدر يحذف ملف قالب أو دعوة غيره).
+  if (head.customMetadata?.owner !== userId) return fail(403, 'not the owner');
+
+  await env.MEDIA.delete(key);
+  return json({ deleted: true });
+}
+
+async function handleMigrate(request, env, bucket, url) {
+  const token = request.headers.get('X-Migrate-Token') || '';
+  if (!env.MIGRATE_TOKEN || env.MIGRATE_TOKEN.length < 24 || !safeEqual(token, env.MIGRATE_TOKEN)) {
+    return fail(401, 'bad token');
+  }
+  if (!env.SUPABASE_SERVICE_KEY) return fail(500, 'service key not set');
+  if (!MIGRATE_BUCKETS.includes(bucket)) return fail(400, 'bucket not allowed');
+
+  const prefix = (url.searchParams.get('prefix') || '').replace(/^\/+|\/+$/g, '');
+  const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+
+  const listRes = await fetch(`${env.SUPABASE_URL}/storage/v1/object/list/${bucket}`, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SERVICE_KEY,
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ prefix, limit: MIGRATE_BATCH, offset, sortBy: { column: 'name', order: 'asc' } }),
+  });
+  if (!listRes.ok) return fail(502, `supabase list failed (${listRes.status})`);
+  const items = await listRes.json();
+
+  const result = { bucket, prefix, offset, copied: 0, alreadyThere: 0, failed: [], folders: [] };
+
+  for (const item of items) {
+    const path = prefix ? `${prefix}/${item.name}` : item.name;
+    // العنصر اللي ما له id مجلد، نرجّع اسمه عشان ينقل بـ prefix
+    if (!item.id) {
+      result.folders.push(path);
+      continue;
+    }
+    const key = `${bucket}/${path}`;
+    if (await env.MEDIA.head(key)) {
+      result.alreadyThere++;
+      continue;
+    }
+    const src = await fetch(
+      `${env.SUPABASE_URL}/storage/v1/object/public/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`,
+    );
+    if (!src.ok) {
+      result.failed.push({ path, status: src.status });
+      continue;
+    }
+    const ext = path.includes('.') ? path.split('.').pop().toLowerCase() : '';
+    const contentType = CONTENT_TYPES[ext] || src.headers.get('Content-Type') || 'application/octet-stream';
+    await env.MEDIA.put(key, await src.arrayBuffer(), {
+      httpMetadata: { contentType, cacheControl: CACHE_FOREVER },
+      customMetadata: { migratedFrom: 'supabase' },
+    });
+    result.copied++;
+  }
+
+  result.done = items.length < MIGRATE_BATCH;
+  result.nextOffset = offset + items.length;
+  return json(result);
+}
+
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// فحص بسيط لأول بايتات الملف عشان ما ينرفع ملف HTML أو سكربت باسم صورة
+function looksLike(ext, b) {
+  const at = (i, ...vals) => vals.every((v, j) => b[i + j] === v);
+  const ascii = (i, s) => [...s].every((c, j) => b[i + j] === c.charCodeAt(0));
+  switch (ext) {
+    case 'jpg':
+    case 'jpeg':
+      return at(0, 0xff, 0xd8, 0xff);
+    case 'png':
+      return at(0, 0x89, 0x50, 0x4e, 0x47);
+    case 'gif':
+      return ascii(0, 'GIF8');
+    case 'webp':
+      return ascii(0, 'RIFF') && ascii(8, 'WEBP');
+    case 'mp4':
+    case 'm4a':
+    case 'mov':
+      return ascii(4, 'ftyp') || ascii(4, 'moov') || ascii(4, 'wide') || ascii(4, 'mdat') || ascii(4, 'free');
+    case 'webm':
+      return at(0, 0x1a, 0x45, 0xdf, 0xa3);
+    case 'mp3':
+      return ascii(0, 'ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
+    case 'aac':
+      return b[0] === 0xff && (b[1] & 0xf0) === 0xf0;
+    case 'wav':
+      return ascii(0, 'RIFF') && ascii(8, 'WAVE');
+    case 'ogg':
+      return ascii(0, 'OggS');
+    default:
+      return false;
+  }
+}

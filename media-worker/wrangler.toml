@@ -1,0 +1,27 @@
+# Worker رفع وحذف ملفات عزامة على Cloudflare R2
+# النشر: من داخل هذا المجلد شغّل  npx wrangler deploy
+# التفاصيل خطوة بخطوة في README.md
+
+name = "azzamah-media-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# الدومين اللي يستقبل طلبات الرفع والحذف من التطبيق
+routes = [
+  { pattern = "media-api.azzamah.com", custom_domain = true }
+]
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "azzamah-media"
+
+[vars]
+SUPABASE_URL = "https://sayhaiiirpecqioxhcke.supabase.co"
+# المفتاح العام (publishable) - نفس الموجود في التطبيق، مو سري
+SUPABASE_ANON_KEY = "sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq"
+# الدومين العام اللي يقرأ منه الزوار الملفات (مربوط بالـ bucket مباشرة)
+PUBLIC_MEDIA_BASE = "https://media.azzamah.com"
+
+# الأسرار (ما تنكتب هنا أبدًا، تنضاف بأمر wrangler secret put):
+#   MIGRATE_TOKEN         كلمة عشوائية طويلة تحمي رابط النقل
+#   SUPABASE_SERVICE_KEY  مفتاح service_role من Supabase، للنقل فقط
