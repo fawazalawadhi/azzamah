@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -250,6 +251,58 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     );
   }
 
+  /// بيانات الدعوة تنحذف تلقائياً بعد يوم المناسبة بـ 30 يوم
+  /// (security-fix/phase5_auto_delete.sql + media-worker). نعرض التاريخ بعد
+  /// المناسبة عشان صاحب الحساب يحمّل الردود قبلها.
+  Widget? _deletionNotice(Map invitation) {
+    var draft = invitation['draft_json'];
+    if (draft is String) {
+      try {
+        draft = jsonDecode(draft);
+      } catch (_) {
+        return null;
+      }
+    }
+    if (draft is! Map) return null;
+    final raw = draft['eventDate'];
+    if (raw is! String || raw.length < 10) return null;
+    final event = DateTime.tryParse(raw.substring(0, 10));
+    if (event == null) return null;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (!today.isAfter(event)) return null;
+
+    final deleteOn = event.add(const Duration(days: 30));
+    final daysLeft = deleteOn.difference(today).inDays;
+    final soon = daysLeft <= 7;
+    final dateText = '${deleteOn.day}/${deleteOn.month}/${deleteOn.year}';
+    final text = daysLeft <= 0
+        ? 'بيانات هذي الدعوة بتنحذف خلال يوم. حمّل الردود الآن من «رابط العميل للردود».'
+        : 'بيانات هذي الدعوة (الضيوف والردود والصور) بتنحذف تلقائياً يوم $dateText. حمّل الردود قبلها من «رابط العميل للردود».';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: soon ? const Color(0xFFFFF4DC) : AppColors.mulberryTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.schedule_rounded, size: 18, color: soon ? const Color(0xFF8A5A00) : AppColors.mulberry),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 12.5, height: 1.5, color: soon ? const Color(0xFF8A5A00) : AppColors.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _confirmDelete(Map invitation) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -478,6 +531,11 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                           fontSize: 13,
                         ),
                       ),
+
+                      if (_deletionNotice(invitation) != null) ...[
+                        const SizedBox(height: 10),
+                        _deletionNotice(invitation)!,
+                      ],
 
                       const SizedBox(height: 14),
 
