@@ -10,6 +10,7 @@ import 'screens/home_screen.dart';
 import 'screens/invitation_view_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/supabase_config.dart';
+import 'services/app_update_gate.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
@@ -167,7 +168,8 @@ class AzzamahApp extends StatelessWidget {
         // الدعوة - عندها خلفياتها الخاصة من قبل وما تأثرت بهذا التغيير).
         builder: (context, child) => Directionality(
           textDirection: TextDirection.rtl,
-          child: child!,
+          // شاشة "حدّث التطبيق" لنسخة الأندرويد فقط (الويب ما يتأثر).
+          child: AppUpdateGate(child: child!),
         ),
 
         home: guestToken != null
