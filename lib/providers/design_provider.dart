@@ -611,6 +611,7 @@ class DesignProvider extends ChangeNotifier {
 
   void setSecondaryColor(Color color) {
     _draft.secondaryColorValue = color.value;
+    _draft.secondaryColorChosen = true;
     notifyListeners();
   }
 
@@ -644,6 +645,7 @@ class DesignProvider extends ChangeNotifier {
   void applyThemePreset(ThemePreset preset) {
     _draft.primaryColorValue = preset.primary.value;
     _draft.secondaryColorValue = preset.secondary.value;
+    _draft.secondaryColorChosen = true;
     _draft.backgroundColorValue = preset.background.value;
     notifyListeners();
   }

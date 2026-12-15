@@ -65,6 +65,9 @@ import '../storage_service.dart';
 Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimits limits}) async {
   final title = draft.titleText.isEmpty ? 'دعوة' : draft.titleText;
   final accent = _toHex(draft.primaryColorValue);
+  // لون اللمسات: الثانوي لو اختاره المستخدم، وإلا نفس الأساسي (الدعوات
+  // القديمة تطلع بنفس ألوانها بالضبط).
+  final accent2 = _toHex(draft.accentDetailColorValue);
   final bgColor = _toHex(draft.backgroundColorValue);
   final textColor = _toHex(draft.textColorValue);
   final mutedColor = _toHex(draft.mutedTextColorValue);
@@ -102,6 +105,7 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
     $localFontFaceCss
     :root {
       --accent: $accent;
+      --accent2: $accent2;
       --bg: $bgColor;
       --text: $textColor;
       --muted: $mutedColor;
@@ -282,8 +286,8 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       align-items: center;
       justify-content: center;
       border-radius: 999px;
-      background: ${_accentRgba(draft.primaryColorValue, 0.14)};
-      color: var(--accent);
+      background: ${_accentRgba(draft.accentDetailColorValue, 0.14)};
+      color: var(--accent2);
     }
     .event-info-card .info-icon svg { width: 20px; height: 20px; }
     .event-info-card .info-text { flex: 1; min-width: 0; }
@@ -291,7 +295,7 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       font-family: ${_cssFontStack(draft.bodyFontFamily)};
       font-size: 11px;
       font-weight: 600;
-      color: ${_accentRgba(draft.primaryColorValue, 0.85)};
+      color: ${_accentRgba(draft.accentDetailColorValue, 0.85)};
     }
     .event-info-card .info-value {
       font-family: ${_cssFontStack(draft.bodyFontFamily)};
@@ -324,7 +328,7 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       font-family: ${_cssFontStack(draft.titlesFontFamily)};
       font-size: 13px;
       font-weight: 600;
-      color: var(--accent);
+      color: var(--accent2);
       margin-bottom: 10px;
     }
     .section-shell > .section-header-label + * { margin-top: 0 !important; }
@@ -349,7 +353,7 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       height: 30px;
       margin-top: 3px;
       border-radius: 999px;
-      background: var(--accent);
+      background: var(--accent2);
       color: #fff;
       display: flex;
       align-items: center;
@@ -357,11 +361,11 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       opacity: 0;
       transform: scale(.4);
       transition: opacity .5s ease-out, transform .5s ease-out;
-      box-shadow: 0 0 14px ${_accentRgba(draft.primaryColorValue, 0.5)};
+      box-shadow: 0 0 14px ${_accentRgba(draft.accentDetailColorValue, 0.5)};
     }
     .timeline-dot.revealed { opacity: 1; transform: scale(1); }
     .timeline-dot.pulse { animation: tlDotPulse .5s ease-out; }
-    @keyframes tlDotPulse { 0% { box-shadow: 0 0 14px ${_accentRgba(draft.primaryColorValue, 0.5)}; } 45% { box-shadow: 0 0 0 10px ${_accentRgba(draft.primaryColorValue, 0.28)}; } 100% { box-shadow: 0 0 14px ${_accentRgba(draft.primaryColorValue, 0.5)}; } }
+    @keyframes tlDotPulse { 0% { box-shadow: 0 0 14px ${_accentRgba(draft.accentDetailColorValue, 0.5)}; } 45% { box-shadow: 0 0 0 10px ${_accentRgba(draft.accentDetailColorValue, 0.28)}; } 100% { box-shadow: 0 0 14px ${_accentRgba(draft.accentDetailColorValue, 0.5)}; } }
     .timeline-dot svg { width: 15px; height: 15px; }
     .timeline-dot .dot-plain {
       width: 7px;
@@ -384,14 +388,14 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
     }
     .timeline-line-bg {
       position: absolute; inset: 0; border-radius: 2px;
-      background: ${_accentRgba(draft.primaryColorValue, 0.12)};
+      background: ${_accentRgba(draft.accentDetailColorValue, 0.12)};
     }
     .timeline-line-fill {
       position: absolute; left: 0; top: 0; width: 100%; height: 0%;
       border-radius: 2px;
-      background: linear-gradient(${_accentRgba(draft.primaryColorValue, 0.55)}, rgba(255,255,255,.95), ${_accentRgba(draft.primaryColorValue, 0.55)});
+      background: linear-gradient(${_accentRgba(draft.accentDetailColorValue, 0.55)}, rgba(255,255,255,.95), ${_accentRgba(draft.accentDetailColorValue, 0.55)});
       background-size: 100% 260%;
-      box-shadow: 0 0 8px ${_accentRgba(draft.primaryColorValue, 0.55)};
+      box-shadow: 0 0 8px ${_accentRgba(draft.accentDetailColorValue, 0.55)};
       transition: height 1s cubic-bezier(.33,1,.68,1);
     }
     .timeline-line-fill.revealed { height: 100%; animation: tlLineShimmer 1.8s linear infinite; }
@@ -403,8 +407,8 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       padding: 12px 14px;
       border-radius: 18px;
       background: rgba(255, 255, 255, 0.35);
-      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.25)};
-      box-shadow: 0 6px 16px ${_accentRgba(draft.primaryColorValue, 0.18)};
+      border: 1px solid ${_accentRgba(draft.accentDetailColorValue, 0.25)};
+      box-shadow: 0 6px 16px ${_accentRgba(draft.accentDetailColorValue, 0.18)};
       opacity: 0;
       transform: scale(.78) translateX(calc(var(--tl-dir) * 26px));
       transition: opacity .8s ease-out, transform .8s cubic-bezier(.22,.9,.32,1.18);
@@ -417,9 +421,9 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       display: inline-block;
       padding: 5px 12px;
       border-radius: 30px;
-      background: ${_accentRgba(draft.primaryColorValue, 0.14)};
-      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.4)};
-      color: var(--accent);
+      background: ${_accentRgba(draft.accentDetailColorValue, 0.14)};
+      border: 1px solid ${_accentRgba(draft.accentDetailColorValue, 0.4)};
+      color: var(--accent2);
       font-family: ${_cssFontStack(draft.bodyFontFamily)};
       font-size: 12.5px;
       font-weight: 700;
@@ -445,7 +449,7 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.25)};
       text-align: right;
     }
-    .rule-item .rule-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent); }
+    .rule-item .rule-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent2); }
     .rule-item .rule-text {
       flex: 1;
       min-width: 0;
@@ -482,10 +486,10 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
     .slideshow-dots { display: flex; justify-content: center; gap: 3px; margin-top: 10px; }
     .slideshow-dot {
       width: 6px; height: 6px; border-radius: 3px;
-      background: ${_accentRgba(draft.primaryColorValue, 0.25)};
+      background: ${_accentRgba(draft.accentDetailColorValue, 0.25)};
       transition: width .3s ease, background .3s ease;
     }
-    .slideshow-dot.active { width: 18px; background: var(--accent); }
+    .slideshow-dot.active { width: 18px; background: var(--accent2); }
 
     /* -------- قسم F: معرض الصور + العداد التنازلي -------- */
     .gallery-grid {
@@ -526,10 +530,10 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
     .gallery-dots { display: flex; justify-content: center; gap: 3px; margin-top: 10px; }
     .gallery-dot {
       width: 6px; height: 6px; border-radius: 3px;
-      background: ${_accentRgba(draft.primaryColorValue, 0.25)};
+      background: ${_accentRgba(draft.accentDetailColorValue, 0.25)};
       transition: width .3s ease, background .3s ease;
     }
-    .gallery-dot.active { width: 18px; background: var(--accent); }
+    .gallery-dot.active { width: 18px; background: var(--accent2); }
     .section-shell > .gallery-wrap + .countdown { margin-top: 28px; }
 
     .countdown { width: 100%; text-align: center; }
@@ -549,8 +553,8 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       align-items: center;
       justify-content: center;
       border-radius: 14px;
-      background: ${_accentRgba(draft.primaryColorValue, 0.1)};
-      color: var(--accent);
+      background: ${_accentRgba(draft.accentDetailColorValue, 0.1)};
+      color: var(--accent2);
       font-family: ${_cssFontStack(draft.bodyFontFamily)};
       font-size: 20px;
       font-weight: 700;
