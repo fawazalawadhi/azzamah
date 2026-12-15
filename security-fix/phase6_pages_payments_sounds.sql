@@ -6,25 +6,24 @@
 --
 -- وش يسوي:
 --   1) صفحات الدعوات (مخزن invitations-html):
---      قبل: أي أحد (حتى بدون تسجيل دخول) يقدر يكتب فوق صفحة أي دعوة،
---      وما أحد يقدر يحذف صفحة. فالدعوة المحذوفة تبقى صفحتها شغّالة.
---      بعد: صفحة الدعوة يكتبها ويحذفها صاحبها بس (أو الأدمن)، وصفحات
---      معاينة القوالب (preview-...) للأدمن بس. القراءة تبقى للجميع.
---   2) الباقات والصلاحيات:
---      قبل: المستخدم يقدر يغيّر باقة دعوته بنفسه، ويقدر يغيّر صلاحية
---      حسابه لأدمن (لأن صلاحية "يعدّل صفه" ما كانت محددة بأعمدة).
---      بعد: الباقة وحالة الدفع والرقم المرجعي وصلاحية الحساب يغيّرها
---      الأدمن بس.
---   3) تأكيد الدفع: لما الأدمن يعطي الدعوة المحجوزة باقة مدفوعة، تتحول
+--      يشيل أي صلاحية كتابة قديمة على المخزن (لو باقي منها شي مفتوح)،
+--      ويخلي الرفع والتحديث والحذف لصاحب الدعوة على صفحته هو بس، والأدمن
+--      لأي صفحة. صفحات معاينة القوالب (preview-...) للأدمن بس.
+--      الجديد هنا: صاحب الدعوة يقدر يحذف صفحته، فلما يحذف دعوته من
+--      التطبيق يوقف رابطها عند الضيوف. القراءة تبقى للجميع.
+--   2) تأكيد الدفع: لما الأدمن يعطي الدعوة المحجوزة باقة مدفوعة، تتحول
 --      حالتها من "بانتظار الدفع" لـ "مفعّلة" تلقائياً (ويتصلّح الموجود).
---   4) دفتر التهاني: دالة تأكيد الحضور تقبل تهنئة قصيرة (حتى 300 حرف).
---   5) الأصوات الجاهزة: جدول audio_presets يعبّيه الأدمن من التطبيق.
+--   3) دفتر التهاني: دالة تأكيد الحضور تقبل تهنئة قصيرة (حتى 300 حرف).
+--   4) الأصوات الجاهزة: جدول audio_presets يعبّيه الأدمن من التطبيق.
 --      ملفاتها ما تنحذف مع حذف الدعوات.
---   6) حذف الدعوة من التطبيق يحذف ملفاتها الخاصة بس (مو المشتركة مع
+--   5) حذف الدعوة من التطبيق يحذف ملفاتها الخاصة بس (مو المشتركة مع
 --      قالب أو دعوة ثانية أو صوت جاهز).
 --
--- الترتيب: بعد phase2a/2b و phase5. التطبيق الجديد يشتغل قبل وبعد هذا
--- الملف، والتطبيق القديم يبقى يشتغل بعده.
+-- حماية الباقة وحالة الدفع وصلاحية الحساب موجودة من المرحلة 1، وهذا
+-- الملف ما يلمسها.
+--
+-- الترتيب: بعد phase1 و phase2a/2b و phase5. التطبيق الجديد يشتغل قبل
+-- وبعد هذا الملف، والتطبيق القديم يبقى يشتغل بعده.
 -- =====================================================================
 
 begin;
@@ -42,32 +41,7 @@ as $$
   select exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin');
 $$;
 
--- نوع المتصل من مفتاح الدخول: anon / authenticated / service_role، أو
--- null لما يكون من SQL Editor أو قاعدة البيانات نفسها.
-create or replace function public.azz_request_role()
-returns text
-language sql stable
-as $$
-  select coalesce(
-    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
-    nullif(current_setting('request.jwt.claim.role', true), '')
-  );
-$$;
-
--- مسموح يغيّر الأعمدة المحمية؟ الأدمن، أو الخادم (service_role)، أو
--- SQL Editor. المستخدم العادي والزائر لا.
-create or replace function public.azz_is_privileged()
-returns boolean
-language sql stable security definer
-set search_path = public
-as $$
-  select coalesce(public.azz_request_role(), '') not in ('anon', 'authenticated')
-      or public.azz_is_admin();
-$$;
-
 grant execute on function public.azz_is_admin() to anon, authenticated, service_role;
-grant execute on function public.azz_request_role() to anon, authenticated, service_role;
-grant execute on function public.azz_is_privileged() to anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------
 -- 1) صفحات الدعوات: الكتابة والحذف لصاحب الدعوة أو الأدمن بس
@@ -139,83 +113,7 @@ to authenticated
 using (bucket_id = 'invitations-html' and public.can_write_page_file(name));
 
 -- ---------------------------------------------------------------------
--- 2) الباقات والصلاحيات: يغيّرها الأدمن بس
--- ---------------------------------------------------------------------
-
-create or replace function public.azz_guard_invitation_columns()
-returns trigger
-language plpgsql
-set search_path = public
-as $$
-declare
-  n jsonb := to_jsonb(new);
-  o jsonb;
-begin
-  if public.azz_is_privileged() then
-    return new;
-  end if;
-
-  -- صفحات معاينة القوالب محجوزة للأدمن
-  if coalesce(n ->> 'slug', '') like 'preview-%' then
-    raise exception 'رابط الدعوة غير مسموح';
-  end if;
-
-  if tg_op = 'INSERT' then
-    -- دعوة جديدة تبدأ مجانية دايماً لحد ما الأدمن يأكد الدفع
-    if coalesce(n ->> 'plan_tier', 'free') <> 'free' then
-      raise exception 'ما تقدر تختار باقة مدفوعة بنفسك';
-    end if;
-    return new;
-  end if;
-
-  o := to_jsonb(old);
-  if (n -> 'plan_tier') is distinct from (o -> 'plan_tier')
-     or (n -> 'payment_status') is distinct from (o -> 'payment_status')
-     or (n -> 'reference_code') is distinct from (o -> 'reference_code') then
-    raise exception 'الباقة وحالة الدفع يغيّرها الأدمن بس';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists zz_azz_guard_invitation_columns on public.invitations;
-create trigger zz_azz_guard_invitation_columns
-  before insert or update on public.invitations
-  for each row execute function public.azz_guard_invitation_columns();
-
-create or replace function public.azz_guard_profile_columns()
-returns trigger
-language plpgsql
-set search_path = public
-as $$
-declare
-  n jsonb := to_jsonb(new);
-begin
-  if public.azz_is_privileged() then
-    return new;
-  end if;
-  if tg_op = 'INSERT' then
-    if coalesce(n ->> 'role', 'user') <> 'user'
-       or coalesce(n ->> 'plan_tier', 'free') <> 'free' then
-      raise exception 'غير مسموح';
-    end if;
-    return new;
-  end if;
-  if (n -> 'role') is distinct from (to_jsonb(old) -> 'role')
-     or (n -> 'plan_tier') is distinct from (to_jsonb(old) -> 'plan_tier') then
-    raise exception 'صلاحية الحساب يغيّرها الأدمن بس';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists zz_azz_guard_profile_columns on public.profiles;
-create trigger zz_azz_guard_profile_columns
-  before insert or update on public.profiles
-  for each row execute function public.azz_guard_profile_columns();
-
--- ---------------------------------------------------------------------
--- 3) تأكيد الدفع: باقة مدفوعة من الأدمن = الدعوة مفعّلة
+-- 2) تأكيد الدفع: باقة مدفوعة من الأدمن = الدعوة مفعّلة
 -- ---------------------------------------------------------------------
 
 create or replace function public.azz_activate_paid_invitation()
@@ -263,7 +161,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- 4) دفتر التهاني: تأكيد الحضور يقبل تهنئة (p_note)
+-- 3) دفتر التهاني: تأكيد الحضور يقبل تهنئة (p_note)
 -- ---------------------------------------------------------------------
 
 alter table public.rsvp_responses add column if not exists note text;
@@ -346,7 +244,7 @@ revoke all on function public.submit_rsvp(text, uuid, uuid, boolean, int, text, 
 grant execute on function public.submit_rsvp(text, uuid, uuid, boolean, int, text, text, text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
--- 5) الأصوات الجاهزة
+-- 4) الأصوات الجاهزة
 -- ---------------------------------------------------------------------
 
 create table if not exists public.audio_presets (
@@ -387,7 +285,7 @@ grant select on public.audio_presets to anon, authenticated;
 grant insert, update, delete on public.audio_presets to authenticated;
 
 -- ---------------------------------------------------------------------
--- 6) ملفات الدعوة الخاصة: ما تشمل الأصوات الجاهزة
+-- 5) ملفات الدعوة الخاصة: ما تشمل الأصوات الجاهزة
 -- ---------------------------------------------------------------------
 
 -- نفس دالة المرحلة 5 + استثناء روابط الأصوات الجاهزة (الحذف التلقائي
@@ -471,18 +369,13 @@ notify pgrst, 'reload schema';
 -- order by o.created_at;
 
 -- =====================================================================
--- تراجع (يرجع الوضع زي ما كان قبل هذا الملف، ما عدا عمود note وجدول
--- الأصوات اللي يبقون بدون ضرر):
+-- تراجع (يرجع صلاحيات الصفحات والتريغر زي ما كانت، وعمود note وجدول
+-- الأصوات يبقون بدون ضرر):
 -- =====================================================================
 -- begin;
 -- drop policy if exists "رفع صفحة الدعوة - صاحبها" on storage.objects;
 -- drop policy if exists "تحديث صفحة الدعوة - صاحبها" on storage.objects;
 -- drop policy if exists "حذف صفحة الدعوة - صاحبها" on storage.objects;
--- create policy "رفع - invitations-html" on storage.objects for insert to public
---   with check (bucket_id = 'invitations-html');
--- create policy "تحديث - invitations-html" on storage.objects for update to public
---   using (bucket_id = 'invitations-html');
--- drop trigger if exists zz_azz_guard_invitation_columns on public.invitations;
--- drop trigger if exists zz_azz_guard_profile_columns on public.profiles;
 -- drop trigger if exists zz_azz_activate_paid_invitation on public.invitations;
 -- commit;
+-- وبعدها شغّل قسم 4 من phase1_supabase.sql عشان ترجع صلاحيات الرفع والتحديث.
