@@ -8,6 +8,14 @@
     ],
     "rewrites": [
       {
+        "source": "/r",
+        "destination": "/r/index.html"
+      },
+      {
+        "source": "/r/**",
+        "destination": "/r/index.html"
+      },
+      {
         "source": "/g",
         "destination": "/g/index.html"
       },
@@ -110,6 +118,23 @@
           {
             "key": "Cache-Control",
             "value": "public, max-age=604800"
+          }
+        ]
+      },
+      {
+        "source": "/r/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          },
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex"
           }
         ]
       }
