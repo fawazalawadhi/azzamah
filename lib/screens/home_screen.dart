@@ -5,7 +5,7 @@ import '../providers/template_provider.dart';
 import '../theme/app_theme.dart';
 import 'auth/login_screen.dart';
 import 'design_screen.dart';
-import 'template_gallery_screen.dart';
+import 'main_shell.dart';
 
 /// نقطة دخول التطبيق الافتراضية (azzamah.com/app) - شاشة توجيه بسيطة فقط،
 /// بلا أي محتوى تسويقي (هذا محتوى الموقع الثابت azzamah.com بالكامل، ولا
@@ -71,7 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final templateId = widget.initialTemplateId;
     if (templateId == null) {
       context.read<TemplateProvider>().loadTemplates();
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const TemplateGalleryScreen()));
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainShell()));
       return;
     }
 
@@ -87,7 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
       // لم يُعثر على القالب (مثلاً رابط قديم أو ID غير صحيح) - نفتح المعرض
       // العادي بدل ما نعلّق المستخدم على شاشة فاضية.
       if (context.mounted) {
-        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const TemplateGalleryScreen()));
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainShell()));
       }
       return;
     }
@@ -110,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text(
               'عزّامة',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.blueDeep, letterSpacing: .5),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.mulberry, letterSpacing: .5),
             ),
             SizedBox(height: 20),
             CircularProgressIndicator(),

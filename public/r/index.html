@@ -9,61 +9,76 @@
 <title>ردود الضيوف | عزامة</title>
 <link rel="icon" href="/brand/azzamah-icon.svg" type="image/svg+xml">
 <style>
-  :root{--mulberry:#8E2A6B;--deep:#4A1238;--tint:#F4E8F0;--gold:#F2C35B;--gold2:#FFD37A;--page:#F8F5F7;--ink:#2A1B24;--muted:#7A6573;
-        --ok:#1E7D45;--okbg:#E6F4EA;--bad:#B3261E;--badbg:#FBE9EC}
+  @font-face{font-family:'Tajawal';src:url('/assets/fonts/Tajawal-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
+  @font-face{font-family:'Tajawal';src:url('/assets/fonts/Tajawal-Medium.ttf') format('truetype');font-weight:500;font-display:swap}
+  @font-face{font-family:'Tajawal';src:url('/assets/fonts/Tajawal-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+  @font-face{font-family:'Tajawal';src:url('/assets/fonts/Tajawal-ExtraBold.ttf') format('truetype');font-weight:800;font-display:swap}
+  :root{--mulberry:#8E2A6B;--deep:#4A1238;--tint:#F4E8F0;--gold:#F2C35B;--gold2:#FFD37A;--page:#F8F5F7;--ink:#2A1B24;--muted:#7A6573;--line:#ECE3E9;
+        --ok:#166534;--okbg:#E3F5EE;--bad:#B3261E;--badbg:#FDECEE}
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--page);color:var(--ink);-webkit-font-smoothing:antialiased}
-  header{background:linear-gradient(160deg,var(--mulberry),var(--deep));color:#fff;padding:18px 18px 54px;padding-top:calc(18px + env(safe-area-inset-top))}
-  .brand{display:flex;align-items:center;gap:8px;opacity:.9;font-weight:700}
-  .brand img{width:26px;height:26px}
-  header h1{margin:14px 0 2px;font-size:24px;word-break:break-word}
-  header p{margin:0;opacity:.8;font-size:14px}
-  .wrap{max-width:760px;margin:-38px auto 0;padding:0 14px 40px}
-  .card{background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(74,18,56,.12);padding:20px}
+  body{margin:0;font-family:'Tajawal',system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--page);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5}
+  header{max-width:760px;margin:0 auto;padding:14px 14px 0;padding-top:calc(14px + env(safe-area-inset-top))}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;color:var(--mulberry)}
+  .brand img{width:34px;height:34px;border-radius:9px}
+  .hero{position:relative;overflow:hidden;margin-top:14px;background:var(--deep);color:#fff;border-radius:24px;padding:20px 18px}
+  .hero::before{content:"";position:absolute;inset-inline-end:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:rgba(142,42,107,.6)}
+  .hero h1{position:relative;margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.35;word-break:break-word}
+  .hero p{position:relative;margin:0;opacity:.85;font-size:13.5px}
+  .wrap{max-width:760px;margin:16px auto 0;padding:0 14px 40px}
+  .card{background:#fff;border-radius:20px;box-shadow:0 4px 16px rgba(74,18,56,.07);padding:20px}
   .pin{max-width:380px;margin:0 auto;text-align:center}
-  .pin h2{margin:0 0 6px;color:var(--deep)}
+  .pin .key{width:68px;height:68px;margin:4px auto 12px;border-radius:22px;background:var(--tint);color:var(--mulberry);display:flex;align-items:center;justify-content:center}
+  .pin h2{margin:0 0 6px;color:var(--deep);font-weight:800}
   .pin p{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.7}
-  .pin input{width:200px;height:60px;border-radius:16px;border:2px solid var(--tint);text-align:center;font-size:30px;letter-spacing:12px;direction:ltr;outline:none;font-family:inherit}
-  .pin input:focus{border-color:var(--mulberry)}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:46px;padding:0 20px;border:none;border-radius:999px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;
-       background:linear-gradient(135deg,var(--mulberry),var(--deep));color:#fff}
+  .pin input{width:210px;height:62px;border-radius:18px;border:2px solid var(--line);background:var(--page);text-align:center;font-size:30px;font-weight:800;letter-spacing:12px;direction:ltr;outline:none;font-family:inherit;color:var(--deep)}
+  .pin input:focus{border-color:var(--mulberry);background:#fff}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 20px;border:none;border-radius:999px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;
+       background:var(--mulberry);color:#fff}
+  .btn.gold{background:var(--gold2);color:#2b1a12}
   .btn.light{background:var(--tint);color:var(--mulberry)}
   .btn:disabled{opacity:.5;cursor:default}
+  .btn:focus-visible,.tab:focus-visible,.tools input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   .pin .btn{width:100%;margin-top:14px}
   .msg{min-height:22px;margin-top:10px;font-size:14px}
   .msg.err{color:var(--bad)}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .stat{background:#fff;border-radius:18px;padding:14px 10px;text-align:center;box-shadow:0 8px 30px rgba(74,18,56,.1)}
-  .stat b{display:block;font-size:28px;color:var(--deep)}
-  .stat span{font-size:13px;color:var(--muted)}
-  .stat.ok b{color:var(--ok)} .stat.bad b{color:var(--bad)}
-  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 10px}
-  .tools input{flex:1;min-width:160px;height:44px;border-radius:999px;border:2px solid var(--tint);padding:0 16px;font:inherit;outline:none;background:#fff}
-  .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
-  .tab{border:none;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;background:#fff;color:var(--muted);cursor:pointer;box-shadow:0 2px 8px rgba(74,18,56,.08)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{border-radius:18px;padding:14px 8px;text-align:center;background:var(--tint)}
+  .stat b{display:block;font-size:26px;font-weight:800;color:var(--mulberry);line-height:1.2}
+  .stat span{font-size:12.5px;font-weight:700;color:var(--mulberry)}
+  .stat.ok{background:var(--okbg)} .stat.ok b,.stat.ok span{color:var(--ok)}
+  .stat.bad{background:var(--badbg)} .stat.bad b,.stat.bad span{color:var(--bad)}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 12px}
+  .tools input{flex:1;min-width:160px;height:46px;border-radius:999px;border:0;box-shadow:0 2px 10px rgba(74,18,56,.06);padding:0 16px;font:inherit;outline:none;background:#fff}
+  .tabs{display:flex;gap:4px;margin-bottom:12px;background:#fff;border-radius:999px;padding:4px;box-shadow:0 2px 10px rgba(74,18,56,.06)}
+  .tab{flex:1;border:none;border-radius:999px;min-height:40px;padding:0 12px;font:inherit;font-weight:700;font-size:14px;background:none;color:var(--muted);cursor:pointer}
   .tab.on{background:var(--mulberry);color:#fff}
-  .list{display:grid;gap:8px}
-  .item{background:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 2px 10px rgba(74,18,56,.06)}
-  .item .av{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--tint);color:var(--mulberry)}
+  .list{display:grid;gap:0;background:#fff;border-radius:20px;box-shadow:0 4px 16px rgba(74,18,56,.07);padding:4px 14px}
+  .list:empty{display:none}
+  .item{padding:12px 0;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:0}
+  .item .av{flex:none;width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--tint);color:var(--mulberry)}
   .item .main{flex:1;min-width:0}
   .item b{display:block;font-size:15px;word-break:break-word}
   .item small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
-  .item small a{color:var(--mulberry);text-decoration:none;direction:ltr;unicode-bidi:embed}
-  .item .note{font-size:13px;color:var(--ink);margin-top:4px;background:var(--page);border-radius:10px;padding:6px 10px;word-break:break-word}
+  .item small a{color:var(--mulberry);text-decoration:none;direction:ltr;unicode-bidi:embed;font-weight:700}
+  .item .note{font-size:13px;color:var(--ink);margin-top:6px;background:var(--page);border-radius:10px;padding:6px 10px;word-break:break-word}
   .tag{flex:none;font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
   .tag.ok{background:var(--okbg);color:var(--ok)} .tag.bad{background:var(--badbg);color:var(--bad)}
   .empty{text-align:center;color:var(--muted);padding:30px 10px}
   .info{font-size:13px;color:var(--muted);margin:10px 4px 0;line-height:1.7}
   .spinner{width:36px;height:36px;border-radius:50%;border:4px solid var(--tint);border-top-color:var(--mulberry);margin:10px auto;animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
   [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="/brand/azzamah-icon.svg" alt=""><span>عزامة</span></div>
-  <h1 id="title">ردود الضيوف</h1>
-  <p id="subtitle">صفحة خاصة بصاحب الدعوة</p>
+  <div class="brand"><img src="/brand/azzamah-icon.svg" alt=""><span>عزّامة</span></div>
+  <div class="hero">
+    <h1 id="title">ردود الضيوف</h1>
+    <p id="subtitle">صفحة خاصة بصاحب الدعوة</p>
+  </div>
 </header>
 
 <div class="wrap">
@@ -75,6 +90,7 @@
 
   <section class="card" id="pinView" hidden>
     <form class="pin" id="pinForm" autocomplete="off">
+      <div class="key" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></div>
       <h2>اكتب الرمز</h2>
       <p>الرمز من 4 أرقام، وصلك مع الرابط.</p>
       <input id="pinInput" inputmode="numeric" pattern="[0-9]*" maxlength="4" aria-label="الرمز">
@@ -91,7 +107,7 @@
     </div>
     <div class="tools">
       <input type="search" id="q" placeholder="ابحث بالاسم أو الرقم" aria-label="بحث">
-      <button class="btn" type="button" id="exportBtn">تحميل Excel</button>
+      <button class="btn gold" type="button" id="exportBtn">تحميل Excel</button>
       <button class="btn light" type="button" id="refreshBtn">تحديث</button>
     </div>
     <div class="tabs">

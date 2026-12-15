@@ -10,8 +10,10 @@ import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
 import '../widgets/smart_image.dart';
 import '../widgets/account_sidebar.dart';
+import '../widgets/brand_ui.dart';
 import 'auth/login_screen.dart';
 import 'design_screen.dart';
+import 'main_shell.dart';
 import 'manual_payment_screen.dart';
 import 'my_invitations_screen.dart';
 
@@ -63,46 +65,46 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
       // homescreen.jpg، وكروت بيضاء فوقها.
       backgroundColor: AppColors.pageBg,
       appBar: AppBar(
-        toolbarHeight: 64,
+        toolbarHeight: 72,
         backgroundColor: AppColors.pageBg,
         elevation: 0,
         scrolledUnderElevation: 0,
         foregroundColor: AppColors.mulberryDeep,
-        title: const Text('اختر قالبك', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: TextButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const MyInvitationsScreen()),
-                );
-              },
-              icon: const Icon(Icons.mail_outline_rounded, size: 20),
-              label: const Text('دعواتي'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.mulberry,
-                backgroundColor: AppColors.mulberryTint,
-                minimumSize: const Size(44, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                shape: const StadiumBorder(),
-                textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 13.5),
+        automaticallyImplyLeading: false,
+        titleSpacing: 14,
+        // الرأس الموحّد: زر القائمة، الشعار، وزر "دعواتي".
+        title: Row(
+          children: [
+            Builder(
+              builder: (ctx) => RoundIconButton(
+                icon: Icons.menu_rounded,
+                tooltip: 'القائمة',
+                onPressed: () => Scaffold.of(ctx).openDrawer(),
               ),
             ),
-          ),
-        ],
-        bottom: TabBar(
+            const SizedBox(width: 12),
+            const Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: BrandTitle())),
+            TintPillButton(
+              icon: Icons.mail_outline_rounded,
+              label: 'دعواتي',
+              onPressed: () {
+                // داخل الهيكل الرئيسي: نبدّل للتبويب. لو المعرض مفتوح لحاله: نفتح الصفحة.
+                final shell = MainShell.of(context);
+                if (shell != null) {
+                  shell.showInvitations();
+                } else {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MyInvitationsScreen()),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
+        bottom: PillTabBar(
           controller: _tabController,
-          indicatorColor: AppColors.mulberry,
-          indicatorWeight: 3,
-          indicatorSize: TabBarIndicatorSize.label,
-          dividerColor: Colors.transparent,
-          labelColor: AppColors.mulberryDeep,
-          unselectedLabelColor: const Color(0xFF8A8392),
-          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-          tabs: const [Tab(text: 'القوالب العامة'), Tab(text: 'قوالبي الخاصة')],
+          labels: const ['القوالب العامة', 'قوالبي الخاصة'],
         ),
       ),
       // الشريط الجانبي (معلومات الحساب) متاح دايماً بغض النظر عن حالة الدخول

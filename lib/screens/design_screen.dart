@@ -25,6 +25,7 @@ import '../services/pending_upload_cache.dart';
 import '../services/storage_service.dart';
 import '../providers/design_provider.dart';
 import '../widgets/shimmer_gold_button.dart';
+import '../widgets/brand_ui.dart';
 import '../widgets/audio_preset_picker.dart';
 import '../providers/template_provider.dart';
 import '../theme/app_fonts.dart';
@@ -36,7 +37,6 @@ import '../widgets/live_preview.dart';
 import '../widgets/overlay_elements_layer.dart';
 import 'auth/login_screen.dart';
 import 'manual_payment_screen.dart';
-import 'rsvp_responses_screen.dart';
 
 const _fallingPresetEmojis = ['🌹', '🌸', '❤️', '✨', '🎉', '❄️', '🕊️'];
 
@@ -404,6 +404,15 @@ class _DesignScreenState extends State<DesignScreen> {
     try {
       slug = await design.publish(ownerUserId: userId);
       messenger.hideCurrentSnackBar();
+      // للأدمن فقط: حفظ "لمن هذا التصميم" (اسم العميل) بعد النشر.
+      if (context.mounted && context.read<AuthProvider>().isAdmin) {
+        final saved = await design.saveClientName();
+        if (!saved && design.clientName != null && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('انتشرت الدعوة، بس اسم العميل ما انحفظ. شغّل ملف phase8_client_name.sql في Supabase أول.'),
+          ));
+        }
+      }
     } catch (e) {
       messenger.hideCurrentSnackBar();
       if (context.mounted) {
@@ -501,12 +510,8 @@ class _DesignScreenState extends State<DesignScreen> {
           Container(
             width: double.infinity,
             height: double.infinity,
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('assets/images/homescreen.jpg'),
-                fit: BoxFit.cover,
-              ),
-            ),
+            // نفس خلفية الرئيسية الفاتحة (الهوية الموحّدة) بدل صورة homescreen.jpg
+            color: AppColors.pageBg,
             child: isWide
                 ? Row(
               children: [
@@ -522,14 +527,10 @@ class _DesignScreenState extends State<DesignScreen> {
             top: 12,
             right: 12,
             child: SafeArea(
-              child: Material(
-                color: Colors.black45,
-                shape: const CircleBorder(),
-                child: IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white),
-                  tooltip: 'رجوع',
-                  onPressed: () => Navigator.maybePop(context),
-                ),
+              child: RoundIconButton(
+                icon: Icons.close_rounded,
+                tooltip: 'رجوع',
+                onPressed: () => Navigator.maybePop(context),
               ),
             ),
           ),
@@ -756,557 +757,774 @@ class _ControlsPanel extends StatelessWidget {
     required this.onPublish,
   });
 
+  static const _tabLabels = ['المحتوى', 'المظهر', 'الوسائط', 'الضيوف', 'الأقسام', 'النشر'];
+  static const _tabIcons = [
+    Icons.article_outlined,
+    Icons.palette_outlined,
+    Icons.image_outlined,
+    Icons.groups_outlined,
+    Icons.view_agenda_outlined,
+    Icons.send_outlined,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final design = context.read<DesignProvider>();
     final draft = context.watch<DesignProvider>().draft;
     final isWide = MediaQuery.of(context).size.width > 900;
 
-    final contentChildren = _contentSection(context, design, draft);
-    final mediaChildren = _mediaSection(context, design, draft);
-    final sectionsChildren = _sectionsSection(design, draft);
-    final publishChildren = _publishSection(context, draft);
+    final tabs = <List<Widget>>[
+      _contentTab(context, design, draft),
+      _appearanceTab(context, design, draft),
+      _mediaTab(context, design, draft),
+      _guestsTab(context, design, draft),
+      _sectionsTab(design, draft),
+      _publishTab(context, draft),
+    ];
 
-    if (isWide) {
-      // شاشة عريضة: نفس القائمة الطويلة الواحدة كما كانت (مساحة كافية أصلاً)
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: ListView(
-          shrinkWrap: true,
-          children: [...contentChildren, ...mediaChildren, ...sectionsChildren, ...publishChildren],
-        ),
-      );
-    }
+    Widget tabList(List<Widget> children) => ListView(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 32),
+          children: children,
+        );
 
-    // شاشة ضيقة (جوال): تبويبات بدل قائمة طويلة وحدة يصعب التنقل فيها
+    // نفس التبويبات الست على الجوال والشاشة العريضة، عشان الشكل يكون واحد.
     return DefaultTabController(
-      length: 4,
-      child: Column(
-        children: [
-          const Material(
-            color: Colors.transparent,
-            child: TabBar(
-              isScrollable: true,
-              labelColor: AppColors.blueDeep,
-              tabs: [
-                Tab(text: 'المحتوى'),
-                Tab(text: 'الوسائط'),
-                Tab(text: 'الأقسام'),
-                Tab(text: 'النشر'),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: MediaQuery.of(context).size.height * 0.75,
-            child: TabBarView(
+      length: _tabLabels.length,
+      child: Builder(
+        builder: (context) {
+          final controller = DefaultTabController.of(context);
+          final bar = PillTabBar(controller: controller, labels: _tabLabels, icons: _tabIcons, scrollable: true);
+          final views = TabBarView(controller: controller, children: [for (final t in tabs) tabList(t)]);
+          if (isWide) {
+            return Column(
               children: [
-                ListView(padding: const EdgeInsets.all(20), children: contentChildren),
-                ListView(padding: const EdgeInsets.all(20), children: mediaChildren),
-                ListView(padding: const EdgeInsets.all(20), children: sectionsChildren),
-                ListView(padding: const EdgeInsets.all(20), children: publishChildren),
+                const SizedBox(height: 12),
+                bar,
+                Expanded(child: views),
               ],
-            ),
-          ),
-        ],
+            );
+          }
+          return Column(
+            children: [
+              bar,
+              SizedBox(height: MediaQuery.of(context).size.height * 0.75, child: views),
+            ],
+          );
+        },
       ),
     );
   }
 
-  /// تبويب "المحتوى": كل النصوص والمعلومات (العنوان، الأهل، الموقع،
-  /// الهدايا، واتساب، RSVP...)
-  List<Widget> _contentSection(BuildContext context, DesignProvider design, InvitationDraft draft) {
+  /// تبويب "المحتوى": النصوص والمعلومات، مقسّمة لبطاقات بأسماء واضحة.
+  List<Widget> _contentTab(BuildContext context, DesignProvider design, InvitationDraft draft) {
     return [
-      const Text('نوع المناسبة', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        children: EventCategory.values.map((cat) {
-          return ChoiceChip(label: Text(cat.arabicLabel), selected: draft.category == cat, onSelected: (_) => design.setCategory(cat));
-        }).toList(),
-      ),
-      const SizedBox(height: 10),
-      _SuggestionChips(
-        suggestions: ContentSuggestions.tipsFor(draft.category),
-        icon: Icons.lightbulb_outline,
-        onTap: (_) {}, // نصائح فقط للعرض، بدون تعبئة تلقائية
-        selectable: false,
-      ),
-      const SizedBox(height: 20),
-      if (draft.titleDesignFontFamily != null && draft.titleDesignChar != null)
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.black12),
-            borderRadius: BorderRadius.circular(12),
-            color: Colors.white,
+      SettingsCard(
+        icon: Icons.sell_outlined,
+        title: 'نوع المناسبة',
+        subtitle: draft.category.arabicLabel,
+        initiallyExpanded: true,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: EventCategory.values.map((cat) {
+              return ChoiceChip(label: Text(cat.arabicLabel), selected: draft.category == cat, onSelected: (_) => design.setCategory(cat));
+            }).toList(),
           ),
-          child: Column(
-            children: [
-              Text(
-                draft.titleDesignChar!,
-                style: TextStyle(fontFamily: draft.titleDesignFontFamily, fontSize: draft.titleDesignFontSize),
+          const SizedBox(height: 10),
+          _SuggestionChips(
+            suggestions: ContentSuggestions.tipsFor(draft.category),
+            icon: Icons.lightbulb_outline,
+            onTap: (_) {}, // نصائح فقط للعرض، بدون تعبئة تلقائية
+            selectable: false,
+          ),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.title_rounded,
+        title: 'الغلاف',
+        subtitle: 'الاسم اللي يظهر على الغلاف',
+        children: [
+          if (draft.titleDesignFontFamily != null && draft.titleDesignChar != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.mulberryTint, width: 1.5),
+                borderRadius: BorderRadius.circular(14),
+                color: Colors.white,
               ),
-              const SizedBox(height: 12),
-              Row(
+              child: Column(
                 children: [
-                  const Icon(Icons.text_decrease_rounded, size: 18, color: Colors.grey),
-                  Expanded(
-                    child: Slider(
-                      value: draft.titleDesignFontSize.clamp(50.0, 120.0),
-                      min: 50,
-                      max: 120,
-                      divisions: 40,
-                      label: draft.titleDesignFontSize.round().toString(),
-                      onChanged: design.setTitleDesignFontSize,
-                    ),
+                  Text(
+                    draft.titleDesignChar!,
+                    style: TextStyle(fontFamily: draft.titleDesignFontFamily, fontSize: draft.titleDesignFontSize),
                   ),
-                  const Icon(Icons.text_increase_rounded, size: 18, color: Colors.grey),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Icon(Icons.text_decrease_rounded, size: 18, color: Colors.grey),
+                      Expanded(
+                        child: Slider(
+                          value: draft.titleDesignFontSize.clamp(50.0, 120.0),
+                          min: 50,
+                          max: 120,
+                          divisions: 40,
+                          label: draft.titleDesignFontSize.round().toString(),
+                          onChanged: design.setTitleDesignFontSize,
+                        ),
+                      ),
+                      const Icon(Icons.text_increase_rounded, size: 18, color: Colors.grey),
+                    ],
+                  ),
+                  Text('حجم التصميم: ${draft.titleDesignFontSize.round()}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: design.clearTitleDesign,
+                    icon: const Icon(Icons.close, size: 18, color: Colors.redAccent),
+                    label: const Text('إزالة التصميم والرجوع للكتابة اليدوية', style: TextStyle(color: Colors.redAccent)),
+                  ),
                 ],
               ),
-              Text('حجم التصميم: ${draft.titleDesignFontSize.round()}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-              const SizedBox(height: 6),
-              TextButton.icon(
-                onPressed: design.clearTitleDesign,
-                icon: const Icon(Icons.close, size: 18, color: Colors.redAccent),
-                label: const Text('إزالة التصميم والرجوع للكتابة اليدوية', style: TextStyle(color: Colors.redAccent)),
+            )
+          else
+            TextField(
+              controller: titleController,
+              decoration: const InputDecoration(labelText: 'الاسم / العنوان الرئيسي (يظهر على الغلاف)'),
+              onChanged: design.setTitleText,
+            ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => showTitleDesignPicker(context, design),
+            icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+            label: const Text('اختر تصميم للعنوان'),
+          ),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.notes_rounded,
+        title: 'الترحيب والأسماء',
+        subtitle: 'الشعر، يتشرف، أسماء الأهل، نص الحضور',
+        children: [
+          TextField(
+            controller: welcomeNoteController,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'شعر / آية / عبارة (اختياري)'),
+            onChanged: design.setWelcomeNoteText,
+          ),
+          _FontSizeSlider(size: draft.welcomeNoteFontSize, min: 12, max: 30, onChanged: design.setWelcomeNoteFontSize),
+          const SizedBox(height: 8),
+          _TextAlignPicker(
+            value: draft.welcomeNoteAlign,
+            onChanged: design.setWelcomeNoteAlign,
+          ),
+          const SizedBox(height: 8),
+          _SuggestionChips(
+            suggestions: ContentSuggestions.welcomeNotesFor(draft.category),
+            icon: Icons.auto_awesome_outlined,
+            onTap: (text) {
+              welcomeNoteController.text = text;
+              design.setWelcomeNoteText(text);
+            },
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: hostIntroController,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'نص "يتشرف" (اختياري - مثال: يتشرف عائلة فلان بدعوتكم)'),
+            onChanged: design.setHostIntroText,
+          ),
+          _FontSizeSlider(size: draft.hostIntroFontSize, min: 12, max: 26, onChanged: design.setHostIntroFontSize),
+          const SizedBox(height: 16),
+          TextField(controller: familyLine1Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الأول (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine1),
+          _FontSizeSlider(size: draft.hostFamilyLine1FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine1FontSize),
+          const SizedBox(height: 12),
+          TextField(controller: familyLine2Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الثاني (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine2),
+          _FontSizeSlider(size: draft.hostFamilyLine2FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine2FontSize),
+          const SizedBox(height: 16),
+          TextField(
+            controller: attendanceNoteController,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'نص حضور الحفل (اختياري - مثال: يسعدنا حضوركم)'),
+            onChanged: design.setAttendanceNoteText,
+          ),
+          _FontSizeSlider(size: draft.attendanceNoteFontSize, min: 12, max: 24, onChanged: design.setAttendanceNoteFontSize),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.favorite_border_rounded,
+        title: 'صاحب المناسبة',
+        subtitle: 'الأسماء البارزة ونص تحتها',
+        children: [
+          Text('مثال: "محمد & فاطمة" - يظهر بارزاً بقسم مستقل', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: closingNamesController,
+            decoration: const InputDecoration(labelText: 'اسم العروس والعريس / صاحب المناسبة'),
+            onChanged: design.setClosingNamesText,
+          ),
+          _FontSizeSlider(size: draft.closingNamesFontSize, min: 16, max: 38, onChanged: design.setClosingNamesFontSize),
+          const SizedBox(height: 12),
+          TextField(
+            controller: extraNoteController,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'نص إضافي (اختياري)'),
+            onChanged: design.setExtraNoteText,
+          ),
+          _FontSizeSlider(size: draft.extraNoteFontSize, min: 12, max: 26, onChanged: design.setExtraNoteFontSize),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.place_outlined,
+        title: 'الموعد والقاعة',
+        subtitle: 'القاعة، الخريطة، التاريخ',
+        children: [
+          TextField(
+            controller: venueNoteController,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'نص تعريفي قصير (اختياري)'),
+            onChanged: design.setVenueSectionNoteText,
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: locationController, decoration: const InputDecoration(labelText: 'اسم الموقع / القاعة'), onChanged: design.setLocationText),
+          const SizedBox(height: 14),
+          TextField(controller: mapUrlController, decoration: const InputDecoration(labelText: 'رابط خرائط جوجل (اختياري)'), onChanged: design.setLocationMapUrl),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: onPickDateTime,
+            icon: const Icon(Icons.calendar_today_outlined),
+            label: Text(draft.eventDate == null ? 'اختر التاريخ والوقت' : DateFormat('EEEE d MMMM y - h:mm a', 'ar').format(draft.eventDate!)),
+          ),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.checklist_rounded,
+        title: 'البرنامج والقواعد',
+        subtitle: 'قواعد الحفل وبرنامجه بالوقت',
+        children: [
+          _RulesEditor(design: design, draft: draft),
+          const SizedBox(height: 20),
+          _ProgramTimelineEditor(design: design, draft: draft),
+        ],
+      ),
+    ];
+  }
+
+  /// تبويب "المظهر": الثيمات، الألوان، صورة الخلفية، الخطوط، التأثير المتساقط.
+  List<Widget> _appearanceTab(BuildContext context, DesignProvider design, InvitationDraft draft) {
+    return [
+      SettingsCard(
+        icon: Icons.style_outlined,
+        title: 'ثيمات جاهزة',
+        subtitle: 'مجموعة ألوان بضغطة، أو خصّص بنفسك تحت',
+        initiallyExpanded: true,
+        children: [
+          SizedBox(
+            height: 68,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: themePresets.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 14),
+              itemBuilder: (context, i) {
+                final preset = themePresets[i];
+                return GestureDetector(
+                  onTap: () => design.applyThemePreset(preset),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _PresetSwatchDot(color: preset.primary),
+                          const SizedBox(width: 3),
+                          _PresetSwatchDot(color: preset.secondary),
+                          const SizedBox(width: 3),
+                          _PresetSwatchDot(color: preset.background, bordered: true),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(preset.name, style: const TextStyle(fontSize: 10)),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.color_lens_outlined,
+        title: 'الألوان',
+        subtitle: 'اضغط أي لون لتغييره',
+        children: [
+          Wrap(
+            spacing: 14,
+            runSpacing: 10,
+            children: [
+              _LabeledColorDot(
+                label: 'أساسي',
+                color: Color(draft.primaryColorValue),
+                onTap: () => _pickColor(context, 'اللون الأساسي', Color(draft.primaryColorValue), design.setPrimaryColor),
+              ),
+              _LabeledColorDot(
+                label: 'ثانوي',
+                color: Color(draft.secondaryColorValue),
+                onTap: () => _pickColor(context, 'اللون الثانوي', Color(draft.secondaryColorValue), design.setSecondaryColor),
+              ),
+              _LabeledColorDot(
+                label: 'خلفية',
+                color: Color(draft.backgroundColorValue),
+                onTap: () => _pickColor(context, 'لون الخلفية', Color(draft.backgroundColorValue), design.setBackgroundColor),
+              ),
+              _LabeledColorDot(
+                label: 'النص',
+                color: Color(draft.textColorValue),
+                onTap: () => _pickColor(context, 'لون النص', Color(draft.textColorValue), design.setTextColor),
+              ),
+              _LabeledColorDot(
+                label: 'النص الصغير',
+                color: Color(draft.mutedTextColorValue),
+                onTap: () => _pickColor(context, 'لون النص الصغير', Color(draft.mutedTextColorValue), design.setMutedTextColor),
               ),
             ],
           ),
-        )
-      else
-        TextField(
-          controller: titleController,
-          decoration: const InputDecoration(labelText: 'الاسم / العنوان الرئيسي (يظهر على الغلاف)'),
-          onChanged: design.setTitleText,
-        ),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: () => showTitleDesignPicker(context, design),
-        icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-        label: const Text('اختر تصميم للعنوان'),
-      ),
-      const SizedBox(height: 20),
-      const Text('القسم الأول: الترحيب والأسماء', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      TextField(
-        controller: welcomeNoteController,
-        maxLines: 3,
-        decoration: const InputDecoration(labelText: 'شعر / آية / عبارة (اختياري)'),
-        onChanged: design.setWelcomeNoteText,
-      ),
-      _FontSizeSlider(size: draft.welcomeNoteFontSize, min: 12, max: 30, onChanged: design.setWelcomeNoteFontSize),
-      const SizedBox(height: 8),
-      _TextAlignPicker(
-        value: draft.welcomeNoteAlign,
-        onChanged: design.setWelcomeNoteAlign,
-      ),
-      const SizedBox(height: 8),
-      _SuggestionChips(
-        suggestions: ContentSuggestions.welcomeNotesFor(draft.category),
-        icon: Icons.auto_awesome_outlined,
-        onTap: (text) {
-          welcomeNoteController.text = text;
-          design.setWelcomeNoteText(text);
-        },
-      ),
-      const SizedBox(height: 20),
-      TextField(
-        controller: hostIntroController,
-        maxLines: 2,
-        decoration: const InputDecoration(labelText: 'نص "يتشرف" (اختياري - مثال: يتشرف عائلة فلان بدعوتكم)'),
-        onChanged: design.setHostIntroText,
-      ),
-      _FontSizeSlider(size: draft.hostIntroFontSize, min: 12, max: 26, onChanged: design.setHostIntroFontSize),
-      const SizedBox(height: 20),
-      TextField(controller: familyLine1Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الأول (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine1),
-      _FontSizeSlider(size: draft.hostFamilyLine1FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine1FontSize),
-      const SizedBox(height: 12),
-      TextField(controller: familyLine2Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الثاني (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine2),
-      _FontSizeSlider(size: draft.hostFamilyLine2FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine2FontSize),
-      const SizedBox(height: 20),
-      TextField(
-        controller: attendanceNoteController,
-        maxLines: 2,
-        decoration: const InputDecoration(labelText: 'نص حضور الحفل (اختياري - مثال: يسعدنا حضوركم)'),
-        onChanged: design.setAttendanceNoteText,
-      ),
-      _FontSizeSlider(size: draft.attendanceNoteFontSize, min: 12, max: 24, onChanged: design.setAttendanceNoteFontSize),
-      const SizedBox(height: 28),
-      const Text('القسم الثاني: اسم/أسماء صاحب المناسبة', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 4),
-      Text('مثال: "محمد & فاطمة" - يظهر بارزاً بقسم مستقل', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-      const SizedBox(height: 10),
-      TextField(
-        controller: closingNamesController,
-        decoration: const InputDecoration(labelText: 'اسم العروس والعريس / صاحب المناسبة'),
-        onChanged: design.setClosingNamesText,
-      ),
-      _FontSizeSlider(size: draft.closingNamesFontSize, min: 16, max: 38, onChanged: design.setClosingNamesFontSize),
-      const SizedBox(height: 12),
-      TextField(
-        controller: extraNoteController,
-        maxLines: 3,
-        decoration: const InputDecoration(labelText: 'نص إضافي (اختياري)'),
-        onChanged: design.setExtraNoteText,
-      ),
-      _FontSizeSlider(size: draft.extraNoteFontSize, min: 12, max: 26, onChanged: design.setExtraNoteFontSize),
-      const SizedBox(height: 28),
-      const Text('القسم الثالث: الموعد والقاعة', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      TextField(
-        controller: venueNoteController,
-        maxLines: 2,
-        decoration: const InputDecoration(labelText: 'نص تعريفي قصير (اختياري)'),
-        onChanged: design.setVenueSectionNoteText,
-      ),
-      const SizedBox(height: 12),
-      TextField(controller: locationController, decoration: const InputDecoration(labelText: 'اسم الموقع / القاعة'), onChanged: design.setLocationText),
-      const SizedBox(height: 14),
-      TextField(controller: mapUrlController, decoration: const InputDecoration(labelText: 'رابط خرائط جوجل (اختياري)'), onChanged: design.setLocationMapUrl),
-      const SizedBox(height: 14),
-      OutlinedButton.icon(
-        onPressed: onPickDateTime,
-        icon: const Icon(Icons.calendar_today_outlined),
-        label: Text(draft.eventDate == null ? 'اختر التاريخ والوقت' : DateFormat('EEEE d MMMM y - h:mm a', 'ar').format(draft.eventDate!)),
-      ),
-      const SizedBox(height: 28),
-      const Text('القسم الرابع: برنامج الحفل وقواعده', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      _RulesEditor(design: design, draft: draft),
-      const SizedBox(height: 20),
-      _ProgramTimelineEditor(design: design, draft: draft),
-      const SizedBox(height: 20),
-      if (!design.planLimits.allowGifts) ...[
-        PlanLockNotice(
-          compact: true,
-          referenceCode: design.referenceCode,
-          message: 'حسابات الهدايا غير متاحة بباقتك الحالية',
-        ),
-        const SizedBox(height: 8),
-      ],
-      TextField(
-        controller: giftsController,
-        enabled: design.planLimits.allowGifts,
-        maxLines: 3,
-        decoration: const InputDecoration(labelText: 'حسابات الهدايا (آيبان / STC Pay / رقم حساب)'),
-        onChanged: design.planLimits.allowGifts ? design.setGiftAccountsText : null,
-      ),
-      const SizedBox(height: 20),
-      TextField(
-        controller: whatsappController,
-        keyboardType: TextInputType.phone,
-        decoration: const InputDecoration(labelText: 'رقم واتساب للتواصل (بصيغة دولية، مثال: 9665xxxxxxx)'),
-        onChanged: design.setWhatsappNumber,
-      ),
-      const SizedBox(height: 20),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        value: draft.rsvpAllowGuestCount,
-        onChanged: design.setRsvpAllowGuestCount,
-        title: const Text('السماح بتحديد عدد المرافقين في RSVP'),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        value: draft.rsvpAllowWish,
-        onChanged: design.setRsvpAllowWish,
-        title: const Text('دفتر التهاني'),
-        subtitle: const Text('خانة اختيارية يكتب فيها الضيف تهنئة قصيرة مع رده، وتظهر لك في ردود الحضور'),
-      ),
-      TextField(
-        controller: rsvpNoteController,
-        decoration: const InputDecoration(
-          labelText: 'رسالة ترحيب أو شكر للضيف (اختياري)',
-          hintText: 'مثال: يسعدنا حضوركم لمشاركتنا أجمل لحظاتنا',
-          helperText: 'تظهر فوق زر تأكيد الحضور مباشرة',
-        ),
-        onChanged: design.setRsvpNote,
-      ),
-      const SizedBox(height: 8),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        value: draft.showPdfButton,
-        onChanged: design.planLimits.allowPdf ? design.setShowPdfButton : (_) => _showPlanLockDialog(context, design, body: 'تحميل/طباعة PDF غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
-        title: const Text('إظهار زر "تحميل/طباعة PDF" فوق الدعوة'),
-        subtitle: Text(
-          design.planLimits.allowPdf ? 'يظهر لك وللضيف على حد سواء' : 'غير متاح بباقتك الحالية - اضغط لمعرفة التفاصيل',
-          style: TextStyle(fontSize: 12, color: design.planLimits.allowPdf ? null : AppColors.pinkDeep),
-        ),
-      ),
-    ];
-  }
-
-  /// تبويب "الوسائط": صور، فيديو، ألوان، خطوط، تأثيرات، صوت، معرض الصور
-  List<Widget> _mediaSection(BuildContext context, DesignProvider design, InvitationDraft draft) {
-    return [
-      Row(
-        children: [
-          Expanded(child: OutlinedButton.icon(onPressed: onPickCover, icon: const Icon(Icons.image_outlined), label: const Text('صورة الغلاف'))),
-          const SizedBox(width: 12),
-          Expanded(child: OutlinedButton.icon(onPressed: onPickVideo, icon: const Icon(Icons.videocam_outlined), label: const Text('فيديو الدعوة'))),
-        ],
-      ),
-      const SizedBox(height: 6),
-      Text(
-        '💡 يفضّل رفع فيديو مضغوط الحجم (أقل من ١٥ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
-        style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
-      ),
-      const SizedBox(height: 24),
-      const Text('عناصر متحركة فوق الفيديو', style: TextStyle(fontWeight: FontWeight.bold)),
-      const Text('نص، صورة PNG شفافة، أو أحرف (مونوغرام) - بتوقيت وحركة مستقلة لكل عنصر', style: TextStyle(fontSize: 12, color: Colors.grey)),
-      const SizedBox(height: 10),
-      _OverlayElementsEditor(onAddText: onAddTextOverlay, onAddImage: onAddImageOverlay, onAddLetters: onAddLettersOverlay),
-      const SizedBox(height: 24),
-      const Text('ثيمات جاهزة (اختياري)', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 4),
-      Text('اضغط لتطبيق مجموعة ألوان دفعة وحدة، أو تجاهلها وخصص الألوان يدوياً بالأسفل',
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-      const SizedBox(height: 10),
-      SizedBox(
-        height: 68,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: themePresets.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 14),
-          itemBuilder: (context, i) {
-            final preset = themePresets[i];
-            return GestureDetector(
-              onTap: () => design.applyThemePreset(preset),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _PresetSwatchDot(color: preset.primary),
-                      const SizedBox(width: 3),
-                      _PresetSwatchDot(color: preset.secondary),
-                      const SizedBox(width: 3),
-                      _PresetSwatchDot(color: preset.background, bordered: true),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(preset.name, style: const TextStyle(fontSize: 10)),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-      const SizedBox(height: 22),
-      const Text('الألوان', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 4),
-      Text('اضغط أي لون لفتح تحكم كامل: كود Hex، RGB، HSV، وشفافية (Alpha)',
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-      const SizedBox(height: 10),
-      Row(
-        children: [
-          _LabeledColorDot(
-            label: 'أساسي',
-            color: Color(draft.primaryColorValue),
-            onTap: () => _pickColor(context, 'اللون الأساسي', Color(draft.primaryColorValue), design.setPrimaryColor),
-          ),
-          const SizedBox(width: 14),
-          _LabeledColorDot(
-            label: 'ثانوي',
-            color: Color(draft.secondaryColorValue),
-            onTap: () => _pickColor(context, 'اللون الثانوي', Color(draft.secondaryColorValue), design.setSecondaryColor),
-          ),
-          const SizedBox(width: 14),
-          _LabeledColorDot(
-            label: 'خلفية',
-            color: Color(draft.backgroundColorValue),
-            onTap: () => _pickColor(context, 'لون الخلفية', Color(draft.backgroundColorValue), design.setBackgroundColor),
-          ),
-          const SizedBox(width: 14),
-          _LabeledColorDot(
-            label: 'النص',
-            color: Color(draft.textColorValue),
-            onTap: () => _pickColor(context, 'لون النص', Color(draft.textColorValue), design.setTextColor),
-          ),
-          const SizedBox(width: 14),
-          _LabeledColorDot(
-            label: 'نص فرعي',
-            color: Color(draft.mutedTextColorValue),
-            onTap: () => _pickColor(context, 'لون النص الفرعي', Color(draft.mutedTextColorValue), design.setMutedTextColor),
+          const SizedBox(height: 10),
+          Text(
+            '"النص" يتحكم بالفقرات والوصف وقيم التفاصيل. "النص الصغير" يتحكم بالتسميات الصغيرة (زي تسميات العد التنازلي وعدد الحضور). وتقدر تكتب كود Hex أو تغيّر الشفافية من نافذة اللون.',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
           ),
         ],
       ),
-      const SizedBox(height: 8),
-      Text(
-        '"النص" يتحكم بالفقرات والوصف وقيم التفاصيل. "نص فرعي" يتحكم بالتسميات الصغيرة (زي تسميات العد التنازلي وعدد الحضور)',
-        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-      ),
-      const SizedBox(height: 16),
-      Text('لون الخلفية أعلاه يُستخدم لو ما فيه صورة خلفية محددة', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-      const SizedBox(height: 10),
-      Row(
+      SettingsCard(
+        icon: Icons.wallpaper_outlined,
+        title: 'صورة الخلفية',
+        subtitle: 'تظهر خلف كل أقسام الدعوة',
         children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: design.planLimits.allowPdf
-                  ? onPickBackgroundImage
-                  : () => _showPlanLockDialog(context, design, body: 'صورة الخلفية المخصصة غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
-              icon: Icon(design.planLimits.allowPdf ? Icons.wallpaper_outlined : Icons.lock_outline),
-              label: Text(draft.backgroundImagePath == null ? 'صورة خلفية عامة للدعوة' : 'تغيير صورة الخلفية'),
-            ),
+          Text('لو ما اخترت صورة، يُستخدم "لون الخلفية" من بطاقة الألوان', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: design.planLimits.allowPdf
+                      ? onPickBackgroundImage
+                      : () => _showPlanLockDialog(context, design, body: 'صورة الخلفية المخصصة غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
+                  icon: Icon(design.planLimits.allowPdf ? Icons.wallpaper_outlined : Icons.lock_outline),
+                  label: Text(draft.backgroundImagePath == null ? 'صورة خلفية عامة للدعوة' : 'تغيير صورة الخلفية'),
+                ),
+              ),
+              if (draft.backgroundImagePath != null)
+                IconButton(
+                  tooltip: 'إزالة صورة الخلفية',
+                  icon: const Icon(Icons.close, color: Colors.redAccent),
+                  onPressed: design.clearBackgroundImage,
+                ),
+            ],
           ),
-          if (draft.backgroundImagePath != null)
-            IconButton(
-              tooltip: 'إزالة صورة الخلفية',
-              icon: const Icon(Icons.close, color: Colors.redAccent),
-              onPressed: design.clearBackgroundImage,
-            ),
-        ],
-      ),
-      if (!design.planLimits.allowPdf) ...[
-        const SizedBox(height: 6),
-        const Text('🔒 غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep)),
-      ],
-      const SizedBox(height: 24),
-      const Text('الخطوط', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 4),
-      const Text('اختر خط مستقل لكل دور نصي', style: TextStyle(fontSize: 12, color: Colors.grey)),
-      const SizedBox(height: 10),
-      _FontDropdown(label: 'خط الأسماء البارزة', value: draft.namesFontFamily, onChanged: design.setNamesFont),
-      const SizedBox(height: 10),
-      _FontDropdown(label: 'خط العناوين', value: draft.titlesFontFamily, onChanged: design.setTitlesFont),
-      const SizedBox(height: 10),
-      _FontDropdown(label: 'خط النصوص', value: draft.bodyFontFamily, onChanged: design.setBodyFont),
-      const SizedBox(height: 24),
-      const Text('التأثير المتساقط', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      if (!design.planLimits.allowParticles) ...[
-        PlanLockNotice(
-          compact: true,
-          referenceCode: design.referenceCode,
-          message: 'التأثير المتساقط غير متاح بباقتك الحالية',
-        ),
-        const SizedBox(height: 8),
-      ],
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        value: draft.fallingAnimationEnabled,
-        onChanged: design.planLimits.allowParticles
-            ? design.setFallingAnimationEnabled
-            : (_) => _showPlanLockDialog(context, design, body: 'التأثير المتساقط غير متاح بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
-        title: const Text('تفعيل التأثير المتساقط فوق الدعوة'),
-      ),
-      if (draft.fallingAnimationEnabled) ...[
-        Wrap(
-          spacing: 8,
-          children: _fallingPresetEmojis.map((e) {
-            final selected = draft.fallingParticles.contains(e);
-            return FilterChip(label: Text(e, style: const TextStyle(fontSize: 18)), selected: selected, onSelected: (_) => design.toggleFallingParticle(e));
-          }).toList(),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          draft.fallingParticleImagePath == null
-              ? 'أو ارفع صورة PNG مخصصة (تُستخدم بدل الإيموجي تلقائياً)'
-              : 'يتم استخدام الصورة المرفوعة حالياً بدل الإيموجي',
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: onPickFallingImage,
-                icon: const Icon(Icons.image_outlined),
-                label: Text(draft.fallingParticleImagePath == null ? 'رفع صورة PNG مخصصة' : 'تغيير الصورة'),
-              ),
-            ),
-            if (draft.fallingParticleImagePath != null)
-              IconButton(
-                tooltip: 'إزالة الصورة المخصصة (رجوع للإيموجي)',
-                icon: const Icon(Icons.close, color: Colors.redAccent),
-                onPressed: design.clearFallingParticleImage,
-              ),
+          if (!design.planLimits.allowPdf) ...[
+            const SizedBox(height: 6),
+            const Text('🔒 غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep)),
           ],
-        ),
-        const SizedBox(height: 12),
-        Text('سرعة التساقط: ${draft.fallingAnimationDurationSeconds} ثانية', style: const TextStyle(fontSize: 13)),
-        Slider(
-          value: draft.fallingAnimationDurationSeconds.toDouble(),
-          min: 3,
-          max: 20,
-          divisions: 17,
-          label: '${draft.fallingAnimationDurationSeconds}s',
-          onChanged: (v) => design.setFallingAnimationDuration(v.round()),
-        ),
-      ],
-      const SizedBox(height: 24),
-      const Text('الموسيقى الخلفية', style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      if (!design.planLimits.allowMusic) ...[
-        PlanLockNotice(
-          compact: true,
-          referenceCode: design.referenceCode,
-          message: 'الموسيقى الخلفية غير متاحة بباقتك الحالية',
-        ),
-        const SizedBox(height: 8),
-      ],
-      Row(
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.text_fields_rounded,
+        title: 'الخطوط',
+        subtitle: 'خط لكل نوع نص',
         children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: design.planLimits.allowMusic
-                  ? onPickAudio
-                  : () => _showPlanLockDialog(context, design, body: 'الموسيقى الخلفية غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
-              icon: const Icon(Icons.music_note_outlined),
-              label: Text((draft.backgroundAudioPath ?? '').isEmpty ? 'اختيار موسيقى' : 'تغيير الموسيقى ✓'),
+          _FontDropdown(label: 'خط الأسماء البارزة', value: draft.namesFontFamily, onChanged: design.setNamesFont),
+          const SizedBox(height: 10),
+          _FontDropdown(label: 'خط العناوين', value: draft.titlesFontFamily, onChanged: design.setTitlesFont),
+          const SizedBox(height: 10),
+          _FontDropdown(label: 'خط النصوص', value: draft.bodyFontFamily, onChanged: design.setBodyFont),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.auto_awesome_outlined,
+        title: 'التأثير المتساقط',
+        subtitle: 'ورد أو نجوم تتساقط فوق الدعوة',
+        children: [
+          if (!design.planLimits.allowParticles) ...[
+            PlanLockNotice(
+              compact: true,
+              referenceCode: design.referenceCode,
+              message: 'التأثير المتساقط غير متاح بباقتك الحالية',
             ),
+            const SizedBox(height: 8),
+          ],
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: draft.fallingAnimationEnabled,
+            onChanged: design.planLimits.allowParticles
+                ? design.setFallingAnimationEnabled
+                : (_) => _showPlanLockDialog(context, design, body: 'التأثير المتساقط غير متاح بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
+            title: const Text('تفعيل التأثير المتساقط فوق الدعوة'),
           ),
-          const SizedBox(width: 10),
-          Switch(
-            value: draft.backgroundAudioEnabled,
-            onChanged: design.planLimits.allowMusic
-                ? design.setBackgroundAudioEnabled
-                : (_) => _showPlanLockDialog(context, design, body: 'الموسيقى الخلفية غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
+          if (draft.fallingAnimationEnabled) ...[
+            Wrap(
+              spacing: 8,
+              children: _fallingPresetEmojis.map((e) {
+                final selected = draft.fallingParticles.contains(e);
+                return FilterChip(label: Text(e, style: const TextStyle(fontSize: 18)), selected: selected, onSelected: (_) => design.toggleFallingParticle(e));
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              draft.fallingParticleImagePath == null
+                  ? 'أو ارفع صورة PNG مخصصة (تُستخدم بدل الإيموجي تلقائياً)'
+                  : 'يتم استخدام الصورة المرفوعة حالياً بدل الإيموجي',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onPickFallingImage,
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(draft.fallingParticleImagePath == null ? 'رفع صورة PNG مخصصة' : 'تغيير الصورة'),
+                  ),
+                ),
+                if (draft.fallingParticleImagePath != null)
+                  IconButton(
+                    tooltip: 'إزالة الصورة المخصصة (رجوع للإيموجي)',
+                    icon: const Icon(Icons.close, color: Colors.redAccent),
+                    onPressed: design.clearFallingParticleImage,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text('سرعة التساقط: ${draft.fallingAnimationDurationSeconds} ثانية', style: const TextStyle(fontSize: 13)),
+            Slider(
+              value: draft.fallingAnimationDurationSeconds.toDouble(),
+              min: 3,
+              max: 20,
+              divisions: 17,
+              label: '${draft.fallingAnimationDurationSeconds}s',
+              onChanged: (v) => design.setFallingAnimationDuration(v.round()),
+            ),
+          ],
+        ],
+      ),
+    ];
+  }
+
+  /// تبويب "الوسائط": الغلاف والفيديو، العناصر المتحركة، الموسيقى، الصور.
+  List<Widget> _mediaTab(BuildContext context, DesignProvider design, InvitationDraft draft) {
+    return [
+      SettingsCard(
+        icon: Icons.movie_outlined,
+        title: 'صورة الغلاف والفيديو',
+        subtitle: 'أول شي يشوفه الضيف لما يفتح الدعوة',
+        initiallyExpanded: true,
+        children: [
+          Row(
+            children: [
+              Expanded(child: OutlinedButton.icon(onPressed: onPickCover, icon: const Icon(Icons.image_outlined), label: const Text('صورة الغلاف'))),
+              const SizedBox(width: 12),
+              Expanded(child: OutlinedButton.icon(onPressed: onPickVideo, icon: const Icon(Icons.videocam_outlined), label: const Text('فيديو الدعوة'))),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '💡 يفضّل رفع فيديو مضغوط الحجم (أقل من ١٥ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
+            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
           ),
         ],
       ),
-      const SizedBox(height: 20),
-      _GalleryEditor(onPickImage: onPickGalleryImage),
-      const SizedBox(height: 20),
-      _SlideshowEditor(onPickImage: onPickSlideshowImage, captionController: slideshowCaptionController),
-    ];
-  }
-
-  /// تبويب "الأقسام": ترتيب/تفعيل الأقسام، خلفية كل قسم
-  List<Widget> _sectionsSection(DesignProvider design, InvitationDraft draft) {
-    return [
-      const Text('صفحة التفاصيل (بعد الكشف)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-      const Text('فعّل/أخفِ كل قسم، وأعد ترتيبها بالسحب', style: TextStyle(fontSize: 12, color: Colors.grey)),
-      const SizedBox(height: 12),
-      _SectionsReorderList(),
-    ];
-  }
-
-  /// تبويب "النشر": حفظ كقالب، نشر الدعوة، وعرض ردود الحضور (بعد النشر)
-  List<Widget> _publishSection(BuildContext context, InvitationDraft draft) {
-    return [
-      const SizedBox(height: 8),
-      OutlinedButton(onPressed: onSaveTemplate, child: const Text('حفظ كقالب')),
-      const SizedBox(height: 12),
-      ShimmerGoldButton(label: 'نشر الدعوة', icon: Icons.send_rounded, onPressed: onPublish, expand: true),
-      if (draft.isPublished && (draft.slug ?? '').isNotEmpty) ...[
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => RsvpResponsesScreen(slug: draft.slug!)),
+      SettingsCard(
+        icon: Icons.layers_outlined,
+        title: 'عناصر متحركة فوق الفيديو',
+        subtitle: 'نص، صورة PNG شفافة، أو أحرف بتوقيت وحركة',
+        children: [
+          _OverlayElementsEditor(onAddText: onAddTextOverlay, onAddImage: onAddImageOverlay, onAddLetters: onAddLettersOverlay),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.music_note_outlined,
+        title: 'الموسيقى الخلفية',
+        subtitle: 'اختيار من الأصوات الجاهزة',
+        children: [
+          if (!design.planLimits.allowMusic) ...[
+            PlanLockNotice(
+              compact: true,
+              referenceCode: design.referenceCode,
+              message: 'الموسيقى الخلفية غير متاحة بباقتك الحالية',
+            ),
+            const SizedBox(height: 8),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: design.planLimits.allowMusic
+                      ? onPickAudio
+                      : () => _showPlanLockDialog(context, design, body: 'الموسيقى الخلفية غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
+                  icon: const Icon(Icons.music_note_outlined),
+                  label: Text((draft.backgroundAudioPath ?? '').isEmpty ? 'اختيار موسيقى' : 'تغيير الموسيقى ✓'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Switch(
+                value: draft.backgroundAudioEnabled,
+                onChanged: design.planLimits.allowMusic
+                    ? design.setBackgroundAudioEnabled
+                    : (_) => _showPlanLockDialog(context, design, body: 'الموسيقى الخلفية غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
+              ),
+            ],
           ),
-          icon: const Icon(Icons.fact_check_outlined),
-          label: const Text('عرض ردود الحضور'),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.photo_library_outlined,
+        title: 'الصور',
+        subtitle: 'معرض حتى ٤ صور، وصور تتقلب حتى ٨',
+        children: [
+          _GalleryEditor(onPickImage: onPickGalleryImage),
+          const Divider(height: 32),
+          _SlideshowEditor(onPickImage: onPickSlideshowImage, captionController: slideshowCaptionController),
+        ],
+      ),
+    ];
+  }
+
+  /// تبويب "الضيوف": تأكيد الحضور، التواصل والهدايا، زر PDF.
+  List<Widget> _guestsTab(BuildContext context, DesignProvider design, InvitationDraft draft) {
+    return [
+      SettingsCard(
+        icon: Icons.fact_check_outlined,
+        title: 'الردود',
+        subtitle: 'المرافقين ودفتر التهاني ورسالة الشكر',
+        initiallyExpanded: true,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: draft.rsvpAllowGuestCount,
+            onChanged: design.setRsvpAllowGuestCount,
+            title: const Text('السماح بتحديد عدد المرافقين في RSVP'),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: draft.rsvpAllowWish,
+            onChanged: design.setRsvpAllowWish,
+            title: const Text('دفتر التهاني'),
+            subtitle: const Text('خانة اختيارية يكتب فيها الضيف تهنئة قصيرة مع رده، وتظهر لك في ردود الحضور'),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: rsvpNoteController,
+            decoration: const InputDecoration(
+              labelText: 'رسالة ترحيب أو شكر للضيف (اختياري)',
+              hintText: 'مثال: يسعدنا حضوركم لمشاركتنا أجمل لحظاتنا',
+              helperText: 'تظهر فوق زر تأكيد الحضور مباشرة',
+            ),
+            onChanged: design.setRsvpNote,
+          ),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.chat_outlined,
+        title: 'التواصل والهدايا',
+        subtitle: 'واتساب وحسابات الهدايا',
+        children: [
+          TextField(
+            controller: whatsappController,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'رقم واتساب للتواصل (بصيغة دولية، مثال: 9665xxxxxxx)'),
+            onChanged: design.setWhatsappNumber,
+          ),
+          const SizedBox(height: 16),
+          if (!design.planLimits.allowGifts) ...[
+            PlanLockNotice(
+              compact: true,
+              referenceCode: design.referenceCode,
+              message: 'حسابات الهدايا غير متاحة بباقتك الحالية',
+            ),
+            const SizedBox(height: 8),
+          ],
+          TextField(
+            controller: giftsController,
+            enabled: design.planLimits.allowGifts,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'حسابات الهدايا (آيبان / STC Pay / رقم حساب)'),
+            onChanged: design.planLimits.allowGifts ? design.setGiftAccountsText : null,
+          ),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.picture_as_pdf_outlined,
+        title: 'زر PDF',
+        subtitle: 'تحميل أو طباعة الدعوة',
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: draft.showPdfButton,
+            onChanged: design.planLimits.allowPdf ? design.setShowPdfButton : (_) => _showPlanLockDialog(context, design, body: 'تحميل/طباعة PDF غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
+            title: const Text('إظهار زر "تحميل/طباعة PDF" فوق الدعوة'),
+            subtitle: Text(
+              design.planLimits.allowPdf ? 'يظهر لك وللضيف على حد سواء' : 'غير متاح بباقتك الحالية - اضغط لمعرفة التفاصيل',
+              style: TextStyle(fontSize: 12, color: design.planLimits.allowPdf ? null : AppColors.pinkDeep),
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  /// تبويب "الأقسام": ترتيب/تفعيل أقسام صفحة التفاصيل.
+  List<Widget> _sectionsTab(DesignProvider design, InvitationDraft draft) {
+    return [
+      const _InfoLine('صفحة التفاصيل بعد ما يفتح الضيف الدعوة. فعّل أو أخفِ أي قسم، واسحبه لترتيبه.'),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withValues(alpha: .06), blurRadius: 16, offset: const Offset(0, 4))],
         ),
+        child: _SectionsReorderList(),
+      ),
+    ];
+  }
+
+  /// تبويب "النشر": نشر الدعوة، حفظ كقالب، ولمن التصميم (للأدمن فقط).
+  /// زر "عرض ردود الحضور" انشال من هنا: الردود ورابط العميل في "دعواتي".
+  List<Widget> _publishTab(BuildContext context, InvitationDraft draft) {
+    return [
+      const SizedBox(height: 4),
+      ShimmerGoldButton(label: 'نشر الدعوة', icon: Icons.send_rounded, onPressed: onPublish, expand: true),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: onSaveTemplate,
+        icon: const Icon(Icons.bookmark_add_outlined),
+        label: const Text('حفظ كقالب'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          shape: const StadiumBorder(),
+          side: const BorderSide(color: AppColors.mulberry, width: 1.5),
+          foregroundColor: AppColors.mulberry,
+        ),
+      ),
+      if (context.watch<AuthProvider>().isAdmin) ...[
+        const SizedBox(height: 16),
+        const _ClientChoiceCard(),
       ],
+      const SizedBox(height: 16),
+      const _InfoLine('الردود ورابط العميل تلقاها في «دعواتي» على بطاقة الدعوة.'),
     ];
   }
 
   void _pickColor(BuildContext context, String label, Color currentColor, void Function(Color) onSelected) {
     showDialog(context: context, builder: (ctx) => _FullColorPickerDialog(label: label, initialColor: currentColor, onSelected: onSelected));
+  }
+}
+
+/// سطر توضيحي صغير بأيقونة معلومات، بخلفية توتي فاتحة.
+class _InfoLine extends StatelessWidget {
+  final String text;
+  const _InfoLine(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: AppColors.mulberryTint, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.mulberry),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5, color: AppColors.mulberryDeep, height: 1.45))),
+        ],
+      ),
+    );
+  }
+}
+
+/// للأدمن فقط: "لمن هذا التصميم؟ لي / لعميل" مع اسم العميل.
+/// الاسم ينحفظ مع النشر بعمود منفصل (مو داخل محتوى الدعوة).
+class _ClientChoiceCard extends StatefulWidget {
+  const _ClientChoiceCard();
+
+  @override
+  State<_ClientChoiceCard> createState() => _ClientChoiceCardState();
+}
+
+class _ClientChoiceCardState extends State<_ClientChoiceCard> {
+  late final TextEditingController _nameController;
+  late bool _forClient;
+
+  @override
+  void initState() {
+    super.initState();
+    final name = context.read<DesignProvider>().clientName;
+    _forClient = name != null;
+    _nameController = TextEditingController(text: name ?? '');
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _setForClient(bool value) {
+    final design = context.read<DesignProvider>();
+    setState(() => _forClient = value);
+    design.setClientName(value ? _nameController.text : null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.goldLogo, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('لمن هذا التصميم؟', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.mulberryDeep)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(color: const Color(0xFFFFF3D6), borderRadius: BorderRadius.circular(999)),
+                child: const Text('للأدمن فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF8A5A00))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('لي'), icon: Icon(Icons.person_outline)),
+              ButtonSegment(value: true, label: Text('لعميل'), icon: Icon(Icons.storefront_outlined)),
+            ],
+            selected: {_forClient},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => _setForClient(s.first),
+            style: ButtonStyle(
+              backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? AppColors.mulberry : Colors.white),
+              foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.white : AppColors.mulberryDeep),
+            ),
+          ),
+          if (_forClient) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nameController,
+              maxLength: 80,
+              decoration: const InputDecoration(labelText: 'اسم العميل', helperText: 'يظهر لك على بطاقة الدعوة في «دعواتي»، وما يشوفه الضيوف'),
+              onChanged: (v) => context.read<DesignProvider>().setClientName(v),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -1618,7 +1836,9 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
 /// نفس نمط سلايدر حجم تصميم العنوان الزخرفي (titleDesignFontSize) بالأعلى،
 /// بس لكل حقل نص حر على حدة. يعرض الرقم الحالي، وأيقونتي تصغير/تكبير
 /// بجانب السلايدر للوضوح.
-class _FontSizeSlider extends StatelessWidget {
+/// حجم الخط لخانة نص: زر صغير "Aa" يفتح المسطرة وقت الحاجة بدل ما
+/// تكون كل المساطر ظاهرة دايماً.
+class _FontSizeSlider extends StatefulWidget {
   final double size;
   final double min;
   final double max;
@@ -1626,28 +1846,51 @@ class _FontSizeSlider extends StatelessWidget {
   const _FontSizeSlider({required this.size, required this.min, required this.max, required this.onChanged});
 
   @override
+  State<_FontSizeSlider> createState() => _FontSizeSliderState();
+}
+
+class _FontSizeSliderState extends State<_FontSizeSlider> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
+    final w = widget;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.text_decrease_rounded, size: 16, color: Colors.grey),
-          Expanded(
-            child: Slider(
-              value: size.clamp(min, max),
-              min: min,
-              max: max,
-              divisions: (max - min).round(),
-              label: size.round().toString(),
-              onChanged: onChanged,
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _open = !_open),
+              icon: Text('Aa', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _open ? Colors.white : AppColors.mulberry)),
+              label: Text('حجم الخط ${w.size.round()}', style: TextStyle(fontSize: 12, color: _open ? Colors.white : AppColors.mulberry)),
+              style: TextButton.styleFrom(
+                backgroundColor: _open ? AppColors.mulberry : AppColors.mulberryTint,
+                minimumSize: const Size(44, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: const StadiumBorder(),
+              ),
             ),
           ),
-          const Icon(Icons.text_increase_rounded, size: 16, color: Colors.grey),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 24,
-            child: Text(size.round().toString(), style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-          ),
+          if (_open)
+            Row(
+              children: [
+                const Icon(Icons.text_decrease_rounded, size: 16, color: Colors.grey),
+                Expanded(
+                  child: Slider(
+                    value: w.size.clamp(w.min, w.max),
+                    min: w.min,
+                    max: w.max,
+                    divisions: (w.max - w.min).round(),
+                    label: w.size.round().toString(),
+                    onChanged: w.onChanged,
+                  ),
+                ),
+                const Icon(Icons.text_increase_rounded, size: 16, color: Colors.grey),
+              ],
+            ),
         ],
       ),
     );
