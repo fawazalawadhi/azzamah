@@ -935,6 +935,45 @@ class DesignProvider extends ChangeNotifier {
       }
     }
 
+    // الملفات اللي تخص هذي الدعوة بس (مو مستخدمة بقالب أو دعوة ثانية أو
+    // من الأصوات الجاهزة) - تحددها قاعدة البيانات بعد تحديث الأمان. لازم
+    // نسألها قبل حذف الصف. لو الدالة مو موجودة لسه، نرجع للطريقة القديمة.
+    List<String>? privateMedia;
+    try {
+      final result = await supabase.rpc(
+        'owner_invitation_private_media',
+        params: {'p_invitation_id': invitationId},
+      );
+      if (result is List) {
+        privateMedia = result.whereType<String>().toList();
+      }
+    } catch (_) {
+      privateMedia = null;
+    }
+
+    // صفحة الدعوة نفسها: نحذفها قبل الصف عشان رابطها يوقف عند الضيوف
+    // (صلاحية الحذف تتأكد إن الدعوة لك، فلازم الصف يكون لسه موجود).
+    final slug = (invitationRow?['slug'] as String?) ??
+        (editingInvitationId == invitationId ? _draft.slug : null);
+    if (slug != null && slug.isNotEmpty) {
+      try {
+        await supabase.storage.from('invitations-html').remove(['$slug.html']);
+      } catch (_) {}
+    }
+
+    await supabase
+        .from('invitations')
+        .delete()
+        .eq('id', invitationId);
+
+    if (privateMedia != null) {
+      for (final url in privateMedia) {
+        final bucket = _mediaBucketOf(url);
+        if (bucket != null) await deleteIfExists(url, bucket);
+      }
+      return;
+    }
+
     await deleteIfExists(assetsSource.coverImagePath, 'covers');
     await deleteIfExists(assetsSource.backgroundImagePath, 'covers');
     await deleteIfExists(assetsSource.revealVideoPath, 'videos');
@@ -958,10 +997,21 @@ class DesignProvider extends ChangeNotifier {
         await deleteIfExists(overlay.imagePath!, 'covers');
       }
     }
+  }
 
-    await supabase
-        .from('invitations')
-        .delete()
-        .eq('id', invitationId);
+  /// اسم الـ bucket من رابط ملف (R2 أو Supabase)، أو null لو مو معروف.
+  static String? _mediaBucketOf(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return null;
+    final segs = uri.pathSegments;
+    String? bucket;
+    final i = segs.indexOf('public');
+    if (uri.host.endsWith('supabase.co') && i >= 0 && i + 1 < segs.length) {
+      bucket = segs[i + 1];
+    } else if (segs.isNotEmpty) {
+      bucket = segs.first;
+    }
+    const allowed = {'covers', 'videos', 'audio'};
+    return allowed.contains(bucket) ? bucket : null;
   }
 }
