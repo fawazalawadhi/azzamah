@@ -4,6 +4,7 @@ import '../../providers/template_provider.dart';
 import '../../theme/app_theme.dart';
 import 'admin_audio_presets_screen.dart';
 import 'admin_discount_codes_screen.dart';
+import 'admin_partners_screen.dart';
 import 'admin_plans_screen.dart';
 import 'admin_templates_screen.dart';
 
@@ -38,6 +39,15 @@ class AdminHomeScreen extends StatelessWidget {
               subtitle: 'البحث عن حساب وتغيير باقته يدوياً (مجاني/قياسي/احترافي)',
               onTap: () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPlansScreen()));
+              },
+            ),
+            const SizedBox(height: 12),
+            _AdminCard(
+              icon: Icons.handshake_outlined,
+              title: 'الشركاء',
+              subtitle: 'تحويل حساب لشريك وتحديد باقته وعدد دعواته وظهوره بالموقع',
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPartnersScreen()));
               },
             ),
             const SizedBox(height: 12),

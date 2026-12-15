@@ -42,6 +42,24 @@ class DesignProvider extends ChangeNotifier {
   /// القيمة الافتراضية بقاعدة البيانات).
   String planTier = 'free';
 
+  /// باقة الشريك المتفق عليها (null للحساب العادي). تُمرَّر من AuthProvider
+  /// (راجع main.dart). الدعوة الجديدة للشريك تبدأ بهذي الباقة بدل المجانية،
+  /// والسيرفر نفسه يثبّتها وقت الإدراج (trigger بملف phase9_partners.sql).
+  String? partnerPlanTier;
+
+  String get _newInvitationTier => partnerPlanTier ?? 'free';
+
+  /// يُستدعى من main.dart كل ما تغيّرت حالة الحساب. لو المستخدم فاتح
+  /// تصميم جديد (ما نُشر بعد) نحدّث باقته وحدودها فوراً.
+  void updatePartnerPlanTier(String? tier) {
+    if (tier == partnerPlanTier) return;
+    partnerPlanTier = tier;
+    if (editingInvitationId == null && viewingInvitationId == null) {
+      planTier = _newInvitationTier;
+      loadPlanLimits(); // ينبّه الشاشة بعد ما توصل الحدود (مو وقت البناء)
+    }
+  }
+
   /// حدود الباقة الحالية - تبدأ بحدود المجانية (أكثر تقييداً، آمنة كخط
   /// دفاع أول) لحين ما يوصل الرد الفعلي من plan_limits.
   PlanLimits planLimits = PlanLimits.free();
@@ -129,7 +147,8 @@ class DesignProvider extends ChangeNotifier {
     // يكتب فوق تلك الدعوة القديمة بدل ما ينشئ دعوة جديدة.
     editingInvitationId = null;
     viewingInvitationId = null;
-    planTier = 'free'; // دعوة جديدة لسه ما نُشرت = مجانية دايماً لحد الدفع
+    // دعوة جديدة لسه ما نُشرت = مجانية لحد الدفع (أو باقة الشريك المتفق عليها)
+    planTier = _newInvitationTier;
     referenceCode = null; // ما فيه رقم مرجعي لحد أول نشر فعلي
     clientName = null;
     planLimits = PlanLimits.free(); // لا نحمل حدود باقة الدعوة السابقة
@@ -156,7 +175,7 @@ class DesignProvider extends ChangeNotifier {
 
     editingInvitationId = null;
     viewingInvitationId = null;
-    planTier = 'free';
+    planTier = _newInvitationTier;
     referenceCode = null;
     clientName = null;
     planLimits = PlanLimits.free();
@@ -850,10 +869,17 @@ class DesignProvider extends ChangeNotifier {
       'owner_user_id': ownerUserId,
       'draft_json': _draft.toJson(),
     })
-        .select('reference_code, id')
+        .select('reference_code, id, plan_tier')
         .single();
 
     referenceCode = inserted['reference_code'] as String?;
+    // السيرفر هو اللي يحدد باقة الدعوة الجديدة (مجانية، أو باقة الشريك)،
+    // فنعتمد قيمته قبل توليد صفحة الضيف عشان تطلع بحدود الباقة الصحيحة.
+    final serverTier = inserted['plan_tier'] as String?;
+    if (serverTier != null && serverTier != planTier) {
+      planTier = serverTier;
+      await loadPlanLimits();
+    }
     // من الحين صارت دعوة موجودة: أي نشر ثاني بنفس الجلسة يحدّثها بنفس
     // الرابط بدل ما ينشئ دعوة جديدة برابط ثاني.
     editingInvitationId = inserted['id'] as String?;

@@ -17,6 +17,11 @@ class AuthProvider extends ChangeNotifier {
 
   String _role = 'user';
   bool isLoading = false;
+
+  /// بيانات الشراكة لو هذا الحساب شريك (محل متفق معه)، null للحساب العادي.
+  /// تُقرأ من دالة partner_my_status (ملف security-fix/phase9_partners.sql).
+  PartnerStatus? partner;
+  bool get isPartner => partner != null;
   String? errorMessage;
 
   /// وجهة الرجوع بعد تسجيل الدخول عبر جوجل/آبل.
@@ -39,9 +44,11 @@ class AuthProvider extends ChangeNotifier {
   Future<void> _loadProfileRole() async {
     if (currentUser == null) {
       _role = 'user';
+      partner = null;
       notifyListeners();
       return;
     }
+    await refreshPartnerStatus(notify: false);
     try {
       final row = await supabase
           .from('profiles')
@@ -59,6 +66,23 @@ class AuthProvider extends ChangeNotifier {
       _role = 'user';
     }
     notifyListeners();
+  }
+
+  /// يعيد قراءة حالة الشراكة (العدد المستخدم يتغيّر بعد كل نشر). لو ملف
+  /// SQL الخاص بالشركاء لسه ما انشغّل، الدالة غير موجودة فنعتبر الحساب عادي.
+  Future<void> refreshPartnerStatus({bool notify = true}) async {
+    if (currentUser == null) {
+      partner = null;
+    } else {
+      try {
+        final rows = await supabase.rpc('partner_my_status');
+        final list = (rows as List).cast<Map<String, dynamic>>();
+        partner = list.isEmpty ? null : PartnerStatus.fromJson(list.first);
+      } catch (_) {
+        partner = null;
+      }
+    }
+    if (notify) notifyListeners();
   }
 
   Future<bool> signIn({required String email, required String password}) {
@@ -190,4 +214,32 @@ class AuthProvider extends ChangeNotifier {
     _authSub.cancel();
     super.dispose();
   }
+}
+
+/// حالة حساب الشريك: الباقة المتفق عليها والحد والمستخدم منه.
+class PartnerStatus {
+  final String displayName;
+  final String planTier;
+  final int limit;
+  final int used;
+  final bool active;
+
+  const PartnerStatus({
+    required this.displayName,
+    required this.planTier,
+    required this.limit,
+    required this.used,
+    required this.active,
+  });
+
+  int get remaining => (limit - used).clamp(0, limit);
+  bool get limitReached => used >= limit;
+
+  factory PartnerStatus.fromJson(Map<String, dynamic> j) => PartnerStatus(
+        displayName: (j['display_name'] as String?) ?? '',
+        planTier: (j['plan_tier'] as String?) ?? 'standard',
+        limit: ((j['invitation_limit'] as num?) ?? 0).toInt(),
+        used: ((j['used_count'] as num?) ?? 0).toInt(),
+        active: (j['active'] as bool?) ?? true,
+      );
 }
