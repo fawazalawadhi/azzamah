@@ -8,27 +8,35 @@
     ],
     "rewrites": [
       {
+        "source": "/g",
+        "destination": "/g/index.html"
+      },
+      {
+        "source": "/g/**",
+        "destination": "/g/index.html"
+      },
+      {
+        "source": "/guard",
+        "destination": "/guard/index.html"
+      },
+      {
+        "source": "/guard/**",
+        "destination": "/guard/index.html"
+      },
+      {
+        "source": "/app/guard",
+        "destination": "/guard/index.html"
+      },
+      {
+        "source": "/app/guard/**",
+        "destination": "/guard/index.html"
+      },
+      {
         "source": "/app",
         "destination": "/app/index.html"
       },
       {
         "source": "/app/**",
-        "destination": "/app/index.html"
-      },
-      {
-        "source": "/g",
-        "destination": "/app/index.html"
-      },
-      {
-        "source": "/g/**",
-        "destination": "/app/index.html"
-      },
-      {
-        "source": "/guard",
-        "destination": "/app/index.html"
-      },
-      {
-        "source": "/guard/**",
         "destination": "/app/index.html"
       }
     ],
@@ -36,31 +44,73 @@
       {
         "source": "/app/assets/**",
         "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
         ]
       },
       {
         "source": "/app/canvaskit/**",
         "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
         ]
       },
       {
         "source": "/assets/**",
         "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
         ]
       },
       {
         "source": "/app/index.html",
         "headers": [
-          { "key": "Cache-Control", "value": "no-cache" }
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
         ]
       },
       {
         "source": "/index.html",
         "headers": [
-          { "key": "Cache-Control", "value": "no-cache" }
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/g/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/guard/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/vendor/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=604800"
+          }
         ]
       }
     ]

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#4A1238">
+<title>بطاقة دعوتك | عزامة</title>
+<link rel="icon" href="/brand/azzamah-icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --mulberry:#8E2A6B; --deep:#4A1238; --soft:#B45A93; --tint:#F4E8F0;
+    --gold:#F2C35B; --gold2:#FFD37A; --page:#F8F5F7; --ink:#2A1B24; --muted:#7A6573;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Tajawal",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 500px at 50% -120px, #6B1E52 0%, var(--deep) 55%, #2E0B23 100%);
+    min-height:100vh; min-height:100dvh;
+    display:flex; flex-direction:column; align-items:center;
+    padding:22px 16px calc(28px + env(safe-area-inset-bottom));
+    -webkit-font-smoothing:antialiased;
+  }
+  .brand{display:flex;align-items:center;gap:8px;color:#fff;opacity:.9;margin-bottom:14px;text-decoration:none}
+  .brand img{width:28px;height:28px}
+  .brand span{font-weight:700;letter-spacing:.5px}
+  .card{
+    width:100%; max-width:420px; background:#fff; border-radius:26px;
+    box-shadow:0 18px 50px rgba(0,0,0,.35); overflow:hidden; position:relative;
+  }
+  .head{
+    background:linear-gradient(160deg,var(--mulberry) 0%,var(--deep) 100%);
+    color:#fff; text-align:center; padding:26px 22px 34px; position:relative;
+  }
+  .head:after{ /* حافة التذكرة */
+    content:""; position:absolute; left:0; right:0; bottom:-12px; height:24px;
+    background:radial-gradient(circle at 12px 12px, transparent 11px, #fff 12px) repeat-x;
+    background-size:24px 24px;
+  }
+  .hello{font-size:15px;opacity:.85;margin:0}
+  .guest{font-size:30px;font-weight:800;margin:4px 0 0;line-height:1.3;color:var(--gold2);word-break:break-word}
+  .welcome{margin:10px 0 0;font-size:15px;opacity:.92;line-height:1.7}
+  .body{padding:30px 22px 22px;text-align:center}
+  .hosts-label{font-size:13px;color:var(--muted);margin:0}
+  .hosts{font-size:18px;font-weight:700;color:var(--deep);margin:4px 0 0;line-height:1.6}
+  .invite-to{font-size:13px;color:var(--muted);margin:12px 0 0}
+  .title{font-size:24px;font-weight:800;color:var(--mulberry);margin:2px 0 0;line-height:1.4;word-break:break-word}
+  .divider{display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--gold)}
+  .divider:before,.divider:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  .info{display:grid;gap:10px;text-align:right;margin:0 0 6px}
+  .row{display:flex;gap:12px;align-items:flex-start;background:var(--page);border-radius:14px;padding:12px 14px}
+  .row .ic{flex:none;width:34px;height:34px;border-radius:10px;background:var(--tint);color:var(--mulberry);display:flex;align-items:center;justify-content:center}
+  .row .ic svg{width:18px;height:18px}
+  .row b{display:block;font-size:15px;color:var(--ink)}
+  .row small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+  .row a{color:var(--mulberry);font-weight:700;text-decoration:none;font-size:13px}
+  .qr-wrap{margin:20px auto 0;width:236px;padding:14px;border-radius:20px;background:#fff;border:2px solid var(--tint);position:relative}
+  .qr-wrap svg{display:block;width:100%;height:auto}
+  .qr-wrap.used{opacity:.25;filter:grayscale(1)}
+  .stamp{display:none;position:absolute;inset:0;align-items:center;justify-content:center}
+  .qr-wrap.used + .stamp-host .stamp{display:flex}
+  .qr-hint{font-size:14px;color:var(--muted);margin:10px 0 0}
+  .badge{display:inline-block;margin-top:14px;padding:7px 16px;border-radius:999px;font-weight:700;font-size:14px;background:var(--tint);color:var(--mulberry)}
+  .badge.used{background:#FBE9EC;color:#B3261E}
+  .count{margin-top:22px;padding:18px 14px;border-radius:18px;background:var(--page)}
+  .count h3{margin:0;font-size:16px;color:var(--deep)}
+  .count p{margin:2px 0 12px;font-size:13px;color:var(--muted)}
+  .stepper{display:flex;align-items:center;justify-content:center;gap:18px}
+  .stepper button{width:46px;height:46px;border-radius:50%;border:none;background:var(--mulberry);color:#fff;font-size:24px;font-weight:700;cursor:pointer;font-family:inherit}
+  .stepper button:disabled{background:#D9C7D2;cursor:default}
+  .stepper output{font-size:30px;font-weight:800;min-width:44px;color:var(--ink)}
+  .primary{margin-top:14px;width:100%;height:50px;border:none;border-radius:999px;background:linear-gradient(135deg,var(--mulberry),var(--deep));color:#fff;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer}
+  .primary:disabled{opacity:.5;cursor:default}
+  .note{min-height:20px;font-size:14px;margin:10px 0 0}
+  .note.ok{color:#1E7D45} .note.err{color:#B3261E}
+  .center{padding:46px 24px;text-align:center}
+  .center h2{margin:12px 0 6px;color:var(--deep)}
+  .center p{margin:0;color:var(--muted);line-height:1.7}
+  .spinner{width:38px;height:38px;border-radius:50%;border:4px solid var(--tint);border-top-color:var(--mulberry);margin:0 auto;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .foot{color:rgba(255,255,255,.55);font-size:12px;margin-top:16px;text-align:center}
+  .foot a{color:rgba(255,255,255,.8)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+  <a class="brand" href="/"><img src="/brand/azzamah-icon.svg" alt=""><span>عزامة</span></a>
+
+  <main class="card" id="card">
+    <div class="center" id="loading"><div class="spinner"></div><p style="margin-top:14px">جاري تجهيز بطاقتك…</p></div>
+
+    <div class="center" id="invalid" hidden>
+      <h2>الرابط غير صحيح</h2>
+      <p>هذا الرابط غير صحيح أو منتهي.<br>تأكد من الرابط مع صاحب الدعوة.</p>
+    </div>
+
+    <div class="center" id="neterr" hidden>
+      <h2>تعذّر فتح البطاقة</h2>
+      <p>تأكد من اتصالك بالإنترنت ثم حاول مرة ثانية.</p>
+      <button class="primary" id="retry" type="button" style="max-width:220px">إعادة المحاولة</button>
+    </div>
+
+    <div id="ticket" hidden>
+      <header class="head">
+        <p class="hello">أهلاً وسهلاً</p>
+        <h1 class="guest" id="guestName"></h1>
+        <p class="welcome">يسعدنا حضورك ويشرّفنا وجودك معنا</p>
+      </header>
+
+      <section class="body">
+        <div id="hostsBlock" hidden>
+          <p class="hosts-label">يتشرّف بدعوتك</p>
+          <p class="hosts" id="hosts"></p>
+        </div>
+        <div id="titleBlock" hidden>
+          <p class="invite-to">لحضور</p>
+          <p class="title" id="title"></p>
+        </div>
+
+        <div class="info" id="info"></div>
+
+        <div class="divider">✦</div>
+
+        <div class="qr-wrap" id="qr" role="img" aria-label="باركود الدخول"></div>
+        <p class="qr-hint" id="qrHint">أظهر هذا الباركود عند البوابة</p>
+        <span class="badge" id="badge"></span>
+
+        <div class="count" id="countBox" hidden>
+          <h3>كم عدد الحضور فعلياً؟</h3>
+          <p>(يمكنك التقليل فقط)</p>
+          <div class="stepper">
+            <button type="button" id="plus" aria-label="زيادة">+</button>
+            <output id="countVal">0</output>
+            <button type="button" id="minus" aria-label="نقص">−</button>
+          </div>
+          <button class="primary" type="button" id="save" disabled>تأكيد العدد</button>
+          <p class="note" id="note" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <p class="foot">دعوات رقمية من <a href="/">عزامة</a></p>
+
+<script src="/vendor/qrcode-generator-1.4.4.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SB_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
+  var SB_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+
+  var $ = function (id) { return document.getElementById(id); };
+  function show(id) {
+    ['loading', 'invalid', 'neterr', 'ticket'].forEach(function (x) { $(x).hidden = (x !== id); });
+  }
+
+  // الرمز من آخر جزء في الرابط: /g/<token>
+  var parts = location.pathname.split('/').filter(Boolean);
+  var token = parts.length >= 2 && parts[0] === 'g' ? decodeURIComponent(parts[1]) : '';
+  if (!token) {
+    try { token = new URLSearchParams(location.search).get('t') || ''; } catch (e) {}
+  }
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(token)) { show('invalid'); return; }
+
+  function rpc(fn, body) {
+    return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: {
+        apikey: SB_KEY,
+        Authorization: 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.status === 204 ? null : r.json();
+    });
+  }
+
+  var ICONS = {
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+  };
+
+  function infoRow(icon, main, sub, link) {
+    var row = document.createElement('div');
+    row.className = 'row';
+    var ic = document.createElement('div');
+    ic.className = 'ic';
+    ic.innerHTML = ICONS[icon];
+    var txt = document.createElement('div');
+    var b = document.createElement('b'); b.textContent = main; txt.appendChild(b);
+    if (sub) { var s = document.createElement('small'); s.textContent = sub; txt.appendChild(s); }
+    if (link) {
+      var a = document.createElement('a');
+      a.href = link.href; a.textContent = link.text;
+      a.target = '_blank'; a.rel = 'noopener noreferrer';
+      txt.appendChild(a);
+    }
+    row.appendChild(ic); row.appendChild(txt);
+    return row;
+  }
+
+  function formatDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    var loc = 'ar-SA-u-nu-latn-ca-gregory';
+    try {
+      var day = d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      var hasTime = /T\d\d:\d\d/.test(iso) && !/T00:00(:00(\.0+)?)?$/.test(iso);
+      var time = hasTime ? d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' }) : null;
+      return { day: day, time: time };
+    } catch (e) {
+      return { day: d.toDateString(), time: null };
+    }
+  }
+
+  function safeMapUrl(u) {
+    if (!u) return null;
+    try {
+      var url = new URL(u);
+      return url.protocol === 'https:' ? url.href : null;
+    } catch (e) { return null; }
+  }
+
+  var state = { remaining: 0, selected: 0 };
+
+  function drawQr() {
+    var qr = qrcode(0, 'M');
+    qr.addData(token);
+    qr.make();
+    $('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  }
+
+  function renderCount() {
+    $('countVal').textContent = String(state.selected);
+    $('plus').disabled = state.selected >= state.remaining;
+    $('minus').disabled = state.selected <= 0;
+    $('save').disabled = state.selected === state.remaining;
+  }
+
+  function render(t) {
+    $('guestName').textContent = t.guest_name || 'ضيفنا العزيز';
+    document.title = 'أهلاً ' + (t.guest_name || '') + ' | عزامة';
+
+    var hosts = [t.host_line1, t.host_line2].filter(Boolean);
+    if (hosts.length) {
+      $('hosts').textContent = hosts.join(' و');
+      $('hostsBlock').hidden = false;
+    }
+    var title = t.title || t.couple_names;
+    if (title) {
+      $('title').textContent = title;
+      $('titleBlock').hidden = false;
+    }
+
+    var info = $('info');
+    info.innerHTML = '';
+    if (t.event_date) {
+      var f = formatDate(t.event_date);
+      if (f) info.appendChild(infoRow('cal', f.day, f.time ? ('الساعة ' + f.time) : null));
+    }
+    var map = safeMapUrl(t.location_map_url);
+    if (t.location_text || map) {
+      info.appendChild(infoRow('pin', t.location_text || 'موقع الحفل', null,
+        map ? { href: map, text: 'افتح الموقع على الخريطة ←' } : null));
+    }
+
+    drawQr();
+
+    state.remaining = Math.max(0, t.remaining_count | 0);
+    state.selected = state.remaining;
+    var usedUp = state.remaining <= 0;
+    $('qr').classList.toggle('used', usedUp);
+    $('qrHint').hidden = usedUp;
+    $('badge').className = 'badge' + (usedUp ? ' used' : '');
+    $('badge').textContent = usedUp
+      ? 'تم استخدام هذا الباركود بالكامل'
+      : (state.remaining === 1 ? 'البطاقة لشخص واحد' : 'البطاقة لـ ' + state.remaining + ' أشخاص');
+    $('countBox').hidden = usedUp;
+    renderCount();
+    show('ticket');
+  }
+
+  function load() {
+    show('loading');
+    rpc('guest_ticket_page', { p_token: token }).then(function (rows) {
+      if (!rows || !rows.length) { show('invalid'); return; }
+      render(rows[0]);
+    }).catch(function () { show('neterr'); });
+  }
+
+  $('retry').addEventListener('click', load);
+  $('plus').addEventListener('click', function () {
+    if (state.selected < state.remaining) { state.selected++; renderCount(); }
+  });
+  $('minus').addEventListener('click', function () {
+    if (state.selected > 0) { state.selected--; renderCount(); }
+  });
+  $('save').addEventListener('click', function () {
+    var n = state.selected;
+    $('save').disabled = true;
+    $('note').className = 'note';
+    $('note').textContent = '';
+    rpc('guest_reduce_remaining', { p_token: token, p_new_count: n }).then(function () {
+      // نقرأ من جديد عشان نعرض الرقم الحقيقي المحفوظ
+      return rpc('guest_ticket_page', { p_token: token });
+    }).then(function (rows) {
+      if (rows && rows.length) render(rows[0]);
+      $('note').className = 'note ok';
+      $('note').textContent = 'تم التحديث ✓';
+    }).catch(function () {
+      $('note').className = 'note err';
+      $('note').textContent = 'تعذّر الحفظ، حاول مرة أخرى';
+      renderCount();
+    });
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

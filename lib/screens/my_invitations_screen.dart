@@ -110,7 +110,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       );
       return;
     }
-    const guardLink = 'https://azzamah.com/app/guard';
+    const guardLink = 'https://azzamah.com/guard';
 
     showDialog(
       context: context,
