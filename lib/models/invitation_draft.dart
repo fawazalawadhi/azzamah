@@ -113,6 +113,14 @@ class InvitationDraft {
   // -------- الألوان --------
   int primaryColorValue;
   int secondaryColorValue;
+
+  /// true بس لما المستخدم يختار اللون الثانوي بنفسه. قبل كذا كان اللون
+  /// محفوظ وما يستخدمه شي، فالدعوات القديمة تبقى بلون واحد زي ما هي.
+  bool secondaryColorChosen;
+
+  /// لون اللمسات (عناوين الأقسام الصغيرة، الأيقونات، البرنامج، العداد،
+  /// نقاط المعرض): الثانوي لو اختاره المستخدم، وإلا الأساسي.
+  int get accentDetailColorValue => secondaryColorChosen ? secondaryColorValue : primaryColorValue;
   int backgroundColorValue;
   // لون عام لكل النصوص اللي ما إلها لون مخصص (الوصف، تفاصيل القاعة،
   // برنامج الحفل، ملاحظة تأكيد الحضور...) - قبل هذا الحقل كانت هذي
@@ -194,6 +202,7 @@ class InvitationDraft {
     this.fallingAnimationDurationSeconds = 8,
     required this.primaryColorValue,
     required this.secondaryColorValue,
+    this.secondaryColorChosen = false,
     required this.backgroundColorValue,
     this.textColorValue = 0xFF2D2D2D,
     this.mutedTextColorValue = 0xFF757575,
@@ -286,6 +295,7 @@ class InvitationDraft {
     'fallingAnimationDurationSeconds': fallingAnimationDurationSeconds,
     'primaryColorValue': primaryColorValue,
     'secondaryColorValue': secondaryColorValue,
+    'secondaryColorChosen': secondaryColorChosen,
     'backgroundColorValue': backgroundColorValue,
     'textColorValue': textColorValue,
     'mutedTextColorValue': mutedTextColorValue,
@@ -352,6 +362,7 @@ class InvitationDraft {
     fallingAnimationDurationSeconds: json['fallingAnimationDurationSeconds'] as int? ?? 8,
     primaryColorValue: json['primaryColorValue'] as int,
     secondaryColorValue: json['secondaryColorValue'] as int,
+    secondaryColorChosen: json['secondaryColorChosen'] as bool? ?? false,
     backgroundColorValue: json['backgroundColorValue'] as int,
     textColorValue: json['textColorValue'] as int? ?? 0xFF2D2D2D,
     mutedTextColorValue: json['mutedTextColorValue'] as int? ?? 0xFF757575,
