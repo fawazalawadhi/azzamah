@@ -54,6 +54,32 @@ class DesignProvider extends ChangeNotifier {
   /// المرحلة 5 بخطة تنفيذ نظام الباقات).
   String? referenceCode;
 
+  /// للأدمن فقط: اسم العميل لو هذا التصميم مسوّى لعميل (null = التصميم
+  /// للأدمن نفسه). ينحفظ بعمود منفصل invitations.client_name (ملف
+  /// security-fix/phase8_client_name.sql)، مو داخل draft_json، لأن محتوى
+  /// draft_json يوصل لأي أحد عنده رابط الدعوة.
+  String? clientName;
+
+  void setClientName(String? value) {
+    final v = value?.trim();
+    clientName = (v == null || v.isEmpty) ? null : v;
+    notifyListeners();
+  }
+
+  /// يحفظ [clientName] للدعوة الحالية. يرجّع false لو ما انحفظ (مثلاً قبل
+  /// تشغيل ملف SQL اللي يضيف العمود) بدون ما يوقف النشر.
+  Future<bool> saveClientName() async {
+    final id = editingInvitationId;
+    if (id == null) return false;
+    try {
+      await supabase.from('invitations').update({'client_name': clientName}).eq('id', id);
+      return true;
+    } catch (e) {
+      debugPrint('saveClientName failed: $e');
+      return false;
+    }
+  }
+
   /// يجلب حدود [planTier] الحالية من جدول public.plan_limits (بيانات عامة
   /// غير حساسة، مقروءة للجميع - انظر RLS بملف SQL المرحلة 1). يُستدعى من
   /// شاشة التصميم عند فتحها ("didChangeDependencies"/initState)، وبعد أي
@@ -105,6 +131,7 @@ class DesignProvider extends ChangeNotifier {
     viewingInvitationId = null;
     planTier = 'free'; // دعوة جديدة لسه ما نُشرت = مجانية دايماً لحد الدفع
     referenceCode = null; // ما فيه رقم مرجعي لحد أول نشر فعلي
+    clientName = null;
     planLimits = PlanLimits.free(); // لا نحمل حدود باقة الدعوة السابقة
     loadPlanLimits();
     notifyListeners();
@@ -131,6 +158,7 @@ class DesignProvider extends ChangeNotifier {
     viewingInvitationId = null;
     planTier = 'free';
     referenceCode = null;
+    clientName = null;
     planLimits = PlanLimits.free();
     loadPlanLimits();
 
@@ -688,6 +716,7 @@ class DesignProvider extends ChangeNotifier {
 
     planTier = invitation['plan_tier'] as String? ?? 'free';
     referenceCode = invitation['reference_code'] as String?;
+    clientName = invitation['client_name'] as String?;
     planLimits = PlanLimits.free();
     await loadPlanLimits();
 
@@ -770,6 +799,7 @@ class DesignProvider extends ChangeNotifier {
     viewingInvitationId = null;
     planTier = 'free';
     _draft.slug = slug;
+    clientName = null;
 
     loadPlanLimits();
     notifyListeners();

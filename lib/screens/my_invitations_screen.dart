@@ -11,6 +11,7 @@ import 'design_screen.dart';
 import 'guest_list_manager_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/account_sidebar.dart';
+import '../widgets/brand_ui.dart';
 import '../widgets/smart_image.dart';
 import '../models/template_model.dart';
 
@@ -395,17 +396,30 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     // وأيقونة القائمة انتقلت لـactions بدل ما تختفي.
     return Scaffold(
       appBar: AppBar(
-        leading: Navigator.canPop(context) ? const BackButton() : null,
-        title: const Text("دعواتي"),
-        actions: [
-          Builder(
-            builder: (ctx) => IconButton(
-              icon: const Icon(Icons.menu),
-              tooltip: 'القائمة',
-              onPressed: () => Scaffold.of(ctx).openDrawer(),
+        toolbarHeight: 68,
+        backgroundColor: AppColors.pageBg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        foregroundColor: AppColors.mulberryDeep,
+        automaticallyImplyLeading: false,
+        titleSpacing: 14,
+        title: Row(
+          children: [
+            Builder(
+              builder: (ctx) => RoundIconButton(
+                icon: Icons.menu_rounded,
+                tooltip: 'القائمة',
+                onPressed: () => Scaffold.of(ctx).openDrawer(),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text('دعواتي', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: AppColors.mulberryDeep)),
+            ),
+            if (Navigator.canPop(context))
+              RoundIconButton(icon: Icons.arrow_back_rounded, tooltip: 'رجوع', onPressed: () => Navigator.maybePop(context)),
+          ],
+        ),
       ),
       drawer: const Drawer(width: kAccountSidebarWidth, child: AccountSidebar()),
       backgroundColor: AppColors.pageBg,
@@ -601,6 +615,20 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 13, color: Color(0xFF6B6474)),
                       ),
+                      // للأدمن: لو التصميم مسوّى لعميل، يظهر اسمه هنا.
+                      if (((invitation['client_name'] as String?) ?? '').trim().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(color: const Color(0xFFFFF3D6), borderRadius: BorderRadius.circular(999)),
+                          child: Text(
+                            'لعميل: ${(invitation['client_name'] as String).trim()}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF8A5A00)),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

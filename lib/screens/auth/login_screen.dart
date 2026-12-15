@@ -7,7 +7,7 @@ import '../../providers/template_provider.dart';
 import '../../services/supabase_config.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/shimmer_gold_button.dart';
-import '../template_gallery_screen.dart';
+import '../main_shell.dart';
 
 /// شاشة تسجيل الدخول وإنشاء حساب جديد (بريد إلكتروني وكلمة مرور عبر Supabase).
 /// تُستخدم قبل أي عملية تتطلب مستخدم مسجّل: حفظ قالب، نشر دعوة، أو دخول لوحة الأدمن.
@@ -61,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const TemplateGalleryScreen()),
+      MaterialPageRoute(builder: (_) => const MainShell()),
           (route) => false,
     );
   }

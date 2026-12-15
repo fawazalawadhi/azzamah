@@ -8,6 +8,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/manual_payment_screen.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
+import 'brand_ui.dart';
 
 /// العرض الثابت المفضّل لـDrawer الشريط الجانبي (نفس القيمة تُستخدم بكل
 /// شاشة تفتح AccountSidebar عشان يكون العرض موحّد بكل مكان).
@@ -189,52 +190,62 @@ class _AccountSidebarState extends State<AccountSidebar> {
   Widget build(BuildContext context) {
     final isAdmin = context.watch<AuthProvider>().isAdmin;
     return Material(
-      color: AppColors.surface,
-      child: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _notLoggedIn
-            ? _NotLoggedInState(onLogin: _goToLogin)
-            : _errorMessage != null
-            ? _ErrorState(message: _errorMessage!, onRetry: _load)
-            : ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            _IdentitySection(email: _email, planTier: _planTier),
-            if (isAdmin) ...[
-              const SizedBox(height: 16),
-              _AdminShortcutTile(onTap: _openAdminPanel),
-            ],
-            const SizedBox(height: 24),
-            _StatsSection(
-              invitationsCount: _invitationsCount,
-              guestsTotal: _guestsTotal,
-              rsvpTotal: _rsvpTotal,
+      color: AppColors.pageBg,
+      child: _loading
+          ? const Center(child: CircularProgressIndicator(color: AppColors.mulberry))
+          : _notLoggedIn
+          ? _NotLoggedInState(onLogin: _goToLogin)
+          : _errorMessage != null
+          ? SafeArea(child: _ErrorState(message: _errorMessage!, onRetry: _load))
+          : ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _IdentitySection(email: _email, planTier: _planTier),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isAdmin) ...[
+                  _AdminShortcutTile(onTap: _openAdminPanel),
+                  const SizedBox(height: 16),
+                ],
+                _StatsSection(
+                  invitationsCount: _invitationsCount,
+                  guestsTotal: _guestsTotal,
+                  rsvpTotal: _rsvpTotal,
+                ),
+                const SizedBox(height: 16),
+                _PlanSection(
+                  plans: _plans,
+                  onUpgrade: _showUpgradeDialog,
+                ),
+                const SizedBox(height: 16),
+                Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      _ShortcutTile(
+                        icon: Icons.support_agent_outlined,
+                        label: 'الدعم',
+                        onTap: _openSupport,
+                      ),
+                      const Divider(height: 1, indent: 16, endIndent: 16, color: Color(0xFFECE3E9)),
+                      _ShortcutTile(
+                        icon: Icons.logout_rounded,
+                        label: 'تسجيل الخروج',
+                        color: const Color(0xFFB3261E),
+                        onTap: _signOut,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
-            _PlanSection(
-              plans: _plans,
-              onUpgrade: _showUpgradeDialog,
-            ),
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 8),
-            _ShortcutTile(
-              icon: Icons.support_agent_outlined,
-              label: 'الدعم',
-              onTap: _openSupport,
-            ),
-            const SizedBox(height: 8),
-            const Divider(),
-            const SizedBox(height: 8),
-            _ShortcutTile(
-              icon: Icons.logout,
-              label: 'تسجيل الخروج',
-              color: Colors.red.shade400,
-              onTap: _signOut,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -300,33 +311,48 @@ class _AdminShortcutTile extends StatelessWidget {
 }
 
 /// تظهر داخل الشريط الجانبي لما ما يكون فيه مستخدم مسجّل دخول أصلاً -
-/// حالة متوقعة وطبيعية (مو خطأ تقني)، فما يصلح لها زر "إعادة المحاولة"
-/// (كان بيرجّع نفس النتيجة دايماً بدون فايدة). بدلها زر "تسجيل الدخول"
-/// يوديه فعلياً لشاشة الدخول - راجع _AccountSidebarState._goToLogin.
+/// حالة متوقعة وطبيعية (مو خطأ تقني)، فما يصلح لها زر "إعادة المحاولة".
+/// بدلها زر "تسجيل الدخول" يوديه فعلياً لشاشة الدخول.
 class _NotLoggedInState extends StatelessWidget {
   final VoidCallback onLogin;
   const _NotLoggedInState({required this.onLogin});
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.person_outline, color: Colors.grey, size: 36),
-            const SizedBox(height: 12),
-            const Text(
-              'قم بتسجيل الدخول لعرض حسابك',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 13.5, fontWeight: FontWeight.w600),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SidebarHeader(child: SizedBox.shrink()),
+        Expanded(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.person_outline_rounded, color: AppColors.mulberrySoft, size: 40),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'سجّل دخولك لعرض حسابك',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.mulberryDeep, fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: onLogin,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.mulberry,
+                      minimumSize: const Size(160, 48),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text('تسجيل الدخول'),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onLogin, child: const Text('تسجيل الدخول')),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -356,60 +382,79 @@ class _ErrorState extends StatelessWidget {
   }
 }
 
+/// الرأس التوتي للقائمة: الشعار فوق، وتحته محتوى (هوية الحساب).
+class _SidebarHeader extends StatelessWidget {
+  final Widget child;
+  const _SidebarHeader({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.mulberryDeep,
+      padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 18, 18, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const BrandTitle(iconSize: 32, fontSize: 24, color: AppColors.goldLogo),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
 class _IdentitySection extends StatelessWidget {
   final String email;
   final String planTier;
   const _IdentitySection({required this.email, required this.planTier});
 
-  Color get _badgeColor {
-    switch (planTier) {
-      case 'standard':
-        return AppColors.blueDeep;
-      case 'plus':
-        return AppColors.pink;
-      case 'professional':
-        return AppColors.pinkDeep;
-      default:
-        return Colors.grey;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final firstLetter = email.isNotEmpty ? email[0].toUpperCase() : '؟';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        CircleAvatar(
-          radius: 28,
-          backgroundColor: AppColors.blueDeep,
-          child: Text(
-            firstLetter,
-            style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
-          ),
+    return _SidebarHeader(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 18),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: AppColors.goldAccent,
+              child: Text(
+                firstLetter,
+                style: const TextStyle(color: AppColors.mulberryDeep, fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    email,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: Colors.white),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      planTierLabel(planTier),
+                      style: const TextStyle(color: AppColors.goldAccent, fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
-        Text(
-          email,
-          textAlign: TextAlign.center,
-          overflow: TextOverflow.ellipsis,
-          maxLines: 1,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            color: _badgeColor.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            planTierLabel(planTier),
-            style: TextStyle(color: _badgeColor, fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -426,43 +471,35 @@ class _StatsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Row(
       children: [
-        _StatCard(icon: Icons.mail_outline_rounded, label: 'الدعوات المنشورة', value: invitationsCount),
-        const SizedBox(height: 10),
-        _StatCard(icon: Icons.groups_outlined, label: 'إجمالي الضيوف', value: guestsTotal),
-        const SizedBox(height: 10),
-        _StatCard(icon: Icons.fact_check_outlined, label: 'ردود RSVP المستلمة', value: rsvpTotal),
+        Expanded(child: _StatCard(label: 'الدعوات', value: invitationsCount, bg: AppColors.mulberryTint, fg: AppColors.mulberry)),
+        const SizedBox(width: 8),
+        Expanded(child: _StatCard(label: 'الضيوف', value: guestsTotal, bg: const Color(0xFFE3F5EE), fg: const Color(0xFF166534))),
+        const SizedBox(width: 8),
+        Expanded(child: _StatCard(label: 'الردود', value: rsvpTotal, bg: const Color(0xFFFFF4DC), fg: const Color(0xFF8A5A00))),
       ],
     );
   }
 }
 
 class _StatCard extends StatelessWidget {
-  final IconData icon;
   final String label;
   final int value;
-  const _StatCard({required this.icon, required this.label, required this.value});
+  final Color bg;
+  final Color fg;
+  const _StatCard({required this.label, required this.value, required this.bg, required this.fg});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.beige,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+      child: Column(
         children: [
-          Icon(icon, size: 20, color: AppColors.blueDeep),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.textDark)),
-          ),
-          Text(
-            '$value',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.blueDeep),
-          ),
+          Text('$value', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: fg)),
+          const SizedBox(height: 2),
+          Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
         ],
       ),
     );
@@ -485,50 +522,69 @@ class _PlanSection extends StatelessWidget {
   Widget build(BuildContext context) {
     // زر الترقية يظهر لو فيه دعوة مجانية (أو ما فيه دعوات أصلاً).
     final canUpgrade = plans.isEmpty || plans.any((p) => p.tier == 'free' && !p.awaitingPayment);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('باقة دعواتك', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        if (plans.isEmpty)
-          const Text('ما عندك دعوات بعد', style: TextStyle(fontSize: 12.5, color: Colors.grey))
-        else
-          for (final p in plans)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.textDark)),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    p.awaitingPayment ? '${planTierLabel(p.tier)} (بانتظار الدفع)' : planTierLabel(p.tier),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: p.awaitingPayment ? const Color(0xFF8A5A00) : AppColors.blueDeep,
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withValues(alpha: .05), blurRadius: 12, offset: const Offset(0, 3))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('باقة دعواتك', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.mulberryDeep)),
+          const SizedBox(height: 8),
+          if (plans.isEmpty)
+            const Text('ما عندك دعوات بعد', style: TextStyle(fontSize: 12.5, color: Color(0xFF8A7D86)))
+          else
+            for (final p in plans)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.ink)),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: p.awaitingPayment
+                            ? const Color(0xFFFFF4DC)
+                            : (p.tier == 'free' ? AppColors.mulberryTint : const Color(0xFFE3F5EE)),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        p.awaitingPayment ? '${planTierLabel(p.tier)} · بانتظار الدفع' : planTierLabel(p.tier),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: p.awaitingPayment
+                              ? const Color(0xFF8A5A00)
+                              : (p.tier == 'free' ? AppColors.mulberry : const Color(0xFF166534)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-        if (canUpgrade) ...[
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
+          if (canUpgrade) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
               onPressed: onUpgrade,
-              icon: const Icon(Icons.upgrade_rounded, size: 18),
+              icon: const Icon(Icons.workspace_premium_rounded, size: 18),
               label: const Text('ترقية الباقة'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.blueDeep,
-                side: const BorderSide(color: AppColors.blueDeep),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.goldAccent,
+                foregroundColor: const Color(0xFF2B1A12),
+                minimumSize: const Size.fromHeight(46),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -542,12 +598,13 @@ class _ShortcutTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tileColor = color ?? AppColors.textDark;
+    final tileColor = color ?? AppColors.mulberryDeep;
     return ListTile(
-      contentPadding: EdgeInsets.zero,
-      dense: true,
-      leading: Icon(icon, color: tileColor, size: 20),
-      title: Text(label, style: TextStyle(color: tileColor, fontSize: 13.5, fontWeight: FontWeight.w600)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      minTileHeight: 52,
+      leading: Icon(icon, color: tileColor, size: 21),
+      title: Text(label, style: TextStyle(color: tileColor, fontSize: 14, fontWeight: FontWeight.w700)),
+      trailing: Icon(Icons.chevron_left_rounded, color: tileColor.withValues(alpha: .5)),
       onTap: onTap,
     );
   }
