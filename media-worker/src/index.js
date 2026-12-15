@@ -2,6 +2,9 @@
 // - POST   /upload/<bucket>?ext=<ext>   رفع ملف (للمستخدم المسجّل فقط)
 // - DELETE /object/<bucket>/<name>      حذف ملف (صاحبه فقط)
 // - POST   /migrate/<bucket>?offset=N   نقل دفعة ملفات من Supabase (بكلمة سر)
+// - GET    /admin/deletion-preview      وش الدعوات اللي جا وقت حذفها (بكلمة سر، بدون حذف)
+// - مرة باليوم (cron): يحذف بيانات الدعوات بعد يوم المناسبة بـ 30 يوم،
+//   فقط لو AUTO_DELETE = "on" (راجع security-fix/phase5_auto_delete.sql)
 //
 // القراءة ما تمر من هنا: الزوار يقرؤون من media.azzamah.com المربوط
 // بالـ bucket مباشرة، عشان ما نستهلك حد طلبات الـ Worker اليومي.
@@ -27,7 +30,7 @@ const MIGRATE_BATCH = 20;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Migrate-Token',
   'Access-Control-Max-Age': '86400',
 };
@@ -60,13 +63,138 @@ export default {
       if (request.method === 'POST' && parts[0] === 'migrate' && parts.length === 2) {
         return await handleMigrate(request, env, parts[1], url);
       }
+      if (request.method === 'GET' && parts[0] === 'admin' && parts[1] === 'deletion-preview') {
+        return await handleDeletionPreview(request, env);
+      }
       if (request.method === 'GET' && parts.length === 0) return json({ ok: true });
       return fail(404, 'not found');
     } catch (e) {
       return fail(500, 'server error');
     }
   },
+
+  // يشتغل حسب crons في wrangler.toml
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runAutoDelete(env).then(
+      (r) => console.log('auto-delete', JSON.stringify(r)),
+      (e) => console.log('auto-delete failed', String(e && e.message || e)),
+    ));
+  },
 };
+
+// ---------------- الحذف التلقائي بعد المناسبة بـ 30 يوم ----------------
+
+// نحدّ كل تشغيل بعدد قليل عشان نبقى تحت حد طلبات الـ Worker المجاني
+const DELETE_BATCH = 10;
+const SUPABASE_MEDIA_BUCKETS = ['covers', 'videos', 'audio'];
+
+function serviceHeaders(env) {
+  return {
+    apikey: env.SUPABASE_SERVICE_KEY,
+    Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`,
+    'Content-Type': 'application/json',
+  };
+}
+
+async function serviceRpc(env, fn, body) {
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: serviceHeaders(env),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${fn} failed (${res.status})`);
+  return res.json();
+}
+
+// يحوّل رابط ملف إلى مكانه: R2 أو Supabase، أو null لو مو من ملفاتنا
+function mediaLocation(env, url) {
+  const r2 = `${env.PUBLIC_MEDIA_BASE}/`;
+  if (url.startsWith(r2)) {
+    const key = decodeURIComponent(url.slice(r2.length));
+    const bucket = key.split('/')[0];
+    if (!RULES[bucket] || key.includes('..')) return null;
+    return { where: 'r2', key };
+  }
+  const sb = `${env.SUPABASE_URL}/storage/v1/object/public/`;
+  if (url.startsWith(sb)) {
+    const rest = decodeURIComponent(url.slice(sb.length));
+    const i = rest.indexOf('/');
+    const bucket = rest.slice(0, i);
+    const path = rest.slice(i + 1);
+    if (!SUPABASE_MEDIA_BUCKETS.includes(bucket) || !path || path.includes('..')) return null;
+    return { where: 'supabase', bucket, path };
+  }
+  return null;
+}
+
+async function deleteSupabaseObjects(env, bucket, paths) {
+  if (!paths.length) return;
+  const res = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${bucket}`, {
+    method: 'DELETE',
+    headers: serviceHeaders(env),
+    body: JSON.stringify({ prefixes: paths }),
+  });
+  if (!res.ok) throw new Error(`storage delete ${bucket} failed (${res.status})`);
+}
+
+async function runAutoDelete(env) {
+  if (env.AUTO_DELETE !== 'on') return { skipped: 'AUTO_DELETE is not on' };
+  if (!env.SUPABASE_SERVICE_KEY) return { skipped: 'service key not set' };
+
+  const due = await serviceRpc(env, 'deletion_due', { p_limit: DELETE_BATCH });
+  const report = { due: due.length, deleted: 0, failed: [] };
+
+  for (const inv of due) {
+    try {
+      const media = Array.isArray(inv.media) ? inv.media : [];
+      const bySupabaseBucket = {};
+      for (const url of media) {
+        const loc = mediaLocation(env, url);
+        if (!loc) continue;
+        if (loc.where === 'r2') {
+          await env.MEDIA.delete(loc.key);
+        } else {
+          (bySupabaseBucket[loc.bucket] ||= []).push(loc.path);
+        }
+      }
+      for (const [bucket, paths] of Object.entries(bySupabaseBucket)) {
+        await deleteSupabaseObjects(env, bucket, paths);
+      }
+      // صفحة الدعوة HTML
+      if (typeof inv.slug === 'string' && /^[a-z0-9-]+$/i.test(inv.slug)) {
+        await deleteSupabaseObjects(env, 'invitations-html', [`${inv.slug}.html`]);
+      }
+      // آخر خطوة: صف الدعوة (الضيوف والردود معه). لو فشل، يعيد المحاولة بكرة.
+      const ok = await serviceRpc(env, 'purge_invitation', {
+        p_invitation_id: inv.invitation_id,
+        p_media_count: media.length,
+      });
+      if (ok === true) report.deleted++;
+      else report.failed.push({ id: inv.invitation_id, reason: 'not due' });
+    } catch (e) {
+      report.failed.push({ id: inv.invitation_id, reason: String(e && e.message || e) });
+    }
+  }
+  return report;
+}
+
+async function handleDeletionPreview(request, env) {
+  const token = request.headers.get('X-Migrate-Token') || '';
+  if (!env.MIGRATE_TOKEN || env.MIGRATE_TOKEN.length < 24 || !safeEqual(token, env.MIGRATE_TOKEN)) {
+    return fail(401, 'bad token');
+  }
+  if (!env.SUPABASE_SERVICE_KEY) return fail(500, 'service key not set');
+  const due = await serviceRpc(env, 'deletion_due', { p_limit: 50 });
+  return json({
+    autoDelete: env.AUTO_DELETE === 'on' ? 'on' : 'off',
+    count: due.length,
+    invitations: due.map((d) => ({
+      slug: d.slug,
+      eventDate: d.event_date,
+      files: Array.isArray(d.media) ? d.media.length : 0,
+    })),
+  });
+}
 
 // يتحقق من توكن المستخدم عند Supabase نفسه ويرجع رقمه، أو null
 async function currentUserId(request, env) {

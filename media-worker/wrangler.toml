@@ -11,6 +11,10 @@ routes = [
   { pattern = "media-api.azzamah.com", custom_domain = true }
 ]
 
+# مرة باليوم الساعة 3 الفجر بتوقيت السعودية (00:00 UTC)
+[triggers]
+crons = ["0 0 * * *"]
+
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "azzamah-media"
@@ -21,6 +25,9 @@ SUPABASE_URL = "https://sayhaiiirpecqioxhcke.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq"
 # الدومين العام اللي يقرأ منه الزوار الملفات (مربوط بالـ bucket مباشرة)
 PUBLIC_MEDIA_BASE = "https://media.azzamah.com"
+# الحذف التلقائي بعد يوم المناسبة بـ 30 يوم. خلّه "off" لين تشوف المعاينة
+# (README: الحذف التلقائي) وبعدين غيّره إلى "on" وانشر من جديد.
+AUTO_DELETE = "off"
 
 # الأسرار (ما تنكتب هنا أبدًا، تنضاف بأمر wrangler secret put):
 #   MIGRATE_TOKEN         كلمة عشوائية طويلة تحمي رابط النقل

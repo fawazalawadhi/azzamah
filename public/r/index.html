@@ -140,6 +140,18 @@
     } catch (e) { return d.toISOString().slice(0, 10); }
   }
 
+  // بعد يوم المناسبة فقط: تاريخ الحذف التلقائي (يوم المناسبة + 30)
+  function deleteDate(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
+    var p = iso.slice(0, 10).split('-').map(Number);
+    var ev = new Date(p[0], p[1] - 1, p[2]);
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    if (today <= ev) return null;
+    var d = new Date(p[0], p[1] - 1, p[2] + 30);
+    try { return d.toLocaleDateString(fmtLoc, { day: 'numeric', month: 'long', year: 'numeric' }); }
+    catch (e) { return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }
+  }
+
   function setPinMsg(t) { $('pinMsg').textContent = t || ''; $('pinMsg').className = 'msg' + (t ? ' err' : ''); }
 
   function load(p, quiet) {
@@ -226,6 +238,10 @@
     });
 
     var info = 'تتحدث الصفحة تلقائياً كل دقيقة.';
+    var del = deleteDate(data.event_date);
+    if (del) {
+      info = 'بتنحذف هذي البيانات تلقائياً يوم ' + del + ' (بعد المناسبة بـ 30 يوم). حمّل ملف Excel قبلها. ' + info;
+    }
     if (data.shown_limit != null && data.total_responses > data.shown_limit) {
       info = 'يظهر آخر ' + data.shown_limit + ' رد من أصل ' + data.total_responses + ' حسب باقة الدعوة. ' + info;
     }
