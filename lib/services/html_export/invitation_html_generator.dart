@@ -1874,46 +1874,33 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
         btn.disabled = true;
         btn.textContent = 'جاري الإرسال...';
         try {
-          var invRes = await fetch(
-            SB_URL + '/rest/v1/invitations?select=id&slug=eq.' + encodeURIComponent(SLUG),
-            { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } }
-          );
-          if (!invRes.ok) {
-            var invErrText = await invRes.text();
-            console.error('RSVP: invitations lookup failed', invRes.status, invErrText);
-            throw new Error('lookup_failed');
-          }
-          var invRows = await invRes.json();
-          if (!invRows || !invRows.length) {
-            console.error('RSVP: no invitation row for slug', SLUG);
-            throw new Error('not_found');
-          }
-          var invitationId = invRows[0].id;
-          var newRowId = savedRowId || (window.crypto && crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + Math.random().toString(16).slice(2)));
-          var payload = {
-            invitation_id: invitationId,
-            attending: attending,
-            guest_count: (attending && ALLOW_GUESTS) ? guestCount : null,
-            guest_name: name,
-            guest_phone: phone
-          };
-          if (!savedRowId) payload.id = newRowId;
-          var url = SB_URL + '/rest/v1/rsvp_responses' + (savedRowId ? ('?id=eq.' + savedRowId) : '');
-          var res = await fetch(url, {
-            method: savedRowId ? 'PATCH' : 'POST',
+          // دالة submit_rsvp (المرحلة 2 من إصلاحات الأمان): تضيف الرد أول
+          // مرة وتعدّله بعدين بنفس المعرّف. قبلها كان تعديل الرد (PATCH)
+          // يرجع نجاح بدون ما يتغير شي لأن الزائر ما يقدر يقرأ الصف.
+          var guestCountVal = (attending && ALLOW_GUESTS) ? guestCount : null;
+          var res = await fetch(SB_URL + '/rest/v1/rpc/submit_rsvp', {
+            method: 'POST',
             headers: {
               apikey: SB_KEY,
               Authorization: 'Bearer ' + SB_KEY,
-              'Content-Type': 'application/json',
-              Prefer: 'return=minimal'
+              'Content-Type': 'application/json'
             },
-            body: JSON.stringify(payload)
+            body: JSON.stringify({
+              p_slug: SLUG,
+              p_response_id: (savedRowId && /^[0-9a-f-]{36}\$/i.test(savedRowId)) ? savedRowId : null,
+              p_attending: attending,
+              p_guest_count: guestCountVal,
+              p_guest_name: name,
+              p_guest_phone: phone
+            })
           });
           if (!res.ok) {
             var errText = await res.text();
-            console.error('RSVP: insert/update failed', res.status, errText);
+            console.error('RSVP: submit failed', res.status, errText);
             throw new Error('write_failed');
           }
+          var newRowId = await res.json();
+          var payload = { guest_count: guestCountVal };
           savedRowId = newRowId;
           localStorage.setItem(storageKey, JSON.stringify({
             id: savedRowId, name: name, phone: phone, attending: attending, guest_count: payload.guest_count

@@ -1539,20 +1539,18 @@ class _RsvpSectionState extends State<_RsvpSection> with TickerProviderStateMixi
     final canPersist = widget.invitationId != null;
     try {
       if (canPersist) {
-        final payload = {
-          'invitation_id': widget.invitationId,
-          'attending': _attending,
-          'guest_count': (_attending && widget.draft.rsvpAllowGuestCount) ? _guestCount : null,
-          'guest_name': _nameController.text.trim(),
-          'guest_phone': _phoneController.text.trim(),
-        };
-        Map<String, dynamic> row;
-        if (_savedRowId != null) {
-          row = await supabase.from('rsvp_responses').update(payload).eq('id', _savedRowId!).select().single();
-        } else {
-          row = await supabase.from('rsvp_responses').insert(payload).select().single();
-        }
-        _savedRowId = row['id'] as String?;
+        // دالة submit_rsvp (المرحلة 2 من إصلاحات الأمان) تضيف الرد أول
+        // مرة وتعدّله بعدين بنفس المعرّف. قبلها كان الإرسال من التطبيق
+        // يفشل لأن الزائر ما يقدر يقرأ الصف بعد إضافته (select بعد insert).
+        final savedId = await supabase.rpc('submit_rsvp', params: {
+          'p_invitation_id': widget.invitationId,
+          'p_response_id': _savedRowId,
+          'p_attending': _attending,
+          'p_guest_count': (_attending && widget.draft.rsvpAllowGuestCount) ? _guestCount : null,
+          'p_guest_name': _nameController.text.trim(),
+          'p_guest_phone': _phoneController.text.trim(),
+        });
+        _savedRowId = savedId as String?;
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(
           _prefsKey,
