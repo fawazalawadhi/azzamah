@@ -151,6 +151,8 @@ class _EventInfoCard extends StatelessWidget {
   final String label;
   final String value;
   final Color accent;
+  /// لون الأيقونة والتسمية (اللون الثانوي لو اختاره المستخدم).
+  final Color? detailAccent;
   final String fontFamily;
   final Color textColor;
   const _EventInfoCard({
@@ -158,12 +160,14 @@ class _EventInfoCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.accent,
+    this.detailAccent,
     required this.fontFamily,
     required this.textColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final detail = detailAccent ?? accent;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -178,15 +182,15 @@ class _EventInfoCard extends StatelessWidget {
             width: 42,
             height: 42,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: accent.withOpacity(0.14), shape: BoxShape.circle),
-            child: Icon(icon, size: 20, color: accent),
+            decoration: BoxDecoration(color: detail.withOpacity(0.14), shape: BoxShape.circle),
+            child: Icon(icon, size: 20, color: detail),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: TextStyle(fontSize: 11, color: accent.withOpacity(0.85), fontWeight: FontWeight.w600)),
+                Text(label, style: TextStyle(fontSize: 11, color: detail.withOpacity(0.85), fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(value, style: AppFonts.style(fontFamily, fontSize: 14.5, fontWeight: FontWeight.w600, color: textColor)),
               ],
@@ -214,7 +218,7 @@ class _SectionShell extends StatelessWidget {
         if (headerLabel != null) ...[
           Text(
             headerLabel!,
-            style: AppFonts.style(draft.titlesFontFamily, fontSize: 13, fontWeight: FontWeight.w600, color: accent),
+            style: AppFonts.style(draft.titlesFontFamily, fontSize: 13, fontWeight: FontWeight.w600, color: Color(draft.accentDetailColorValue)),
           ),
           const SizedBox(height: 10),
         ],
@@ -432,7 +436,7 @@ class _SectionCContent extends StatelessWidget {
             const SizedBox(height: 16),
           ],
           if (hasVenue) ...[
-            _EventInfoCard(icon: Icons.location_on_outlined, label: 'القاعة', value: draft.locationText!, accent: accent, fontFamily: draft.bodyFontFamily, textColor: Color(draft.textColorValue)),
+            _EventInfoCard(icon: Icons.location_on_outlined, label: 'القاعة', value: draft.locationText!, accent: accent, detailAccent: Color(draft.accentDetailColorValue), fontFamily: draft.bodyFontFamily, textColor: Color(draft.textColorValue)),
             if ((draft.locationMapUrl ?? '').isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
@@ -450,6 +454,7 @@ class _SectionCContent extends StatelessWidget {
               label: 'التاريخ',
               value: DateFormat('EEEE d MMMM yyyy', 'ar').format(draft.eventDate!),
               accent: accent,
+              detailAccent: Color(draft.accentDetailColorValue),
               fontFamily: draft.bodyFontFamily,
               textColor: Color(draft.textColorValue),
             ),
@@ -459,6 +464,7 @@ class _SectionCContent extends StatelessWidget {
               label: 'الوقت',
               value: DateFormat('hh:mm a', 'ar').format(draft.eventDate!),
               accent: accent,
+              detailAccent: Color(draft.accentDetailColorValue),
               fontFamily: draft.bodyFontFamily,
               textColor: Color(draft.textColorValue),
             ),
@@ -489,7 +495,7 @@ class _SectionDContent extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (items.isNotEmpty)
-            _ProgramTimeline(items: items, accent: accent, fontFamily: draft.bodyFontFamily, textColor: Color(draft.textColorValue)),
+            _ProgramTimeline(items: items, accent: Color(draft.accentDetailColorValue), fontFamily: draft.bodyFontFamily, textColor: Color(draft.textColorValue)),
           if (items.isNotEmpty && rules.isNotEmpty) const SizedBox(height: 24),
           if (rules.isNotEmpty)
             for (int i = 0; i < rules.length; i++)
@@ -506,7 +512,7 @@ class _SectionDContent extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.check_circle_outline, size: 18, color: accent),
+                      Icon(Icons.check_circle_outline, size: 18, color: Color(draft.accentDetailColorValue)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -1097,7 +1103,7 @@ class _SectionEContentState extends State<_SectionEContent> {
                   width: active ? 18 : 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: active ? widget.accent : widget.accent.withOpacity(0.25),
+                    color: active ? Color(widget.draft.accentDetailColorValue) : Color(widget.draft.accentDetailColorValue).withOpacity(0.25),
                     borderRadius: BorderRadius.circular(3),
                   ),
                 );
@@ -1156,7 +1162,7 @@ class _SectionFContent extends StatelessWidget {
       case GalleryLayout.grid:
         return _buildGrid(images);
       case GalleryLayout.stacked:
-        return _GallerySlider(images: images, accent: accent, imageBuilder: _img);
+        return _GallerySlider(images: images, accent: Color(draft.accentDetailColorValue), imageBuilder: _img);
       case GalleryLayout.sideBySide:
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -1199,7 +1205,7 @@ class _SectionFContent extends StatelessWidget {
           if (hasCountdown)
             limits.allowLiveCountdown
                 ? _CountdownContent(draft: draft, accent: accent)
-                : _StaticEventDateContent(draft: draft, accent: accent),
+                : _StaticEventDateContent(draft: draft, accent: Color(draft.accentDetailColorValue)),
         ],
       ),
     );
@@ -1306,8 +1312,8 @@ class _CountdownContentState extends State<_CountdownContent> {
           width: 56,
           height: 70,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: widget.accent.withOpacity(0.1), borderRadius: BorderRadius.circular(14)),
-          child: Text(value, style: AppFonts.style(widget.draft.bodyFontFamily, fontSize: 20, fontWeight: FontWeight.bold, color: widget.accent)),
+          decoration: BoxDecoration(color: Color(widget.draft.accentDetailColorValue).withOpacity(0.1), borderRadius: BorderRadius.circular(14)),
+          child: Text(value, style: AppFonts.style(widget.draft.bodyFontFamily, fontSize: 20, fontWeight: FontWeight.bold, color: Color(widget.draft.accentDetailColorValue))),
         ),
         const SizedBox(height: 6),
         Text(label, style: TextStyle(fontSize: 11, color: Color(widget.draft.mutedTextColorValue))),
