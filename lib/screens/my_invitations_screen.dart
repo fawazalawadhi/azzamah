@@ -11,6 +11,8 @@ import 'design_screen.dart';
 import 'guest_list_manager_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/account_sidebar.dart';
+import '../widgets/smart_image.dart';
+import '../models/template_model.dart';
 
 class MyInvitationsScreen extends StatefulWidget {
   const MyInvitationsScreen({super.key});
@@ -370,8 +372,9 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
   Widget build(BuildContext context) {
     if (loading) {
       return const Scaffold(
+        backgroundColor: AppColors.pageBg,
         body: Center(
-          child: CircularProgressIndicator(),
+          child: CircularProgressIndicator(color: AppColors.mulberry),
         ),
       );
     }
@@ -398,6 +401,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
         ],
       ),
       drawer: const Drawer(width: kAccountSidebarWidth, child: AccountSidebar()),
+      backgroundColor: AppColors.pageBg,
       body: _buildInvitationsList(),
     );
   }
@@ -417,279 +421,406 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     return "دعوة رقم ${index + 1}";
   }
 
-  Widget _buildInvitationsList() {
-    return Container(
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage('assets/images/homescreen.jpg'),
-            fit: BoxFit.cover,
-          ),
-        ),
-        child: _notLoggedIn
-            ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.person_outline_rounded, size: 70, color: Colors.white70),
-                    const SizedBox(height: 16),
-                    const Text(
-                      "سجّل دخولك لعرض دعواتك",
-                      style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      ),
-                      child: const Text('تسجيل الدخول'),
-                    ),
-                  ],
-                ),
-              )
-            : invitations.isEmpty
-            ? const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.mail_outline_rounded,
-                size: 70,
-                color: Colors.white70,
-              ),
-              SizedBox(height: 16),
-              Text(
-                "ليس لديك أي دعوات منشورة",
-                style: TextStyle(
-                  fontSize: 18,
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        )
-            : ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: invitations.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (_, index) {
-            final invitation = invitations[index];
-            final isPending = invitation['payment_status'] == 'pending';
+  /// draft_json كـMap (يوصل أحياناً كنص JSON).
+  Map? _draftOf(Map invitation) {
+    var draft = invitation['draft_json'];
+    if (draft is String) {
+      try {
+        draft = jsonDecode(draft);
+      } catch (_) {
+        return null;
+      }
+    }
+    return draft is Map ? draft : null;
+  }
 
-            return Stack(
+  static const List<String> _arWeekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+  static const List<String> _arMonths = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+
+  /// سطر التاريخ والباقة تحت اسم الدعوة: "الخميس 24 ديسمبر · باقة بلس".
+  String _subtitleFor(Map invitation) {
+    final parts = <String>[];
+    final raw = _draftOf(invitation)?['eventDate'];
+    if (raw is String && raw.length >= 10) {
+      final d = DateTime.tryParse(raw.substring(0, 10));
+      if (d != null) parts.add('${_arWeekdays[d.weekday - 1]} ${d.day} ${_arMonths[d.month - 1]}');
+    }
+    final isPending = invitation['payment_status'] == 'pending';
+    final tier = (isPending ? invitation['requested_plan_tier'] : invitation['plan_tier']) as String? ?? 'free';
+    parts.add('باقة ${planTierLabel(tier)}');
+    return parts.join(' · ');
+  }
+
+  void _copyGuestLink(Map invitation) {
+    Clipboard.setData(ClipboardData(text: StorageService.guestUrlForSlug(invitation["slug"])));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("تم نسخ رابط الدعوة")));
+  }
+
+  Future<void> _openEditor(Map invitation) async {
+    final design = context.read<DesignProvider>();
+    await design.loadInvitationForEdit(invitation);
+    if (!mounted) return;
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const DesignScreen()));
+  }
+
+  void _openResponses(Map invitation) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => RsvpResponsesScreen(slug: invitation["slug"])),
+    );
+  }
+
+  void _openGuestList(Map invitation) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GuestListManagerScreen(
+          invitationId: invitation["id"],
+          invitationSlug: invitation["slug"],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInvitationsList() {
+    if (_notLoggedIn) {
+      return _CenteredMessage(
+        icon: Icons.person_outline_rounded,
+        title: "سجّل دخولك لعرض دعواتك",
+        action: FilledButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+          ),
+          child: const Text('تسجيل الدخول'),
+        ),
+      );
+    }
+    if (invitations.isEmpty) {
+      return const _CenteredMessage(
+        icon: Icons.mail_outline_rounded,
+        title: "ليس لديك أي دعوات منشورة",
+      );
+    }
+
+    final pendingCount = invitations.where((e) => e['payment_status'] == 'pending').length;
+    final publishedCount = invitations.length - pendingCount;
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      itemCount: invitations.length + 1,
+      separatorBuilder: (_, __) => const SizedBox(height: 14),
+      itemBuilder: (_, i) {
+        if (i == 0) {
+          return Row(
+            children: [
+              Expanded(child: _StatTile(value: invitations.length, label: 'كل الدعوات', bg: AppColors.mulberryTint, fg: AppColors.mulberry)),
+              const SizedBox(width: 8),
+              Expanded(child: _StatTile(value: publishedCount, label: 'منشورة', bg: const Color(0xFFE3F5EE), fg: const Color(0xFF166534))),
+              const SizedBox(width: 8),
+              Expanded(child: _StatTile(value: pendingCount, label: 'بانتظار الدفع', bg: const Color(0xFFFFF4DC), fg: const Color(0xFF8A5A00))),
+            ],
+          );
+        }
+        final index = i - 1;
+        final invitation = invitations[index];
+        return _buildInvitationCard(invitation, index);
+      },
+    );
+  }
+
+  Widget _buildInvitationCard(Map invitation, int index) {
+    final isPending = invitation['payment_status'] == 'pending';
+    final cover = _draftOf(invitation)?['coverImagePath'] as String?;
+    final notice = _deletionNotice(invitation);
+
+    final card = Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withOpacity(0.08), blurRadius: 20, offset: const Offset(0, 6))],
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: isPending ? null : () => _openResponses(invitation),
+            child: Row(
               children: [
-                Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: isPending ? null : () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => RsvpResponsesScreen(
-                        slug: invitation["slug"],
-                      ),
-                    ),
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
+                _InvitationThumb(path: cover),
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const CircleAvatar(
-                            radius: 22,
-                            child: Icon(Icons.mail_outline),
-                          ),
-                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               _displayNameFor(invitation, index),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink),
                             ),
-                          ),
-                          const Icon(Icons.chevron_right),
-                        ],
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      Text(
-                        StorageService.guestUrlForSlug(invitation["slug"]),
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 13,
-                        ),
-                      ),
-
-                      if (_deletionNotice(invitation) != null) ...[
-                        const SizedBox(height: 10),
-                        _deletionNotice(invitation)!,
-                      ],
-
-                      const SizedBox(height: 14),
-
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.bar_chart_rounded,
-                            size: 18,
-                            color: Colors.blue,
                           ),
                           const SizedBox(width: 6),
-                          const Text("عرض الردود"),
+                          _StatusChip(pending: isPending),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          IconButton(
-                            tooltip: "قائمة الضيوف",
-                            icon: const Icon(Icons.people_outline),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => GuestListManagerScreen(
-                                    invitationId: invitation["id"],
-                                    invitationSlug: invitation["slug"],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          IconButton(
-                            tooltip: "رابط العميل للردود",
-                            icon: const Icon(Icons.link_rounded),
-                            onPressed: isPending ? null : () => _showOwnerLinkDialog(invitation),
-                          ),
-                          IconButton(
-                            tooltip: "بوابة الحارس",
-                            icon: const Icon(Icons.shield_outlined, color: AppColors.blueDeep),
-                            onPressed: () => _showGuardAccessDialog(invitation),
-                          ),
-                          IconButton(
-                            tooltip: "تعديل",
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () async {
-                              final design = context.read<DesignProvider>();
-
-                              await design.loadInvitationForEdit(invitation);
-
-                              if (!context.mounted) return;
-
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const DesignScreen(),
-                                ),
-                              );
-                            },
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.red,
-                            ),
-                            tooltip: 'حذف',
-                            onPressed: () => _confirmDelete(invitation),
-                          ),
-                          IconButton(
-                            tooltip: "نسخ الرابط",
-                            icon: const Icon(Icons.copy_rounded),
-                            onPressed: () {
-                              Clipboard.setData(
-                                ClipboardData(
-                                  text: StorageService.guestUrlForSlug(invitation["slug"]),
-                                ),
-                              );
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text("تم نسخ الرابط"),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
+                      const SizedBox(height: 6),
+                      Text(
+                        _subtitleFor(invitation),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF6B6474)),
                       ),
                     ],
                   ),
                 ),
-              ),
+                PopupMenuButton<String>(
+                  tooltip: 'خيارات أكثر',
+                  icon: const Icon(Icons.more_vert_rounded, color: Color(0xFF6B6474)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  onSelected: (v) {
+                    switch (v) {
+                      case 'edit':
+                        _openEditor(invitation);
+                        break;
+                      case 'owner':
+                        _showOwnerLinkDialog(invitation);
+                        break;
+                      case 'delete':
+                        _confirmDelete(invitation);
+                        break;
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (!isPending)
+                      const PopupMenuItem(value: 'edit', child: _MenuRow(icon: Icons.edit_outlined, label: 'تعديل الدعوة')),
+                    if (!isPending)
+                      const PopupMenuItem(value: 'owner', child: _MenuRow(icon: Icons.link_rounded, label: 'رابط العميل للردود')),
+                    const PopupMenuItem(value: 'delete', child: _MenuRow(icon: Icons.delete_outline, label: 'حذف الدعوة', danger: true)),
+                  ],
+                ),
+              ],
             ),
-                if (isPending)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('سيتم إتاحة الدعوة بعد تأكيد الدفع')),
-                        );
-                      },
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                          color: Colors.black.withOpacity(0.6),
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.lock, color: Colors.redAccent, size: 34),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'سيتم إتاحة الدعوة بعد تأكيد الدفع',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  // زر حذف صريح بجانب حالة القفل - قبل هذا
-                                  // ما كان فيه أي طريقة لحذف دعوة معلَّقة
-                                  // (بانتظار تأكيد الدفع) غير أزرار البطاقة
-                                  // اللي القفل يغطيها بالكامل. onPressed هنا
-                                  // يستدعي نفس _confirmDelete اللي يحذف صف
-                                  // القاعدة + كل الأصول المرفوعة (صور/فيديو/
-                                  // صوت) معاً - راجع تصحيح deleteInvitation
-                                  // بـdesign_provider.dart.
-                                  OutlinedButton.icon(
-                                    onPressed: () => _confirmDelete(invitation),
-                                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
-                                    label: const Text('حذف الدعوة', style: TextStyle(color: Colors.white)),
-                                    style: OutlinedButton.styleFrom(
-                                      side: const BorderSide(color: Colors.redAccent),
-                                      backgroundColor: Colors.white.withOpacity(0.08),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+          ),
+          if (notice != null) ...[
+            const SizedBox(height: 10),
+            notice,
+          ],
+          const SizedBox(height: 12),
+          if (isPending)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(color: const Color(0xFFFFF4DC), borderRadius: BorderRadius.circular(14)),
+              child: const Row(
+                children: [
+                  Icon(Icons.lock_clock_outlined, size: 18, color: Color(0xFF8A5A00)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'سيتم إتاحة الدعوة بعد تأكيد الدفع',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF8A5A00), fontWeight: FontWeight.w600),
                     ),
                   ),
+                ],
+              ),
+            )
+          else
+            Row(
+              children: [
+                Expanded(child: _ActionTile(icon: Icons.copy_rounded, label: 'نسخ الرابط', onTap: () => _copyGuestLink(invitation))),
+                const SizedBox(width: 8),
+                Expanded(child: _ActionTile(icon: Icons.bar_chart_rounded, label: 'الردود', onTap: () => _openResponses(invitation))),
+                const SizedBox(width: 8),
+                Expanded(child: _ActionTile(icon: Icons.people_outline, label: 'الضيوف', onTap: () => _openGuestList(invitation))),
+                const SizedBox(width: 8),
+                Expanded(child: _ActionTile(icon: Icons.shield_outlined, label: 'الحارس', onTap: () => _showGuardAccessDialog(invitation))),
               ],
-            );
-          },
-        ),
-      );
+            ),
+        ],
+      ),
+    );
+    return card;
   }
 
+}
+
+/// مربع رقم صغير بأعلى "دعواتي" (كل الدعوات / منشورة / بانتظار الدفع)
+class _StatTile extends StatelessWidget {
+  final int value;
+  final String label;
+  final Color bg;
+  final Color fg;
+  const _StatTile({required this.value, required this.label, required this.bg, required this.fg});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$value', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: fg, height: 1.2)),
+          const SizedBox(height: 2),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF4A4352))),
+        ],
+      ),
+    );
+  }
+}
+
+/// صورة الدعوة المصغّرة (الغلاف) أو قوس توتي لو ما فيه غلاف
+class _InvitationThumb extends StatelessWidget {
+  final String? path;
+  const _InvitationThumb({this.path});
+
+  Widget _placeholder() => const DecoratedBox(
+        decoration: BoxDecoration(gradient: AppColors.primaryGradient),
+        child: Center(child: Icon(Icons.mail_outline_rounded, color: AppColors.goldAccent, size: 26)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        width: 64,
+        height: 78,
+        child: (path ?? '').isNotEmpty
+            ? SmartImage(path: path, fit: BoxFit.cover, errorBuilder: (_) => _placeholder())
+            : _placeholder(),
+      ),
+    );
+  }
+}
+
+/// شارة الحالة: منشورة (أخضر) أو بانتظار الدفع (عنبري)
+class _StatusChip extends StatelessWidget {
+  final bool pending;
+  const _StatusChip({required this.pending});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: pending ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        pending ? 'بانتظار الدفع' : 'منشورة',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: pending ? const Color(0xFF92400E) : const Color(0xFF166534),
+        ),
+      ),
+    );
+  }
+}
+
+/// زر أكشن بالبطاقة: أيقونة توتي فوق نص صغير، بخلفية رمادية فاتحة
+class _ActionTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _ActionTile({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFF7F5F8),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 20, color: AppColors.mulberry),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool danger;
+  const _MenuRow({required this.icon, required this.label, this.danger = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = danger ? Colors.red : AppColors.ink;
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: danger ? Colors.red : AppColors.mulberry),
+        const SizedBox(width: 10),
+        Text(label, style: TextStyle(color: color)),
+      ],
+    );
+  }
+}
+
+/// رسالة بمنتصف الشاشة (غير مسجّل / ما فيه دعوات)
+class _CenteredMessage extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Widget? action;
+  const _CenteredMessage({required this.icon, required this.title, this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 96,
+              height: 96,
+              decoration: const BoxDecoration(color: AppColors.mulberryTint, shape: BoxShape.circle),
+              child: Icon(icon, size: 44, color: AppColors.mulberry),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, color: AppColors.ink, fontWeight: FontWeight.w700),
+            ),
+            if (action != null) ...[
+              const SizedBox(height: 20),
+              action!,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// سطر يعرض قيمة (رابط أو رمز) مع زر نسخ بجانبها - يُستخدم بحوار بوابة الحارس
