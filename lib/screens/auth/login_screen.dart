@@ -115,7 +115,7 @@ class _LoginScreenState extends State<LoginScreen> {
       prefixIcon: Icon(icon, color: AppColors.blueDeep.withOpacity(0.55), size: 20),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: const Color(0xFFFAF6EE), // كريمي فاتح يماشي هوية عزّامة
+      fillColor: AppColors.pageBg,
       contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
       border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(
@@ -124,11 +124,11 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: const BorderSide(color: Color(0xFFC9A24B), width: 1.6), // ذهبي
+        borderSide: const BorderSide(color: AppColors.mulberry, width: 1.6), 
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: const BorderSide(color: Color(0xFF8B1E2E), width: 1.2), // ماروني
+        borderSide: const BorderSide(color: AppColors.mulberryDeep, width: 1.2), 
       ),
     );
   }
@@ -160,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     // عشان ما نثقّل السحب أثناء التمرير أو فتح الكيبورد
                     color: Colors.white.withOpacity(0.92),
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFC9A24B).withOpacity(0.35)),
+                    border: Border.all(color: AppColors.mulberry.withOpacity(0.35)),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withOpacity(0.14),
@@ -183,13 +183,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               gradient: const LinearGradient(
-                                colors: [Color(0xFFC9A24B), Color(0xFF8B1E2E)],
+                                colors: [AppColors.mulberry, AppColors.mulberryDeep],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFC9A24B).withOpacity(0.35),
+                                  color: AppColors.mulberry.withOpacity(0.35),
                                   blurRadius: 14,
                                   offset: const Offset(0, 6),
                                 ),
@@ -276,7 +276,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             _isSignUpMode
                                 ? 'لديك حساب بالفعل؟ سجّل الدخول'
                                 : 'ما عندك حساب؟ أنشئ واحد الآن',
-                            style: const TextStyle(color: Color(0xFF8B1E2E), fontWeight: FontWeight.w600),
+                            style: const TextStyle(color: AppColors.mulberryDeep, fontWeight: FontWeight.w600),
                           ),
                         ),
                         const SizedBox(height: 14),

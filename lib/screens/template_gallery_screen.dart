@@ -81,7 +81,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
             children: [
               TabBar(
                 controller: _tabController,
-                indicatorColor: const Color(0xFFD9708C), // وردي غامق يماشي الخلفية
+                indicatorColor: AppColors.mulberry,
                 indicatorWeight: 3,
                 labelColor: AppColors.maroon,
                 unselectedLabelColor: Colors.black.withOpacity(0.45),
@@ -691,7 +691,7 @@ class _TemplateCard extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [AppColors.maroon, Color(0xFF551017)]),
+                        gradient: const LinearGradient(colors: [AppColors.mulberry, AppColors.mulberryDeep]),
                         borderRadius: BorderRadius.circular(100),
                         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 6, offset: const Offset(0, 2))],
                       ),
@@ -832,11 +832,11 @@ class _TemplateCard extends StatelessWidget {
 class _WaveAppBarBackground extends StatelessWidget {
   const _WaveAppBarBackground();
 
-  static const Color _roseDeep = Color(0xFFEFA3B7);
-  static const Color _roseSoft = Color(0xFFF6C3D0);
-  static const Color _blushTop = Color(0xFFF3B9C8);
-  static const Color _blushMid = Color(0xFFF8D2DC);
-  static const Color _pearl = Color(0xFFFDEBF0);
+  static const Color _roseDeep = Color(0xFFD9A6C6);
+  static const Color _roseSoft = Color(0xFFE9C9DD);
+  static const Color _blushTop = Color(0xFFE4BCD5);
+  static const Color _blushMid = Color(0xFFF0DAE7);
+  static const Color _pearl = Color(0xFFFAF1F6);
 
   @override
   Widget build(BuildContext context) {

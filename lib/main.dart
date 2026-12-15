@@ -202,7 +202,7 @@ class _StartupErrorApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
-        backgroundColor: const Color(0xFFFAF6EF),
+        backgroundColor: AppColors.pageBg,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

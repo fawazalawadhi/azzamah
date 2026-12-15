@@ -635,13 +635,13 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
     }
     .rsvp-guest-stepper .stepper-row { display: flex; align-items: center; gap: 16px; }
     .rsvp-guest-stepper button {
-      width: 32px;
-      height: 32px;
+      width: 44px;
+      height: 44px;
       border-radius: 999px;
       border: none;
       background: var(--accent);
       color: #fff;
-      font-size: 18px;
+      font-size: 22px;
       line-height: 1;
       cursor: pointer;
     }
