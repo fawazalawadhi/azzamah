@@ -206,7 +206,7 @@ class _GuestTicketScreenState extends State<GuestTicketScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                           decoration: BoxDecoration(
-                            color: usedUp ? const Color(0xFF8B1E2E).withOpacity(0.1) : AppColors.gold.withOpacity(0.12),
+                            color: usedUp ? AppColors.mulberryDeep.withOpacity(0.1) : AppColors.gold.withOpacity(0.12),
                             borderRadius: BorderRadius.circular(100),
                           ),
                           child: Text(
@@ -214,7 +214,7 @@ class _GuestTicketScreenState extends State<GuestTicketScreen> {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: usedUp ? const Color(0xFF8B1E2E) : AppColors.maroon,
+                              color: usedUp ? AppColors.mulberryDeep : AppColors.maroon,
                             ),
                           ),
                         ),

@@ -228,8 +228,8 @@ class _AdminShortcutTile extends StatelessWidget {
   final VoidCallback onTap;
   const _AdminShortcutTile({required this.onTap});
 
-  static const _goldDark = Color(0xFFA9812F);
-  static const _goldLight = Color(0xFFD6B562);
+  static const _goldDark = Color(0xFFD9A63F);
+  static const _goldLight = AppColors.goldLogo;
 
   @override
   Widget build(BuildContext context) {

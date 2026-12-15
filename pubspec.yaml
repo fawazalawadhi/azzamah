@@ -93,13 +93,14 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/logo-removebg-preview.png"
+  image_path: "assets/images/app_icon.png"
+  adaptive_icon_background: "#4A1238"
 
   web:
     generate: true
-    image_path: "assets/images/logo-removebg-preview.png"
-    background_color: "#FFFFFF"
-    theme_color: "#8B4513"
+    image_path: "assets/images/app_icon.png"
+    background_color: "#4A1238"
+    theme_color: "#8E2A6B"
 
 flutter:
   uses-material-design: true

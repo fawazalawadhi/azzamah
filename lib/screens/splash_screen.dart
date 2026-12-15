@@ -50,7 +50,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               child: Center(
                 child: ScaleTransition(
                   scale: _pulse,
-                  child: Image.asset('assets/images/logo.png', width: 190),
+                  child: Image.asset('assets/images/logo_full.png', width: 200),
                 ),
               ),
             ),
