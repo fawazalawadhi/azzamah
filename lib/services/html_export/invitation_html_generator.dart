@@ -94,6 +94,7 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${_esc(title)}</title>
+  ${_socialPreviewTags(draft, title)}
   ${_googleFontsLinkTag(draft)}
   <style>
     ${_titleDesignFontFaceCss(draft)}
@@ -315,6 +316,7 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       text-decoration: none;
     }
     .map-button svg { width: 18px; height: 18px; }
+    .add-to-calendar { margin-top: 10px; }
 
     /* -------- قسم D: عنوان القسم + برنامج الحفل + قواعد وتعليمات -------- */
     .section-header-label {
@@ -1063,9 +1065,103 @@ String _sectionCInner(InvitationDraft draft) {
       label: 'الوقت',
       value: DateFormat('hh:mm a', 'ar').format(date),
     ));
+    blocks.add(_addToCalendarButton(draft));
   }
 
   return blocks.join();
+}
+
+/// زر "أضف للتقويم": على الآيفون ينزّل ملف تقويم (.ics) يفتح تطبيق التقويم
+/// مباشرة مع تذكير قبل يوم، وعلى باقي الأجهزة يفتح تقويم Google بالموعد
+/// والمكان معبّأين. الوقت "محلي" (بدون منطقة زمنية) فيظهر بنفس الساعة
+/// المكتوبة بالدعوة. مدة الحفل الافتراضية 3 ساعات.
+String _addToCalendarButton(InvitationDraft draft) {
+  final start = draft.eventDate!;
+  final end = start.add(const Duration(hours: 3));
+  // تنسيق يدوي بأرقام إنجليزية (DateFormat ممكن يطلع أرقام عربية حسب اللغة)
+  String two(int n) => n.toString().padLeft(2, '0');
+  String stamp(DateTime d) => '${d.year.toString().padLeft(4, '0')}${two(d.month)}${two(d.day)}T${two(d.hour)}${two(d.minute)}${two(d.second)}';
+  final title = draft.titleText.trim().isEmpty ? 'دعوة' : draft.titleText.trim();
+  final location = (draft.locationText ?? '').trim();
+  final mapUrl = (draft.locationMapUrl ?? '').trim();
+  final slug = (draft.slug ?? '').trim();
+  final pageUrl = slug.isEmpty ? '' : StorageService.guestUrlForSlug(slug);
+  final details = [if (mapUrl.isNotEmpty) mapUrl, if (pageUrl.isNotEmpty) pageUrl].join('\n');
+
+  String ics(String v) =>
+      v.replaceAll('\\', '\\\\').replaceAll(';', '\\;').replaceAll(',', '\\,').replaceAll('\n', '\\n');
+  String js(String v) => _jsEsc(v).replaceAll('\r', '\\r').replaceAll('<', '\\x3C');
+
+  final icsText = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Azzamah//Invitation//AR',
+    'BEGIN:VEVENT',
+    'UID:${slug.isEmpty ? stamp(start) : slug}@azzamah.com',
+    'DTSTAMP:${stamp(DateTime.now().toUtc())}Z',
+    'DTSTART:${stamp(start)}',
+    'DTEND:${stamp(end)}',
+    'SUMMARY:${ics(title)}',
+    if (location.isNotEmpty) 'LOCATION:${ics(location)}',
+    if (details.isNotEmpty) 'DESCRIPTION:${ics(details)}',
+    'BEGIN:VALARM',
+    'TRIGGER:-P1D',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:${ics(title)}',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+  final googleUrl = Uri.https('calendar.google.com', '/calendar/render', {
+    'action': 'TEMPLATE',
+    'text': title,
+    'dates': '${stamp(start)}/${stamp(end)}',
+    if (location.isNotEmpty) 'location': location,
+    if (details.isNotEmpty) 'details': details,
+  }).toString();
+
+  return '<a class="map-button add-to-calendar" href="${_esc(googleUrl)}" target="_blank" rel="noopener" '
+      'onclick="return window.__azzAddToCalendar(event);">$_iconCalendar أضف للتقويم</a>'
+      '<script>'
+      'window.__azzAddToCalendar = function (e) {'
+      '  var isApple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && "ontouchend" in document;'
+      '  if (!isApple) return true;'
+      '  e.preventDefault();'
+      "  var blob = new Blob(['${js(icsText)}'], { type: 'text/calendar;charset=utf-8' });"
+      '  var a = document.createElement("a");'
+      '  a.href = URL.createObjectURL(blob);'
+      '  a.download = "azzamah-invitation.ics";'
+      '  document.body.appendChild(a); a.click(); a.remove();'
+      '  return false;'
+      '};'
+      '</script>';
+}
+
+/// وسوم معاينة الرابط (واتساب وغيره): اسم الدعوة، والتاريخ والمكان،
+/// وصورة الغلاف لو كانت صورة مرفوعة برابط كامل.
+String _socialPreviewTags(InvitationDraft draft, String title) {
+  final parts = <String>[];
+  if (draft.eventDate != null) {
+    parts.add(DateFormat('EEEE d MMMM yyyy', 'ar').format(draft.eventDate!));
+  }
+  final location = (draft.locationText ?? '').trim();
+  if (location.isNotEmpty) parts.add(location);
+  final description = parts.isEmpty ? 'دعوة من عزّامة' : parts.join(' · ');
+  final cover = (draft.coverImagePath ?? '').trim();
+  final hasImage = cover.startsWith('https://');
+  final slug = (draft.slug ?? '').trim();
+
+  return [
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="عزّامة">',
+    '<meta property="og:title" content="${_esc(title)}">',
+    '<meta property="og:description" content="${_esc(description)}">',
+    '<meta name="description" content="${_esc(description)}">',
+    if (slug.isNotEmpty) '<meta property="og:url" content="${_esc(StorageService.guestUrlForSlug(slug))}">',
+    if (hasImage) '<meta property="og:image" content="${_esc(cover)}">',
+    '<meta name="twitter:card" content="${hasImage ? 'summary_large_image' : 'summary'}">',
+  ].join('\n  ');
 }
 
 /// -------- قسم D: برنامج الحفل (خط زمني) + قواعد وتعليمات الحفل
