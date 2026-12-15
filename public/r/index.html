@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#4A1238">
+<title>ردود الضيوف | عزامة</title>
+<link rel="icon" href="/brand/azzamah-icon.svg" type="image/svg+xml">
+<style>
+  :root{--mulberry:#8E2A6B;--deep:#4A1238;--tint:#F4E8F0;--gold:#F2C35B;--gold2:#FFD37A;--page:#F8F5F7;--ink:#2A1B24;--muted:#7A6573;
+        --ok:#1E7D45;--okbg:#E6F4EA;--bad:#B3261E;--badbg:#FBE9EC}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--page);color:var(--ink);-webkit-font-smoothing:antialiased}
+  header{background:linear-gradient(160deg,var(--mulberry),var(--deep));color:#fff;padding:18px 18px 54px;padding-top:calc(18px + env(safe-area-inset-top))}
+  .brand{display:flex;align-items:center;gap:8px;opacity:.9;font-weight:700}
+  .brand img{width:26px;height:26px}
+  header h1{margin:14px 0 2px;font-size:24px;word-break:break-word}
+  header p{margin:0;opacity:.8;font-size:14px}
+  .wrap{max-width:760px;margin:-38px auto 0;padding:0 14px 40px}
+  .card{background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(74,18,56,.12);padding:20px}
+  .pin{max-width:380px;margin:0 auto;text-align:center}
+  .pin h2{margin:0 0 6px;color:var(--deep)}
+  .pin p{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.7}
+  .pin input{width:200px;height:60px;border-radius:16px;border:2px solid var(--tint);text-align:center;font-size:30px;letter-spacing:12px;direction:ltr;outline:none;font-family:inherit}
+  .pin input:focus{border-color:var(--mulberry)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:46px;padding:0 20px;border:none;border-radius:999px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;
+       background:linear-gradient(135deg,var(--mulberry),var(--deep));color:#fff}
+  .btn.light{background:var(--tint);color:var(--mulberry)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .pin .btn{width:100%;margin-top:14px}
+  .msg{min-height:22px;margin-top:10px;font-size:14px}
+  .msg.err{color:var(--bad)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat{background:#fff;border-radius:18px;padding:14px 10px;text-align:center;box-shadow:0 8px 30px rgba(74,18,56,.1)}
+  .stat b{display:block;font-size:28px;color:var(--deep)}
+  .stat span{font-size:13px;color:var(--muted)}
+  .stat.ok b{color:var(--ok)} .stat.bad b{color:var(--bad)}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 10px}
+  .tools input{flex:1;min-width:160px;height:44px;border-radius:999px;border:2px solid var(--tint);padding:0 16px;font:inherit;outline:none;background:#fff}
+  .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .tab{border:none;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;background:#fff;color:var(--muted);cursor:pointer;box-shadow:0 2px 8px rgba(74,18,56,.08)}
+  .tab.on{background:var(--mulberry);color:#fff}
+  .list{display:grid;gap:8px}
+  .item{background:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 2px 10px rgba(74,18,56,.06)}
+  .item .av{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--tint);color:var(--mulberry)}
+  .item .main{flex:1;min-width:0}
+  .item b{display:block;font-size:15px;word-break:break-word}
+  .item small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+  .item small a{color:var(--mulberry);text-decoration:none;direction:ltr;unicode-bidi:embed}
+  .item .note{font-size:13px;color:var(--ink);margin-top:4px;background:var(--page);border-radius:10px;padding:6px 10px;word-break:break-word}
+  .tag{flex:none;font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .tag.ok{background:var(--okbg);color:var(--ok)} .tag.bad{background:var(--badbg);color:var(--bad)}
+  .empty{text-align:center;color:var(--muted);padding:30px 10px}
+  .info{font-size:13px;color:var(--muted);margin:10px 4px 0;line-height:1.7}
+  .spinner{width:36px;height:36px;border-radius:50%;border:4px solid var(--tint);border-top-color:var(--mulberry);margin:10px auto;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/brand/azzamah-icon.svg" alt=""><span>عزامة</span></div>
+  <h1 id="title">ردود الضيوف</h1>
+  <p id="subtitle">صفحة خاصة بصاحب الدعوة</p>
+</header>
+
+<div class="wrap">
+  <section class="card" id="loading"><div class="spinner"></div></section>
+
+  <section class="card" id="invalid" hidden>
+    <div class="pin"><h2>الرابط غير صحيح</h2><p>هذا الرابط غير صحيح أو تغيّر. اطلب الرابط الجديد من مصمم الدعوة.</p></div>
+  </section>
+
+  <section class="card" id="pinView" hidden>
+    <form class="pin" id="pinForm" autocomplete="off">
+      <h2>اكتب الرمز</h2>
+      <p>الرمز من 4 أرقام، وصلك مع الرابط.</p>
+      <input id="pinInput" inputmode="numeric" pattern="[0-9]*" maxlength="4" aria-label="الرمز">
+      <button class="btn" type="submit" id="pinBtn">عرض الردود</button>
+      <div class="msg" id="pinMsg" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section id="dataView" hidden>
+    <div class="stats">
+      <div class="stat ok"><b id="sPeople">0</b><span>شخص بيحضر</span></div>
+      <div class="stat"><b id="sYes">0</b><span>رد بالحضور</span></div>
+      <div class="stat bad"><b id="sNo">0</b><span>اعتذار</span></div>
+    </div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="ابحث بالاسم أو الرقم" aria-label="بحث">
+      <button class="btn" type="button" id="exportBtn">تحميل Excel</button>
+      <button class="btn light" type="button" id="refreshBtn">تحديث</button>
+    </div>
+    <div class="tabs">
+      <button class="tab on" type="button" data-f="all">الكل</button>
+      <button class="tab" type="button" data-f="yes">بيحضرون</button>
+      <button class="tab" type="button" data-f="no">معتذرين</button>
+    </div>
+    <div class="list" id="list"></div>
+    <p class="info" id="info"></p>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var SB_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
+  var SB_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+  var $ = function (id) { return document.getElementById(id); };
+  function show(id) { ['loading', 'invalid', 'pinView', 'dataView'].forEach(function (x) { $(x).hidden = x !== id; }); }
+
+  var parts = location.pathname.split('/').filter(Boolean);
+  var token = parts[0] === 'r' && parts[1] ? decodeURIComponent(parts[1]) : '';
+  if (!/^[a-f0-9]{20,80}$/i.test(token)) { show('invalid'); return; }
+
+  var PIN_KEY = 'azz_owner_pin_' + token;
+  var pin = null;
+  try { pin = sessionStorage.getItem(PIN_KEY); } catch (e) {}
+  var data = null, filter = 'all', timer = null;
+
+  function rpc(fn, body) {
+    return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+
+  var fmtLoc = 'ar-SA-u-nu-latn-ca-gregory';
+  function fmtDate(iso, withTime) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    try {
+      return withTime
+        ? d.toLocaleString(fmtLoc, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+        : d.toLocaleDateString(fmtLoc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (e) { return d.toISOString().slice(0, 10); }
+  }
+
+  function setPinMsg(t) { $('pinMsg').textContent = t || ''; $('pinMsg').className = 'msg' + (t ? ' err' : ''); }
+
+  function load(p, quiet) {
+    if (!quiet) { $('pinBtn').disabled = true; setPinMsg(''); }
+    return rpc('owner_rsvp_view', { p_token: token, p_pin: p }).then(function (res) {
+      $('pinBtn').disabled = false;
+      var st = res && res.status;
+      if (st === 'ok') {
+        pin = p;
+        try { sessionStorage.setItem(PIN_KEY, p); } catch (e) {}
+        data = res; render(); show('dataView');
+        if (!timer) timer = setInterval(function () { if (!document.hidden) load(pin, true); }, 60000);
+        return;
+      }
+      try { sessionStorage.removeItem(PIN_KEY); } catch (e) {}
+      if (timer) { clearInterval(timer); timer = null; }
+      if (st === 'invalid') { show('invalid'); return; }
+      show('pinView');
+      $('pinInput').value = '';
+      if (st === 'wrong_pin') {
+        setPinMsg('الرمز غير صحيح. باقي ' + res.attempts_left + ' محاولات قبل ما يتقفل الرابط مؤقتاً.');
+      } else if (st === 'locked') {
+        var m = Math.max(1, Math.ceil((res.retry_after_seconds || 900) / 60));
+        setPinMsg('محاولات كثيرة غلط. جرّب بعد ' + m + ' دقيقة.');
+      } else {
+        setPinMsg('صار خطأ، حاول مرة ثانية.');
+      }
+    }).catch(function () {
+      $('pinBtn').disabled = false;
+      if (quiet) return;
+      show('pinView');
+      setPinMsg('ما فيه اتصال بالإنترنت. حاول مرة ثانية.');
+    });
+  }
+
+  function matches(r, q) {
+    if (filter === 'yes' && !r.attending) return false;
+    if (filter === 'no' && r.attending) return false;
+    if (!q) return true;
+    return ((r.name || '') + ' ' + (r.phone || '')).toLowerCase().indexOf(q) !== -1;
+  }
+
+  function render() {
+    $('title').textContent = data.title || 'ردود الضيوف';
+    document.title = 'ردود: ' + (data.title || '') + ' | عزامة';
+    $('subtitle').textContent = data.event_date ? fmtDate(data.event_date, false) : 'صفحة خاصة بصاحب الدعوة';
+    var s = data.summary || {};
+    $('sPeople').textContent = s.attending_people || 0;
+    $('sYes').textContent = s.attending_responses || 0;
+    $('sNo').textContent = s.declined_responses || 0;
+
+    var q = $('q').value.trim().toLowerCase();
+    var list = $('list');
+    list.innerHTML = '';
+    var rows = (data.responses || []).filter(function (r) { return matches(r, q); });
+    if (!rows.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = (data.responses || []).length ? 'ما فيه نتائج' : 'ما وصل أي رد للحين';
+      list.appendChild(e);
+    }
+    rows.forEach(function (r) {
+      var it = document.createElement('div'); it.className = 'item';
+      var av = document.createElement('div'); av.className = 'av';
+      av.textContent = (r.name || '؟').trim().charAt(0) || '؟';
+      var main = document.createElement('div'); main.className = 'main';
+      var b = document.createElement('b'); b.textContent = r.name || 'بدون اسم'; main.appendChild(b);
+      var sm = document.createElement('small');
+      if (r.phone) {
+        var a = document.createElement('a');
+        a.href = 'tel:' + String(r.phone).replace(/[^0-9+]/g, '');
+        a.textContent = r.phone;
+        sm.appendChild(a);
+        sm.appendChild(document.createTextNode(' · '));
+      }
+      sm.appendChild(document.createTextNode(fmtDate(r.at, true)));
+      main.appendChild(sm);
+      if (r.note) { var n = document.createElement('div'); n.className = 'note'; n.textContent = r.note; main.appendChild(n); }
+      var tag = document.createElement('span');
+      tag.className = 'tag ' + (r.attending ? 'ok' : 'bad');
+      tag.textContent = r.attending ? ('بيحضر' + (r.count > 1 ? ' (' + r.count + ')' : '')) : 'معتذر';
+      it.appendChild(av); it.appendChild(main); it.appendChild(tag);
+      list.appendChild(it);
+    });
+
+    var info = 'تتحدث الصفحة تلقائياً كل دقيقة.';
+    if (data.shown_limit != null && data.total_responses > data.shown_limit) {
+      info = 'يظهر آخر ' + data.shown_limit + ' رد من أصل ' + data.total_responses + ' حسب باقة الدعوة. ' + info;
+    }
+    $('info').textContent = info;
+  }
+
+  // ملف CSV يفتحه Excel بالعربي. نحمي من الخلايا اللي تبدأ بـ = + - @
+  function cell(v) {
+    var s = v == null ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function exportCsv() {
+    if (!data) return;
+    var lines = [['الاسم', 'الجوال', 'الحضور', 'العدد', 'ملاحظة', 'وقت الرد'].map(cell).join(',')];
+    (data.responses || []).forEach(function (r) {
+      lines.push([r.name, r.phone, r.attending ? 'بيحضر' : 'معتذر', r.attending ? (r.count || 1) : 0, r.note,
+        new Date(r.at).toLocaleString('en-GB')].map(cell).join(','));
+    });
+    var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    var name = (data.title || 'ردود').replace(/[\\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'ردود';
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ردود - ' + name + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+
+  $('pinForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = $('pinInput').value.replace(/\D/g, '');
+    if (v.length !== 4) { setPinMsg('الرمز 4 أرقام'); return; }
+    if (!$('pinBtn').disabled) load(v);
+  });
+  $('pinInput').addEventListener('input', function () {
+    var v = this.value.replace(/\D/g, '').slice(0, 4);
+    if (v !== this.value) this.value = v;
+    if (v.length === 4 && !$('pinBtn').disabled) load(v);
+  });
+  $('q').addEventListener('input', render);
+  $('exportBtn').addEventListener('click', exportCsv);
+  $('refreshBtn').addEventListener('click', function () { if (pin) load(pin, true); });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
+    t.addEventListener('click', function () {
+      filter = t.getAttribute('data-f');
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x === t); });
+      render();
+    });
+  });
+
+  if (pin) load(pin); else { show('pinView'); $('pinInput').focus(); }
+})();
+</script>
+</body>
+</html>

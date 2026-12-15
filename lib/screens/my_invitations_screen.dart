@@ -153,6 +153,103 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     );
   }
 
+  /// رابط سري لصاحب المناسبة (العميل اللي ما عنده حساب) يشوف فيه الردود
+  /// برمز من 4 أرقام. الرابط والرمز ينشؤون أول مرة من السيرفر
+  /// (owner_link_get في security-fix/phase4_owner_link.sql).
+  Future<void> _showOwnerLinkDialog(Map invitation, {bool reset = false}) async {
+    Map<String, dynamic>? row;
+    try {
+      final rows = await supabase.rpc('owner_link_get', params: {
+        'p_invitation_id': invitation['id'],
+        'p_reset': reset,
+      }) as List;
+      if (rows.isNotEmpty) row = rows.first as Map<String, dynamic>;
+    } catch (e) {
+      debugPrint(e.toString());
+    }
+    if (!mounted) return;
+    if (row == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر تجهيز رابط العميل، حاول مرة ثانية')),
+      );
+      return;
+    }
+    final link = 'https://azzamah.com/r/${row['token']}';
+    final pin = '${row['pin']}';
+    final message = 'رابط متابعة ردود ضيوفك:\n$link\n\nالرمز: $pin';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('رابط العميل للردود'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'أرسل الرابط والرمز لصاحب المناسبة. يفتح الرابط ويكتب الرمز ويشوف الردود أول بأول ويحمّلها كملف Excel، بدون ما يسجّل حساب.',
+              style: TextStyle(fontSize: 13, color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
+            const Text('الرابط:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 4),
+            _CopyRow(
+              value: link,
+              onCopy: () {
+                Clipboard.setData(ClipboardData(text: link));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ الرابط')));
+              },
+            ),
+            const SizedBox(height: 12),
+            const Text('الرمز:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 4),
+            _CopyRow(
+              value: pin,
+              onCopy: () {
+                Clipboard.setData(ClipboardData(text: pin));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ الرمز')));
+              },
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                icon: const Icon(Icons.send_outlined, size: 18),
+                label: const Text('نسخ رسالة جاهزة للواتساب'),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: message));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ الرسالة')));
+                },
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: ctx,
+                builder: (c) => AlertDialog(
+                  title: const Text('تغيير الرابط والرمز؟'),
+                  content: const Text('الرابط القديم بيوقف يشتغل، ولازم ترسل الجديد للعميل.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+                    FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('غيّرهم')),
+                  ],
+                ),
+              );
+              if (ok != true || !ctx.mounted) return;
+              Navigator.pop(ctx);
+              await _showOwnerLinkDialog(invitation, reset: true);
+            },
+            child: const Text('تغيير الرابط والرمز'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _confirmDelete(Map invitation) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -415,6 +512,11 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                                 ),
                               );
                             },
+                          ),
+                          IconButton(
+                            tooltip: "رابط العميل للردود",
+                            icon: const Icon(Icons.link_rounded),
+                            onPressed: isPending ? null : () => _showOwnerLinkDialog(invitation),
                           ),
                           IconButton(
                             tooltip: "بوابة الحارس",
