@@ -93,14 +93,9 @@ class _GuardEntryScreenState extends State<GuardEntryScreen> {
       // نوقف هنا حتى لو الرمز نفسه صحيح - رمز الحارس يبقى موجود دايماً
       // بقاعدة البيانات بغض النظر عن الباقة (قيمة افتراضية بالعمود).
       try {
-        final invitationRow = await supabase
-            .from('invitations')
-            .select('plan_tier')
-            .eq('guard_access_code', code)
-            .maybeSingle();
-        final tier = invitationRow?['plan_tier'] as String? ?? 'free';
-        final limitsRow = await supabase.from('plan_limits').select('allow_guard_gate').eq('tier', tier).maybeSingle();
-        final allowed = limitsRow?['allow_guard_gate'] as bool? ?? false;
+        // دالة guard_gate_allowed (المرحلة 2 من إصلاحات الأمان) ترجع
+        // true/false بس، بدل قراءة جدول الدعوات مباشرة بالرمز.
+        final allowed = await supabase.rpc('guard_gate_allowed', params: {'p_guard_code': code}) as bool? ?? false;
         if (!allowed) {
           if (!mounted) return;
           setState(() {

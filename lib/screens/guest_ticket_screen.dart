@@ -37,11 +37,10 @@ class _GuestTicketScreenState extends State<GuestTicketScreen> {
 
   Future<void> _load() async {
     try {
-      final row = await supabase
-          .from('invitation_guests')
-          .select()
-          .eq('checkin_token', widget.token)
-          .maybeSingle();
+      // دالة guest_get_ticket (المرحلة 2 من إصلاحات الأمان): ترجع بيانات
+      // هذي التذكرة بس، بدل قراءة جدول الضيوف مباشرة.
+      final rows = await supabase.rpc('guest_get_ticket', params: {'p_token': widget.token}) as List;
+      final row = rows.isEmpty ? null : rows.first as Map<String, dynamic>;
 
       if (!mounted) return;
 

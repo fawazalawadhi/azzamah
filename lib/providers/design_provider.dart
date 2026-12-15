@@ -701,13 +701,9 @@ class DesignProvider extends ChangeNotifier {
             (_) => chars[random.nextInt(chars.length)],
       ).join();
 
-      final exists = await supabase
-          .from('invitations')
-          .select('id')
-          .eq('slug', slug)
-          .maybeSingle();
+      final taken = await supabase.rpc('is_slug_taken', params: {'p_slug': slug}) as bool;
 
-      if (exists == null) break;
+      if (!taken) break;
     } while (true);
     return slug;
   }

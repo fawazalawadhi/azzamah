@@ -37,7 +37,10 @@ class _InvitationViewScreenState extends State<InvitationViewScreen> {
 
   Future<void> _load() async {
     try {
-      final row = await supabase.from('invitations').select().eq('slug', widget.slug).maybeSingle();
+      // عبر دالة get_public_invitation (المرحلة 2 من إصلاحات الأمان): ترجع
+      // المعرّف ومحتوى الدعوة فقط، بدل قراءة صف الدعوة كامل من الجدول.
+      final rows = await supabase.rpc('get_public_invitation', params: {'p_slug': widget.slug}) as List;
+      final row = rows.isEmpty ? null : rows.first as Map<String, dynamic>;
       if (!mounted) return;
       if (row == null) {
         setState(() {
