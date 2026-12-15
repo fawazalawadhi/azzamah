@@ -6,12 +6,14 @@ class WebVideoSurface extends StatelessWidget {
   final String path;
   final bool autoplay;
   final Duration startAt;
+  final bool muted;
 
   const WebVideoSurface({
     super.key,
     required this.path,
     this.autoplay = false,
     this.startAt = Duration.zero,
+    this.muted = true,
   });
 
   @override

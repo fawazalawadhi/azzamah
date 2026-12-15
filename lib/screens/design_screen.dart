@@ -35,6 +35,7 @@ import '../widgets/smart_image.dart';
 import '../widgets/title_design_picker.dart';
 import '../widgets/guest_page_preview.dart';
 import '../widgets/overlay_elements_layer.dart';
+import '../widgets/video_surface.dart';
 import 'auth/login_screen.dart';
 import 'manual_payment_screen.dart';
 
@@ -2782,6 +2783,9 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
   }
 
   void _initVideoIfNeeded() {
+    // على الويب الخلفية تُعرض بـ WebVideoSurface مباشرة (شوف
+    // _buildRealBackground)، فما نحتاج مشغّل video_player هناك.
+    if (kIsWeb) return;
     final path = widget.videoPath;
     if (path == null || path.isEmpty) return;
     // نفس منطق تحديد نوع المصدر المستخدم بالمعاينة الحية (live_preview.dart)
@@ -3006,6 +3010,29 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
   }
 
   Widget _buildRealBackground() {
+    final videoPath = widget.videoPath;
+    if (kIsWeb && videoPath != null && videoPath.isNotEmpty) {
+      // نفس طريقة المعاينة الحية على الويب: فيديو المتصفح يملأ اللوحة ويقصّ
+      // الزوائد مثل صورة الغلاف، متوقف عند ثانية ظهور العنصر، ويشتغل من
+      // البداية مع زر ▶. صورة الغلاف تحته لين يجهز الفيديو.
+      final coverPath = widget.coverImagePath;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (coverPath != null && coverPath.isNotEmpty)
+            SmartImage(path: coverPath, fit: BoxFit.cover, errorBuilder: (_) => _fallbackBackground())
+          else
+            _fallbackBackground(),
+          WebVideoSurface(
+            path: videoPath,
+            autoplay: _isPreviewPlaying,
+            startAt: _isPreviewPlaying
+                ? Duration.zero
+                : Duration(milliseconds: (widget.element.startDelaySeconds * 1000).round()),
+          ),
+        ],
+      );
+    }
     if (_videoController != null && _videoReady) {
       final size = _videoController!.value.size;
       return SizedBox.expand(
