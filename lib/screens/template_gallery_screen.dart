@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -60,102 +59,67 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
     final userId = auth.userId;
 
     return Scaffold(
+      // الهوية الجديدة (نموذج "توتي وذهبي"): خلفية فاتحة موحّدة بدل صورة
+      // homescreen.jpg، وكروت بيضاء فوقها.
+      backgroundColor: AppColors.pageBg,
       appBar: AppBar(
-        toolbarHeight: 72, // كانت 56 الافتراضية - المحتوى يلزق بحافة الشاشة العليا فوراً لأن الثيم يخلي الـ AppBar شفافة بدون أي فاصل بصري
-        backgroundColor: Colors.transparent,
+        toolbarHeight: 64,
+        backgroundColor: AppColors.pageBg,
         elevation: 0,
         scrolledUnderElevation: 0,
-        // خلفية مموّجة بعائلة الوردي فقط: وردي وردة ← وردي فاتح ← أبيض، بحافة
-        // متموّجة بثلاث طبقات (راجع _WaveAppBarBackground بآخر الملف). الخلفية فاتحة، فالعنوان
-        // وأيقونة القائمة الجانبية بالخمري بدل الأبيض عشان يبانون بوضوح.
-        // هذا التخصيص محلي لهذي الشاشة فقط وما يؤثر على أي AppBar ثاني.
-        foregroundColor: AppColors.maroon,
-        flexibleSpace: const _WaveAppBarBackground(),
+        foregroundColor: AppColors.mulberryDeep,
         title: const Text('اختر قالبك', style: TextStyle(fontWeight: FontWeight.w800)),
-        // 14 أسفل التبويبات: مساحة للحافة المتموّجة عشان ما تقص خط التبويب الذهبي
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(kTextTabBarHeight + 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TabBar(
-                controller: _tabController,
-                indicatorColor: AppColors.mulberry,
-                indicatorWeight: 3,
-                labelColor: AppColors.maroon,
-                unselectedLabelColor: Colors.black.withOpacity(0.45),
-                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                tabs: const [Tab(text: 'القوالب العامة'), Tab(text: 'قوالبي الخاصة')],
-              ),
-              const SizedBox(height: 14),
-            ],
-          ),
-        ),
-      ),
-      // الشريط الجانبي (معلومات الحساب) - **تصحيح فجوة:** كان مقفول تماماً
-      // (`drawer: null`) لو المستخدم غير مسجّل دخول، فما فيه أي طريقة يوصل
-      // فيها زائر لزر "تسجيل الدخول" من صفحة القوالب أصلاً (ولا حتى أيقونة
-      // الهامبرغر تظهر بالAppBar وقتها - Flutter يخفيها تلقائياً لو
-      // drawer == null). AccountSidebar أصلاً معه حالة "غير مسجّل دخول"
-      // كاملة (`_NotLoggedInState` بزر "تسجيل الدخول") - فقط كانت الشاشة
-      // ما تعطيه فرصة يظهر. الآن الدراور متاح دايماً بغض النظر عن حالة
-      // الدخول.
-      drawer: const Drawer(width: kAccountSidebarWidth, child: AccountSidebar()),
-      body: Container(
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage('assets/images/homescreen.jpg'),
-            fit: BoxFit.cover,
-          ),
-        ),        child: Column(
-        children: [
+        actions: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _GhostActionButton(
-                    icon: Icons.add_rounded,
-                    label: 'ابدأ التصميم',
-                    onPressed: () => _startBlank(context),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _GhostActionButton(
-                    icon: Icons.mail_outline_rounded,
-                    label: 'دعواتي',
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const MyInvitationsScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _SystemTemplatesTab(
-                  filter: _filter,
-                  onFilterChanged: (c) => setState(() => _filter = c),
-                  templates: templates,
-                  userPlanTier: _userPlanTier,
-                ),
-                _MyTemplatesTab(templates: templates, userId: userId),
-              ],
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: TextButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MyInvitationsScreen()),
+                );
+              },
+              icon: const Icon(Icons.mail_outline_rounded, size: 20),
+              label: const Text('دعواتي'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.mulberry,
+                backgroundColor: AppColors.mulberryTint,
+                minimumSize: const Size(44, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 13.5),
+              ),
             ),
           ),
         ],
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorColor: AppColors.mulberry,
+          indicatorWeight: 3,
+          indicatorSize: TabBarIndicatorSize.label,
+          dividerColor: Colors.transparent,
+          labelColor: AppColors.mulberryDeep,
+          unselectedLabelColor: const Color(0xFF8A8392),
+          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+          tabs: const [Tab(text: 'القوالب العامة'), Tab(text: 'قوالبي الخاصة')],
+        ),
       ),
+      // الشريط الجانبي (معلومات الحساب) متاح دايماً بغض النظر عن حالة الدخول
+      // (فيه زر "تسجيل الدخول" للزائر).
+      drawer: const Drawer(width: kAccountSidebarWidth, child: AccountSidebar()),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _SystemTemplatesTab(
+            filter: _filter,
+            onFilterChanged: (c) => setState(() => _filter = c),
+            templates: templates,
+            userPlanTier: _userPlanTier,
+            onStartBlank: () => _startBlank(context),
+          ),
+          _MyTemplatesTab(templates: templates, userId: userId),
+        ],
       ),
     );
   }
@@ -166,28 +130,104 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
   }
 }
 
-/// زر أكشن ثانوي بشكل موحّد (pill خفيف بحدّ ذهبي) بدل OutlinedButton.icon
-/// الافتراضي - يماشي هوية عزّامة بدون أي تكلفة أداء إضافية (نفس الودجت،
-/// بس بستايل مخصص).
-class _GhostActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-  const _GhostActionButton({required this.icon, required this.label, required this.onPressed});
+/// عدد أعمدة شبكة القوالب حسب عرض الشاشة (عمودين على الجوال، لين 5 على الديسكتوب)
+int _gridColumnsFor(double width) {
+  if (width >= 1400) return 5;
+  if (width >= 1100) return 4;
+  if (width >= 820) return 3;
+  return 2;
+}
+
+SliverGridDelegate _gridDelegateFor(double width) => SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: _gridColumnsFor(width),
+      childAspectRatio: 0.62,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 14,
+    );
+
+/// بانر "صمّم دعوتك في دقائق" بأعلى القوالب العامة (من النموذج): خلفية توتي
+/// غامقة، دائرة توتي زخرفية، قوس دعوة أبيض بحدّ ذهبي، وزر ذهبي يبدأ تصميم فاضي.
+class _StartBanner extends StatelessWidget {
+  final VoidCallback onStart;
+  const _StartBanner({required this.onStart});
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 18, color: AppColors.maroon),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 13),
-        backgroundColor: Colors.white.withOpacity(0.75),
-        foregroundColor: AppColors.maroon,
-        side: BorderSide(color: AppColors.gold.withOpacity(0.6), width: 1.2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        color: AppColors.mulberryDeep,
+        constraints: const BoxConstraints(minHeight: 150),
+        child: Stack(
+          children: [
+            Positioned(
+              left: -30,
+              top: -30,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(color: AppColors.mulberry.withOpacity(0.55), shape: BoxShape.circle),
+              ),
+            ),
+            Positioned(
+              left: 18,
+              bottom: -6,
+              child: Container(
+                width: 82,
+                height: 108,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.95),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(41)),
+                ),
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: AppColors.goldAccent, width: 1.5),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(33)),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text(
+                    'دعوة',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: AppColors.mulberryDeep),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 22, 116, 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'صمّم دعوتك في دقائق',
+                    style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, height: 1.35),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'اختر قالب جاهز أو ابدأ من الصفر',
+                    style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    onPressed: onStart,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('ابدأ التصميم'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.goldAccent,
+                      foregroundColor: const Color(0xFF2B1A12),
+                      elevation: 0,
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -198,76 +238,209 @@ class _SystemTemplatesTab extends StatelessWidget {
   final ValueChanged<EventCategory?> onFilterChanged;
   final TemplateProvider templates;
   final String userPlanTier;
+  final VoidCallback onStartBlank;
   const _SystemTemplatesTab({
     required this.filter,
     required this.onFilterChanged,
     required this.templates,
     required this.userPlanTier,
+    required this.onStartBlank,
   });
 
   @override
   Widget build(BuildContext context) {
     final items = filter == null ? templates.systemTemplates() : templates.byCategory(filter!);
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                _FilterChipItem(label: 'الكل', selected: filter == null, onTap: () => onFilterChanged(null)),
-                ...EventCategory.values.map((c) => _FilterChipItem(
-                  label: c.arabicLabel,
-                  selected: filter == c,
-                  onTap: () => onFilterChanged(c),
-                )),
-              ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              sliver: SliverToBoxAdapter(child: _StartBanner(onStart: onStartBlank)),
             ),
-          ),
-          const SizedBox(height: 16),
-          if (templates.lastErrorMessage != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8)),
-              child: const Row(
-                children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text('تعذّر الاتصال بقاعدة البيانات، نعرض قوالب مؤقتة.', style: TextStyle(fontSize: 11, color: Colors.black87)),
-                  ),
-                ],
+            const SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 20, 16, 10),
+              sliver: SliverToBoxAdapter(
+                child: Text('المناسبات', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink)),
               ),
             ),
-          Expanded(
-            child: templates.isLoading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
-                : items.isEmpty
-                ? _EmptyState(icon: Icons.category_outlined, message: 'لا توجد قوالب في هذا التصنيف بعد')
-                : _TemplateGrid(
-              items: items,
-              cardBuilder: (t) {
-                final locked = planTierRank(userPlanTier) < planTierRank(t.requiredPlan);
-                return _TemplateCard(
-                  name: t.name,
-                  thumbnailImagePath: t.thumbnailImagePath,
-                  categoryLabel: t.category.arabicLabel,
-                  locked: locked,
-                  // كانت هذي القيمة تُقرأ من خريطة محلية ناقصة 'plus' - قالب
-                  // مقفول بباقة "بلس" يطلع بدون شارة اسم باقة إطلاقاً. الآن
-                  // تُقرأ من kPlanTierLabels الموحّدة بtemplate_model.dart.
-                  lockedPlanLabel: planTierLabel(t.requiredPlan),
-                  onTap: () => locked ? _showUpgradeDialog(context, t) : _openInDesigner(context, t),
-                  onPreview: () => _openPreview(context, t),
-                );
-              },
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 96,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    _CategoryCircle(
+                      label: 'الكل',
+                      icon: Icons.apps_rounded,
+                      tint: AppColors.mulberryTint,
+                      selected: filter == null,
+                      onTap: () => onFilterChanged(null),
+                    ),
+                    ...EventCategory.values.map((c) => _CategoryCircle(
+                          label: c.arabicLabel,
+                          icon: _categoryIcon(c),
+                          tint: _categoryTint(c),
+                          selected: filter == c,
+                          onTap: () => onFilterChanged(c),
+                        )),
+                  ],
+                ),
+              ),
             ),
+            if (templates.lastErrorMessage != null)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12)),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text('تعذّر الاتصال بقاعدة البيانات، نعرض قوالب مؤقتة.', style: TextStyle(fontSize: 12, color: Colors.black87)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            const SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 18, 16, 12),
+              sliver: SliverToBoxAdapter(
+                child: Text('القوالب', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              ),
+            ),
+            if (templates.isLoading)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.mulberry)),
+                ),
+              )
+            else if (items.isEmpty)
+              const SliverToBoxAdapter(
+                child: _EmptyState(icon: Icons.category_outlined, message: 'لا توجد قوالب في هذا التصنيف بعد'),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                sliver: SliverGrid(
+                  gridDelegate: _gridDelegateFor(constraints.maxWidth),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final t = items[index];
+                      final locked = planTierRank(userPlanTier) < planTierRank(t.requiredPlan);
+                      return _TemplateCard(
+                        name: t.name,
+                        thumbnailImagePath: t.thumbnailImagePath,
+                        categoryLabel: t.category.arabicLabel,
+                        locked: locked,
+                        // اسم الباقة من kPlanTierLabels الموحّدة بtemplate_model.dart
+                        planLabel: locked ? planTierLabel(t.requiredPlan) : 'مجاني',
+                        onTap: () => locked ? _showUpgradeDialog(context, t) : _openInDesigner(context, t),
+                        onPreview: () => _openPreview(context, t),
+                      );
+                    },
+                    childCount: items.length,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+IconData _categoryIcon(EventCategory c) {
+  switch (c) {
+    case EventCategory.wedding:
+      return Icons.diamond_outlined;
+    case EventCategory.engagement:
+      return Icons.favorite_border_rounded;
+    case EventCategory.newborn:
+      return Icons.child_care_rounded;
+    case EventCategory.graduation:
+      return Icons.school_outlined;
+    case EventCategory.general:
+      return Icons.auto_awesome_outlined;
+  }
+}
+
+Color _categoryTint(EventCategory c) {
+  switch (c) {
+    case EventCategory.wedding:
+      return const Color(0xFFFCE4F1);
+    case EventCategory.engagement:
+      return const Color(0xFFFFE9D6);
+    case EventCategory.newborn:
+      return const Color(0xFFEFE6FB);
+    case EventCategory.graduation:
+      return const Color(0xFFE3F5EE);
+    case EventCategory.general:
+      return const Color(0xFFFFF4D6);
+  }
+}
+
+/// دائرة تصنيف (من النموذج): أيقونة توتي داخل دائرة ملوّنة خفيفة، والاسم تحتها.
+/// المختارة عليها حلقة توتي.
+class _CategoryCircle extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color tint;
+  final bool selected;
+  final VoidCallback onTap;
+  const _CategoryCircle({
+    required this.label,
+    required this.icon,
+    required this.tint,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          width: 72,
+          child: Column(
+            children: [
+              const SizedBox(height: 4),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: tint,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: selected ? AppColors.mulberry : Colors.transparent, width: 2),
+                ),
+                child: Icon(icon, color: AppColors.mulberry, size: 26),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? AppColors.mulberry : const Color(0xFF4A4352),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -494,72 +667,27 @@ Future<void> _openPreview(BuildContext context, TemplateModel template) async {
   }
 }
 
+/// شبكة قوالب عادية (تبويب "قوالبي الخاصة")
 class _TemplateGrid extends StatelessWidget {
   final List<TemplateModel> items;
   final Widget Function(TemplateModel t) cardBuilder;
   const _TemplateGrid({required this.items, required this.cardBuilder});
 
-  /// عدد الأعمدة يتكيّف مع عرض الشاشة عشان يظهر 4-5 قوالب بالصف على
-  /// الشاشات العريضة (ديسكتوب) بشكل أنيق ومرتب، وينزل تدريجياً للشاشات
-  /// الأصغر بدل ما يبقى ثابت على 3 دايماً بغض النظر عن حجم الشاشة.
-  int _crossAxisCountFor(double width) {
-    if (width >= 1400) return 5;
-    if (width >= 1100) return 4;
-    if (width >= 820) return 3;
-    // أقل شي عمودين دايماً (حتى بأضيق شاشات الموبايل) - قالب واحد يغطي
-    // الشاشة كاملة يعطي إحساس تصفح ثقيل وغير سلس على التطبيق.
-    return 2;
-  }
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, constraints) {
-        return GridView.builder(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: _crossAxisCountFor(constraints.maxWidth),
-            childAspectRatio: 0.62,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-          ),
-          itemCount: items.length,
-          itemBuilder: (context, index) => cardBuilder(items[index]),
-        );
-      },
-    );
-  }
-}
-
-class _FilterChipItem extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _FilterChipItem({required this.label, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        showCheckmark: false,
-        labelStyle: TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 12.5,
-          color: selected ? Colors.white : AppColors.maroon.withOpacity(0.8),
-        ),
-        backgroundColor: Colors.white.withOpacity(0.7),
-        selectedColor: AppColors.maroon,
-        side: BorderSide(color: selected ? Colors.transparent : AppColors.gold.withOpacity(0.4)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      builder: (context, constraints) => GridView.builder(
+        gridDelegate: _gridDelegateFor(constraints.maxWidth),
+        itemCount: items.length,
+        itemBuilder: (context, index) => cardBuilder(items[index]),
       ),
     );
   }
 }
 
+/// بطاقة قالب (من النموذج): كرت أبيض بحواف 20 وظل خفيف، صورة القالب فوق
+/// بخلفية توتي فاتحة، وتحتها الاسم والتصنيف وشارة الباقة. الضغط على البطاقة
+/// يفتح القالب (أو حوار الترقية لو مقفل)، وزر العين يفتح المعاينة.
 class _TemplateCard extends StatelessWidget {
   final String name;
   final String categoryLabel;
@@ -568,7 +696,7 @@ class _TemplateCard extends StatelessWidget {
   final VoidCallback? onPreview;
   final VoidCallback? onDelete;
   final bool locked;
-  final String? lockedPlanLabel;
+  final String? planLabel;
   const _TemplateCard({
     required this.name,
     required this.categoryLabel,
@@ -577,325 +705,143 @@ class _TemplateCard extends StatelessWidget {
     this.onPreview,
     this.onDelete,
     this.locked = false,
-    this.lockedPlanLabel,
+    this.planLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     final hasThumbnail = (thumbnailImagePath ?? '').isNotEmpty;
-    return Card(
-      clipBehavior: Clip.none,
-      color: Colors.transparent,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      child: Column(
-        children: [
-          // إطار الموبايل - نفس فكرة .template-photo بالصفحة الرئيسية
-          // (bezel غامق + نوتش فوق + الصورة جوّه بحواف دائرية) بدل
-          // الصورة full-bleed القديمة اللي كانت تخلي الكرت يبان مختلف
-          // تماماً عن شكل الموقع التسويقي.
-          const SizedBox(height: 15,),
-          Expanded(
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Center(
-                  child: AspectRatio(
-                    aspectRatio: 9 / 17.5,
-                    child: InkWell(
-                      onTap: onTap,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1C1C1C),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(color: Colors.black.withOpacity(0.22), blurRadius: 16, offset: const Offset(0, 10)),
-                          ],
+    // الظل على حاوية خارجية بلون أبيض (لو كان على Ink بدون لون، يبان الظل
+    // من خلال البطاقة نفسها ويعكّر لونها).
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withOpacity(0.08), blurRadius: 20, offset: const Offset(0, 6))],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Container(
+                      color: AppColors.mulberryTint,
+                      child: hasThumbnail
+                          ? SmartImage(path: thumbnailImagePath, fit: BoxFit.cover, errorBuilder: (_) => _placeholder())
+                          : _placeholder(),
+                    ),
+                    if (onPreview != null)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: _RoundIconButton(icon: Icons.visibility_outlined, tooltip: 'معاينة', onPressed: onPreview!),
+                      ),
+                    if (onDelete != null)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: _RoundIconButton(icon: Icons.delete_outline, tooltip: 'حذف', onPressed: onDelete!, danger: true),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.ink),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            categoryLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF6B6474)),
+                          ),
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(11),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (hasThumbnail)
-                                SmartImage(path: thumbnailImagePath, fit: BoxFit.cover, errorBuilder: (_) => _placeholder())
-                              else
-                                _placeholder(),
-                              // النوتش العلوي - تفصيلة تجميلية بس (نفس .template-photo::before)
-                              Positioned(
-                                top: 6,
-                                left: 0,
-                                right: 0,
-                                child: Center(
-                                  child: Container(
-                                    width: 36,
-                                    height: 5,
-                                    decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(4)),
+                        if (planLabel != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: locked ? AppColors.mulberry : AppColors.mulberryTint,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (locked) ...[
+                                  const Icon(Icons.lock_outline, size: 11, color: Colors.white),
+                                  const SizedBox(width: 3),
+                                ],
+                                Text(
+                                  planLabel!,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: locked ? Colors.white : AppColors.mulberry,
+                                    height: 1.2,
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // شارة التصنيف الذهبية - تتدلى كوسام صغير فوق حافة الإطار
-                // العلوية (نفس فكرة .template-tag: position:absolute;
-                // top:-14px) بس بشكل أرقى: تدرج بلمعة، حدّ رفيع فاتح يفصلها
-                // بأناقة عن الصورة تحتها، وظل خمري ناعم (بدل الأسود الفج)
-                // عشان تتناسق مع باقي هوية التطبيق الذهبي/الخمري.
-                Positioned(
-                  top: -10,
-                  right: 22,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [AppColors.gold, AppColors.goldDeep],
-                      ),
-                      borderRadius: BorderRadius.circular(100),
-                      border: Border.all(color: Colors.white.withOpacity(0.55), width: 1),
-                      boxShadow: [
-                        BoxShadow(color: AppColors.maroon.withOpacity(0.28), blurRadius: 10, offset: const Offset(0, 3)),
                       ],
                     ),
-                    child: Text(
-                      categoryLabel,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                ),
-                // شارة القفل (اسم الباقة) - مكدّسة تحت الشارة الذهبية
-                // مباشرة وبنفس الجهة (يمين)، مو بالزاوية المقابلة. كانت
-                // overlay أسود كامل يعتّم الصورة، فاستُبدلت بشارة صغيرة
-                // (نفس أسلوب ribbon "Pro" بالمواقع المشابهة) تخلي القالب
-                // واضح للمستخدم حتى لو مقفول.
-                // الأحجام مصغّرة عن السابق: الأيقونة 10، الخط 9.5،
-                // والحشو الداخلي أقل، عشان تناسب البطاقة الأصغر.
-                if (locked)
-                  Positioned(
-                    top: 22,
-                    right: 22,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [AppColors.mulberry, AppColors.mulberryDeep]),
-                        borderRadius: BorderRadius.circular(100),
-                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 6, offset: const Offset(0, 2))],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.lock_outline, color: Colors.white, size: 10),
-                          if (lockedPlanLabel != null) ...[
-                            const SizedBox(width: 2),
-                            Text(
-                              lockedPlanLabel!,
-                              style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold, height: 1),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                if (onDelete != null)
-                  Positioned(
-                    top: -6,
-                    left: 18,
-                    child: Material(
-                      color: Colors.black45,
-                      shape: const CircleBorder(),
-                      child: IconButton(
-                        tooltip: 'حذف',
-                        iconSize: 18,
-                        icon: const Icon(Icons.delete_outline, color: Colors.white),
-                        onPressed: onDelete,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15.5, color: AppColors.maroon),
-          ),
-          const SizedBox(height: 8),
-          // صف الأزرار - نسّقت الطرفين (زر العين وزر "جرّب هذا القالب")
-          // على نفس القواعد بالضبط بدل ما يكون كل واحد له منطق مختلف:
-          // • نفس الارتفاع (kActionH) للاثنين، فيصيرون على نفس الخط
-          //   البصري تمامًا مهما تغيّر عرض أي منهم.
-          // • نفس الظل (kActionShadow) بدل ما يكون وحد بظل ووحد بدونه —
-          //   هذا اللي يخلي العين مشتّتة، تحس إن فيه عنصرين من تصميمين
-          //   مختلفين.
-          // • نفس "لغة الاستدارة": دائرة كاملة للثانوي، Pill كامل للرئيسي
-          //   — كلاهما "كامل الاستدارة" فيبقى الشكل عائلة واحدة.
-          // • الفرق الوحيد المتعمّد بينهم هو التعبئة (Fill للرئيسي/
-          //   Outline للثانوي) عشان يبين واضح مين الفعل الأهم بالعين.
-          Builder(builder: (context) {
-            const kActionH = 36.0; // ← ارتفاع موحّد للزرّين
-            const kPrimaryW = 128.0; // ← عرض زر "جرّب هذا القالب"
-            final kActionShadow = [
-              BoxShadow(color: AppColors.maroon.withOpacity(0.22), blurRadius: 8, offset: const Offset(0, 3)),
-            ];
-            return SizedBox(
-              height: kActionH,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (onPreview != null) ...[
-                    SizedBox(
-                      width: kActionH,
-                      height: kActionH,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: kActionShadow),
-                        child: OutlinedButton(
-                          onPressed: onPreview,
-                          style: OutlinedButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            backgroundColor: AppColors.surface,
-                            side: const BorderSide(color: AppColors.maroon, width: 1.3),
-                            foregroundColor: AppColors.maroon,
-                            shape: const CircleBorder(),
-                          ),
-                          child: const Icon(Icons.visibility_outlined, size: 16),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
                   ],
-                  Align(
-                    alignment: Alignment.center,
-                    child: SizedBox(
-                      width: kPrimaryW,
-                      height: kActionH,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [AppColors.goldDeep, AppColors.gold],
-                          ),
-                          borderRadius: BorderRadius.circular(100),
-                          boxShadow: kActionShadow,
-                        ),
-                        child: ElevatedButton(
-                          onPressed: onTap,
-                          style: ElevatedButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
-                            textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.1),
-                          ),
-                          child: Text(locked ? 'مقفل' : 'جرّب هذا القالب', overflow: TextOverflow.ellipsis),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            );
-          }),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _placeholder() => const DecoratedBox(
-    decoration: BoxDecoration(gradient: AppColors.primaryGradient),
-    child: Center(child: Icon(Icons.card_giftcard, color: Colors.white, size: 40)),
-  );
+        decoration: BoxDecoration(gradient: AppColors.primaryGradient),
+        child: Center(child: Icon(Icons.card_giftcard, color: AppColors.goldAccent, size: 40)),
+      );
 }
 
-/// خلفية الـ AppBar المموّجة بعائلة الوردي والأبيض فقط: ثلاث طبقات موجية
-/// (وردي غامق شفاف ← وردي فاتح ← طبقة أمامية بتدرّج وردي وردة إلى أبيض)
-/// فتبان الحافة كأنها أقمشة حرير متراكبة. لو تبي تغيّر الألوان عدّل الثوابت هنا فقط.
-class _WaveAppBarBackground extends StatelessWidget {
-  const _WaveAppBarBackground();
-
-  static const Color _roseDeep = Color(0xFFD9A6C6);
-  static const Color _roseSoft = Color(0xFFE9C9DD);
-  static const Color _blushTop = Color(0xFFE4BCD5);
-  static const Color _blushMid = Color(0xFFF0DAE7);
-  static const Color _pearl = Color(0xFFFAF1F6);
+/// زر دائري أبيض صغير فوق صورة القالب (معاينة/حذف)
+class _RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final bool danger;
+  const _RoundIconButton({required this.icon, required this.tooltip, required this.onPressed, this.danger = false});
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // الطبقة الخلفية: وردي غامق شفاف
-        ClipPath(
-          clipper: const _WaveClipper(inset: 3, amplitude: 4, phase: 2.2, waves: 1.3),
-          child: ColoredBox(color: _roseDeep.withOpacity(0.55)),
-        ),
-        // الطبقة الوسطى: وردي فاتح
-        ClipPath(
-          clipper: const _WaveClipper(inset: 5, amplitude: 5, phase: 1.1),
-          child: ColoredBox(color: _roseSoft.withOpacity(0.85)),
-        ),
-        // الطبقة الأمامية: تدرّج وردي وردة ← أبيض
-        ClipPath(
-          clipper: const _WaveClipper(inset: 8, amplitude: 6, phase: 0),
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [_blushTop, _blushMid, _pearl, Colors.white],
-                stops: [0.0, 0.45, 0.8, 1.0],
-              ),
-            ),
-          ),
-        ),
-      ],
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 2,
+      shadowColor: Colors.black26,
+      child: IconButton(
+        tooltip: tooltip,
+        iconSize: 18,
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        padding: EdgeInsets.zero,
+        icon: Icon(icon, color: danger ? Colors.red : AppColors.mulberryDeep),
+        onPressed: onPressed,
+      ),
     );
   }
-}
-
-/// يقص الشكل بحافة سفلية على شكل موجة جيبية ناعمة.
-/// [inset]: بعد خط منتصف الموجة عن أسفل الشريط، [amplitude]: ارتفاع الموجة،
-/// [phase]: إزاحة بداية الموجة، [waves]: عدد الموجات على عرض الشريط
-/// (الطبقات بقيم مختلفة عشان ما تتطابق).
-class _WaveClipper extends CustomClipper<Path> {
-  final double inset;
-  final double amplitude;
-  final double phase;
-  final double waves;
-  const _WaveClipper({required this.inset, required this.amplitude, required this.phase, this.waves = 1.6});
-
-  @override
-  Path getClip(Size size) {
-    final path = Path()..moveTo(0, 0);
-    for (double x = 0; x <= size.width; x += 3) {
-      final y = size.height - inset + amplitude * math.sin(2 * math.pi * waves * x / size.width + phase);
-      path.lineTo(x, y);
-    }
-    path.lineTo(size.width, 0);
-    path.close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant _WaveClipper old) =>
-      old.inset != inset || old.amplitude != amplitude || old.phase != phase || old.waves != waves;
 }
