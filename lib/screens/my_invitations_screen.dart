@@ -455,8 +455,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       final d = DateTime.tryParse(raw.substring(0, 10));
       if (d != null) parts.add('${_arWeekdays[d.weekday - 1]} ${d.day} ${_arMonths[d.month - 1]}');
     }
-    final isPending = invitation['payment_status'] == 'pending';
-    final tier = (isPending ? invitation['requested_plan_tier'] : invitation['plan_tier']) as String? ?? 'free';
+    final tier = invitationShownTier(invitation);
     parts.add('باقة ${planTierLabel(tier)}');
     return parts.join(' · ');
   }
@@ -529,7 +528,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       );
     }
 
-    final pendingCount = invitations.where((e) => e['payment_status'] == 'pending').length;
+    final pendingCount = invitations.where((e) => invitationAwaitingPayment(e as Map)).length;
     final publishedCount = invitations.length - pendingCount;
 
     return ListView.separated(
@@ -556,7 +555,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
   }
 
   Widget _buildInvitationCard(Map invitation, int index) {
-    final isPending = invitation['payment_status'] == 'pending';
+    final isPending = invitationAwaitingPayment(invitation);
     final cover = _draftOf(invitation)?['coverImagePath'] as String?;
     final notice = _deletionNotice(invitation);
 

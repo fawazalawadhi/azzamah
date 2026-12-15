@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:url_launcher/url_launcher.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -26,6 +25,7 @@ import '../services/pending_upload_cache.dart';
 import '../services/storage_service.dart';
 import '../providers/design_provider.dart';
 import '../widgets/shimmer_gold_button.dart';
+import '../widgets/audio_preset_picker.dart';
 import '../providers/template_provider.dart';
 import '../theme/app_fonts.dart';
 import '../theme/app_theme.dart';
@@ -247,25 +247,14 @@ class _DesignScreenState extends State<DesignScreen> {
     if (added.length == 1) _openOverlayEditDialog(context, design, added.first.id);
   }
 
+  /// الموسيقى الخلفية صارت من قائمة أصوات جاهزة يرفعها المالك (بدل رفع
+  /// ملف من صاحب الدعوة). الدعوات القديمة تحتفظ بصوتها الحالي.
   Future<void> _pickAudio(DesignProvider design) async {
-    try {
-      final files = await FilePicker.pickFiles(type: FileType.audio);
-      if (files.isEmpty) return;
-      final file = files.first;
-      final bytes = await file.readAsBytes();
-      final problem = StorageService.checkFile(bucket: 'audio', fileName: file.name, sizeBytes: bytes.length);
-      if (problem != null) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
-        return;
-      }
-      PendingUploadCache.discard(design.draft.backgroundAudioPath);
-      final url = await PendingUploadCache.register(bytes: bytes, originalName: file.name, bucket: 'audio');
-      design.setBackgroundAudio(url);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر قراءة الملف الصوتي، جرّب ملفاً آخر')));
-      }
-    }
+    final url = await showAudioPresetPicker(context, currentPath: design.draft.backgroundAudioPath);
+    if (url == null || !mounted || url == design.draft.backgroundAudioPath) return;
+    // لو كان فيه ملف محلي قديم لسه ما انرفع، ما عاد له داعي.
+    PendingUploadCache.discard(design.draft.backgroundAudioPath);
+    design.setBackgroundAudio(url);
   }
 
   static DateTime _earlier(DateTime? a, DateTime b) => (a != null && a.isBefore(b)) ? a : b;
@@ -1017,6 +1006,13 @@ class _ControlsPanel extends StatelessWidget {
         onChanged: design.setRsvpAllowGuestCount,
         title: const Text('السماح بتحديد عدد المرافقين في RSVP'),
       ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: draft.rsvpAllowWish,
+        onChanged: design.setRsvpAllowWish,
+        title: const Text('دفتر التهاني'),
+        subtitle: const Text('خانة اختيارية يكتب فيها الضيف تهنئة قصيرة مع رده، وتظهر لك في ردود الحضور'),
+      ),
       TextField(
         controller: rsvpNoteController,
         decoration: const InputDecoration(
@@ -1259,7 +1255,7 @@ class _ControlsPanel extends StatelessWidget {
                   ? onPickAudio
                   : () => _showPlanLockDialog(context, design, body: 'الموسيقى الخلفية غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
               icon: const Icon(Icons.music_note_outlined),
-              label: Text(draft.backgroundAudioPath == null ? 'رفع ملف صوتي' : 'تم اختيار الملف ✓'),
+              label: Text((draft.backgroundAudioPath ?? '').isEmpty ? 'اختيار موسيقى' : 'تغيير الموسيقى ✓'),
             ),
           ),
           const SizedBox(width: 10),
@@ -2043,7 +2039,7 @@ class _GalleryEditor extends StatelessWidget {
         Wrap(
           spacing: 8,
           children: GalleryLayout.values.map((l) {
-            return ChoiceChip(label: Text(l.arabicLabel), selected: draft.galleryLayout == l, onSelected: (_) => design.setGalleryLayout(l));
+            return ChoiceChip(label: Text(l.arabicLabel), selected: draft.effectiveGalleryLayout == l, onSelected: (_) => design.setGalleryLayout(l));
           }).toList(),
         ),
       ],

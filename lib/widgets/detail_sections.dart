@@ -67,7 +67,10 @@ Widget buildSectionWidget(SectionType type, InvitationDraft draft, Color accent,
       child = effectiveLimits.allowSlideshow ? _SectionEContent(draft: draft, accent: accent) : const SizedBox.shrink();
       break;
     case SectionType.sectionF:
-      child = _SectionFContent(draft: draft, accent: accent, limits: effectiveLimits);
+      // في الالتقاط الثابت (PDF) نعرض الشبكة دايماً: السلايدر والتمرير
+      // الأفقي يحتاجون Scrollable وهو مو متوفر خارج الشاشة، والشبكة تطبع
+      // كل الصور.
+      child = _SectionFContent(draft: draft, accent: accent, limits: effectiveLimits, printable: !revealOnScroll);
       break;
     case SectionType.rsvp:
       child = _RsvpSection(draft: draft, accent: accent, invitationId: invitationId, limits: effectiveLimits);
@@ -1113,7 +1116,8 @@ class _SectionFContent extends StatelessWidget {
   final InvitationDraft draft;
   final Color accent;
   final PlanLimits limits;
-  const _SectionFContent({required this.draft, required this.accent, required this.limits});
+  final bool printable;
+  const _SectionFContent({required this.draft, required this.accent, required this.limits, this.printable = false});
 
   Widget _img(String path) {
     final fallback = Container(color: Colors.grey.shade300, child: const Icon(Icons.broken_image_outlined, color: Colors.white));
@@ -1143,6 +1147,36 @@ class _SectionFContent extends StatelessWidget {
     );
   }
 
+  /// طريقة العرض المختارة: شبكة (الافتراضي لأي دعوة ما اختار صاحبها
+  /// طريقة)، أو سلايدر صورة كاملة وحدة كل مرة، أو صف أفقي يتمرر.
+  /// مطابق لـ _sectionFInner بصفحة الضيف.
+  Widget _buildGallery(List<String> images) {
+    if (printable) return _buildGrid(images);
+    switch (draft.effectiveGalleryLayout) {
+      case GalleryLayout.grid:
+        return _buildGrid(images);
+      case GalleryLayout.stacked:
+        return _GallerySlider(images: images, accent: accent, imageBuilder: _img);
+      case GalleryLayout.sideBySide:
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final itemWidth = constraints.maxWidth * 0.62;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < images.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    SizedBox(width: itemWidth, height: itemWidth, child: _img(images[i])),
+                  ],
+                ],
+              ),
+            );
+          },
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // maxGalleryImages == null يعني "غير محدود" لهذه الباقة (بلس/برو) -
@@ -1159,7 +1193,7 @@ class _SectionFContent extends StatelessWidget {
       child: Column(
         children: [
           if (images.isNotEmpty) ...[
-            _buildGrid(images),
+            _buildGallery(images),
             if (hasCountdown) const SizedBox(height: 28),
           ],
           if (hasCountdown)
@@ -1168,6 +1202,60 @@ class _SectionFContent extends StatelessWidget {
                 : _StaticEventDateContent(draft: draft, accent: accent),
         ],
       ),
+    );
+  }
+}
+
+/// معرض بطريقة "فوق بعض (سلايدر)": صورة مربعة كاملة العرض وحدة كل مرة
+/// تتغير بالسحب، ونقاط تحتها توضح مكانك.
+class _GallerySlider extends StatefulWidget {
+  final List<String> images;
+  final Color accent;
+  final Widget Function(String path) imageBuilder;
+  const _GallerySlider({required this.images, required this.accent, required this.imageBuilder});
+
+  @override
+  State<_GallerySlider> createState() => _GallerySliderState();
+}
+
+class _GallerySliderState extends State<_GallerySlider> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final images = widget.images;
+    final index = _index.clamp(0, images.length - 1);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AspectRatio(
+          aspectRatio: 1,
+          child: PageView.builder(
+            itemCount: images.length,
+            onPageChanged: (i) => setState(() => _index = i),
+            itemBuilder: (_, i) => widget.imageBuilder(images[i]),
+          ),
+        ),
+        if (images.length > 1) ...[
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < images.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                  width: i == index ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i == index ? widget.accent : widget.accent.withOpacity(0.25),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
@@ -1351,8 +1439,10 @@ class _RsvpSectionState extends State<_RsvpSection> with TickerProviderStateMixi
 
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _wishController = TextEditingController();
   final _nameFocus = FocusNode();
   final _phoneFocus = FocusNode();
+  final _wishFocus = FocusNode();
   bool _nameValid = false;
   bool _phoneValid = false;
 
@@ -1411,6 +1501,7 @@ class _RsvpSectionState extends State<_RsvpSection> with TickerProviderStateMixi
           _phoneController.text = (data['phone'] as String?) ?? '';
           _attending = (data['attending'] as bool?) ?? true;
           _guestCount = (data['guestCount'] as int?) ?? 1;
+          _wishController.text = (data['wish'] as String?) ?? '';
           _nameValid = _validateName(_nameController.text);
           _phoneValid = _validatePhone(_phoneController.text);
           _phase = _RsvpPhase.saved;
@@ -1432,8 +1523,10 @@ class _RsvpSectionState extends State<_RsvpSection> with TickerProviderStateMixi
     _shakeCtrl.dispose();
     _nameController.dispose();
     _phoneController.dispose();
+    _wishController.dispose();
     _nameFocus.dispose();
     _phoneFocus.dispose();
+    _wishFocus.dispose();
     _scrollHold?.cancel();
     super.dispose();
   }
@@ -1545,14 +1638,27 @@ class _RsvpSectionState extends State<_RsvpSection> with TickerProviderStateMixi
         // دالة submit_rsvp (المرحلة 2 من إصلاحات الأمان) تضيف الرد أول
         // مرة وتعدّله بعدين بنفس المعرّف. قبلها كان الإرسال من التطبيق
         // يفشل لأن الزائر ما يقدر يقرأ الصف بعد إضافته (select بعد insert).
-        final savedId = await supabase.rpc('submit_rsvp', params: {
+        final params = <String, dynamic>{
           'p_invitation_id': widget.invitationId,
           'p_response_id': _savedRowId,
           'p_attending': _attending,
           'p_guest_count': (_attending && widget.draft.rsvpAllowGuestCount) ? _guestCount : null,
           'p_guest_name': _nameController.text.trim(),
           'p_guest_phone': _phoneController.text.trim(),
-        });
+        };
+        // التهنئة تنرسل فقط لو صاحب الدعوة فعّل دفتر التهاني. نص فاضي
+        // يمسح تهنئة سابقة عند التعديل.
+        if (widget.draft.rsvpAllowWish) params['p_note'] = _wishController.text.trim();
+        Object? savedId;
+        try {
+          savedId = await supabase.rpc('submit_rsvp', params: params);
+        } on PostgrestException catch (e) {
+          // قاعدة بيانات لسه ما فيها تحديث دفتر التهاني (المرحلة 6): نحفظ
+          // الرد نفسه بدون التهنئة بدل ما يفشل كله.
+          if (!params.containsKey('p_note') || e.code != 'PGRST202') rethrow;
+          params.remove('p_note');
+          savedId = await supabase.rpc('submit_rsvp', params: params);
+        }
         _savedRowId = savedId as String?;
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(
@@ -1563,6 +1669,7 @@ class _RsvpSectionState extends State<_RsvpSection> with TickerProviderStateMixi
             'phone': _phoneController.text.trim(),
             'attending': _attending,
             'guestCount': _guestCount,
+            'wish': _wishController.text.trim(),
           }),
         );
       } else {
@@ -1697,6 +1804,26 @@ class _RsvpSectionState extends State<_RsvpSection> with TickerProviderStateMixi
             ),
           ),
         ),
+        if (widget.draft.rsvpAllowWish)
+          _RsvpRevealFade(
+            show: _showPhone,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: _LuxuryField(
+                controller: _wishController,
+                focusNode: _wishFocus,
+                label: 'اكتب تهنئة (اختياري)',
+                icon: Icons.favorite_border_rounded,
+                accent: widget.accent,
+                enabled: !_submitting,
+                valid: true,
+                keyboardType: TextInputType.multiline,
+                maxLines: 3,
+                maxLength: 300,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+          ),
         if (widget.draft.rsvpAllowGuestCount)
           _RsvpRevealFade(
             show: _showGuests,
@@ -1933,8 +2060,12 @@ class _LuxuryField extends StatefulWidget {
   final bool valid;
   final TextInputType keyboardType;
   final ValueChanged<String> onChanged;
+  final int maxLines;
+  final int? maxLength;
 
   const _LuxuryField({
+    this.maxLines = 1,
+    this.maxLength,
     required this.controller,
     required this.focusNode,
     required this.label,
@@ -1991,6 +2122,9 @@ class _LuxuryFieldState extends State<_LuxuryField> {
           keyboardType: widget.keyboardType,
           textAlign: TextAlign.right,
           onChanged: widget.onChanged,
+          minLines: 1,
+          maxLines: widget.maxLines,
+          maxLength: widget.maxLength,
           decoration: InputDecoration(
             labelText: widget.label,
             floatingLabelBehavior: FloatingLabelBehavior.auto,

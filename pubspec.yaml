@@ -82,6 +82,7 @@ dependencies:
   # printing: يفتح نافذة المشاركة/الحفظ/الطباعة الجاهزة من النظام
   # (متوافقة مع iOS/Android/Web/Desktop بدون كود منفصل لكل منصة).
   printing: ^5.13.1
+  share_plus: ^13.3.1
 
   # -- ملاحظة: تم الربط بـ Supabase (وليس Firebase) عبر حزمة supabase_flutter أعلاه
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../services/csv_export.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
 
@@ -20,6 +21,7 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
   String? _errorMessage;
   List<Map<String, dynamic>> _responses = [];
   int _totalResponses = 0; // العدد الحقيقي الكامل (كل الردود تُقبل دائماً بدون حد)
+  String? _invitationTitle; // أسماء الدعوة، لاسم ملف التصدير فقط
 
   @override
   void initState() {
@@ -35,7 +37,11 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
     try {
       // أول شي نجيب معرّف الدعوة (id) من الـ slug، لأن جدول الردود مربوط بـ
       // invitation_id (uuid) مو بالـ slug مباشرة.
-      final invitationRow = await supabase.from('invitations').select('id').eq('slug', widget.slug).maybeSingle();
+      final invitationRow = await supabase
+          .from('invitations')
+          .select('id, names:draft_json->>closingNamesText')
+          .eq('slug', widget.slug)
+          .maybeSingle();
 
       if (invitationRow == null) {
         if (!mounted) return;
@@ -58,6 +64,7 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
       if (!mounted) return;
       final cast = rows.cast<Map<String, dynamic>>();
       setState(() {
+        _invitationTitle = invitationRow['names'] as String?;
         _responses = cast;
         // لو الدالة ما ترجع عمود total_responses (نسخة أقدم بقاعدة البيانات)
         // نستخدم عدد الصفوف بدل ما تطيح الشاشة.
@@ -75,6 +82,32 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
     }
   }
 
+  /// يصدّر الردود الظاهرة كملف يفتحه Excel.
+  Future<void> _export(BuildContext buttonContext) async {
+    final rows = <List<Object?>>[
+      for (final r in _responses)
+        [
+          r['guest_name'],
+          r['guest_phone'],
+          r['attending'] == true ? 'سيحضر' : 'اعتذر',
+          r['attending'] == true ? ((r['guest_count'] as num?)?.toInt() ?? 1) : 0,
+          r['note'],
+          _formatTime(r['created_at']),
+        ],
+    ];
+    await CsvExport.share(
+      buttonContext,
+      bytes: CsvExport.build(['الاسم', 'الجوال', 'الحالة', 'العدد', 'التهنئة', 'وقت الرد'], rows),
+      fileName: CsvExport.fileName('ردود الحضور', _invitationTitle),
+    );
+  }
+
+  static String _formatTime(Object? raw) {
+    final t = DateTime.tryParse(raw?.toString() ?? '');
+    if (t == null) return '';
+    return DateFormat('yyyy-MM-dd HH:mm').format(t.toLocal());
+  }
+
   @override
   Widget build(BuildContext context) {
     final attendingCount = _responses.where((r) => r['attending'] == true).length;
@@ -84,7 +117,19 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
         .fold<int>(0, (sum, r) => sum + ((r['guest_count'] as int?) ?? 1));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('ردود الحضور')),
+      appBar: AppBar(
+        title: const Text('ردود الحضور'),
+        actions: [
+          if (!_loading && _errorMessage == null && _responses.isNotEmpty)
+            Builder(
+              builder: (buttonContext) => IconButton(
+                tooltip: 'تصدير Excel',
+                icon: const Icon(Icons.file_download_outlined),
+                onPressed: () => _export(buttonContext),
+              ),
+            ),
+        ],
+      ),
       body: Container(
         decoration: const BoxDecoration(gradient: AppColors.softGradient),
         child: _loading
@@ -217,6 +262,7 @@ class _ResponseTile extends StatelessWidget {
     final guestCount = response['guest_count'] as int?;
     final guestName = (response['guest_name'] as String?)?.trim();
     final guestPhone = (response['guest_phone'] as String?)?.trim();
+    final wish = (response['note'] as String?)?.trim();
     final createdAt = DateTime.tryParse(response['created_at']?.toString() ?? '');
 
     final statusText = attending ? 'سيحضر' : 'اعتذر';
@@ -240,6 +286,23 @@ class _ResponseTile extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(statusLineParts.join(' • ')),
+            if (wish != null && wish.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(Icons.favorite_border_rounded, size: 13, color: AppColors.pinkDeep),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(wish, style: const TextStyle(fontSize: 12.5, color: AppColors.textDark, height: 1.5)),
+                    ),
+                  ],
+                ),
+              ),
             if (hasPhone)
               Padding(
                 padding: const EdgeInsets.only(top: 2),

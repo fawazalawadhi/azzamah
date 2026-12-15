@@ -356,6 +356,7 @@ class DesignProvider extends ChangeNotifier {
 
   void setGalleryLayout(GalleryLayout layout) {
     _draft.galleryLayout = layout;
+    _draft.galleryLayoutChosen = true;
     notifyListeners();
   }
 
@@ -423,6 +424,11 @@ class DesignProvider extends ChangeNotifier {
 
   void setRsvpNote(String value) {
     _draft.rsvpNote = value;
+    notifyListeners();
+  }
+
+  void setRsvpAllowWish(bool value) {
+    _draft.rsvpAllowWish = value;
     notifyListeners();
   }
 

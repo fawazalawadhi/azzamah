@@ -78,6 +78,14 @@ class InvitationDraft {
   // ============================================================
   List<String> galleryImagePaths;
   GalleryLayout galleryLayout;
+  // طريقة العرض تنطبق فعلياً فقط لما يختارها صاحب الدعوة بنفسه. قبل هذا
+  // الإعداد كانت كل الدعوات (والقوالب) تنعرض شبكة 2×2 مهما كانت القيمة
+  // المحفوظة (والافتراضي المحفوظ "جنب بعض")، فلو طبقناها مباشرة بيتغير
+  // شكل كل الدعوات القديمة. لذلك: بدون اختيار صريح = شبكة كما كانت.
+  bool galleryLayoutChosen;
+
+  /// طريقة العرض الفعلية للمعرض (المعاينة وصفحة الضيف).
+  GalleryLayout get effectiveGalleryLayout => galleryLayoutChosen ? galleryLayout : GalleryLayout.grid;
 
   // ============================================================
   // أزرار عائمة (مو أقسام سكرول): الهدايا + واتساب + الموقع
@@ -88,6 +96,9 @@ class InvitationDraft {
   // -------- قسم: تأكيد الحضور (RSVP) --------
   bool rsvpAllowGuestCount;
   String? rsvpNote;
+  // دفتر التهاني: خانة اختيارية بنموذج تأكيد الحضور يكتب فيها الضيف تهنئة
+  // قصيرة. مقفل افتراضياً عشان الدعوات القديمة تبقى كما هي.
+  bool rsvpAllowWish;
 
   // -------- خلفية صوتية --------
   String? backgroundAudioPath;
@@ -169,10 +180,12 @@ class InvitationDraft {
     List<String>? slideshowImagePaths,
     List<String>? galleryImagePaths,
     this.galleryLayout = GalleryLayout.sideBySide,
+    this.galleryLayoutChosen = false,
     this.giftAccountsText,
     this.whatsappNumber,
     this.rsvpAllowGuestCount = true,
     this.rsvpNote,
+    this.rsvpAllowWish = false,
     this.backgroundAudioPath,
     this.backgroundAudioEnabled = false,
     this.fallingAnimationEnabled = false,
@@ -259,10 +272,12 @@ class InvitationDraft {
     'slideshowImagePaths': slideshowImagePaths,
     'galleryImagePaths': galleryImagePaths,
     'galleryLayout': galleryLayout.name,
+    'galleryLayoutChosen': galleryLayoutChosen,
     'giftAccountsText': giftAccountsText,
     'whatsappNumber': whatsappNumber,
     'rsvpAllowGuestCount': rsvpAllowGuestCount,
     'rsvpNote': rsvpNote,
+    'rsvpAllowWish': rsvpAllowWish,
     'backgroundAudioPath': backgroundAudioPath,
     'backgroundAudioEnabled': backgroundAudioEnabled,
     'fallingAnimationEnabled': fallingAnimationEnabled,
@@ -323,10 +338,12 @@ class InvitationDraft {
     slideshowImagePaths: (json['slideshowImagePaths'] as List?)?.map((e) => e as String).toList() ?? [],
     galleryImagePaths: (json['galleryImagePaths'] as List?)?.map((e) => e as String).toList() ?? [],
     galleryLayout: GalleryLayoutLabel.fromKey(json['galleryLayout'] as String? ?? 'sideBySide'),
+    galleryLayoutChosen: json['galleryLayoutChosen'] as bool? ?? false,
     giftAccountsText: json['giftAccountsText'] as String?,
     whatsappNumber: json['whatsappNumber'] as String?,
     rsvpAllowGuestCount: json['rsvpAllowGuestCount'] as bool? ?? true,
     rsvpNote: json['rsvpNote'] as String?,
+    rsvpAllowWish: json['rsvpAllowWish'] as bool? ?? false,
     backgroundAudioPath: json['backgroundAudioPath'] as String?,
     backgroundAudioEnabled: json['backgroundAudioEnabled'] as bool? ?? false,
     fallingAnimationEnabled: json['fallingAnimationEnabled'] as bool? ?? false,
