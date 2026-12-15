@@ -20,6 +20,7 @@ import 'overlay_elements_layer.dart';
 import 'plan_watermark.dart';
 import 'scroll_reveal.dart';
 import 'smart_image.dart';
+import 'video_surface.dart';
 
 /// شاشة المعاينة الحية (توضع على يسار شاشة التصميم).
 /// تعرض شكل الدعوة كاملاً كصفحة واحدة قابلة للسكرول الطبيعي:
@@ -61,6 +62,9 @@ class _LivePreviewState extends State<LivePreview> with TickerProviderStateMixin
   final ValueNotifier<double> _elapsedSeconds = ValueNotifier<double>(0);
 
   void _ensureVideoController(String? path) {
+    // على الويب الفيديو يُعرض بـ WebVideoSurface مباشرة (شوف _CoverHeader)،
+    // فما نحتاج مشغّل video_player هناك.
+    if (kIsWeb) return;
     if (path == null || path == _loadedVideoPath) return;
     _videoController?.dispose();
     _loadedVideoPath = path;
@@ -290,6 +294,12 @@ class _CoverHeader extends StatelessWidget {
     this.animate = true,
   });
 
+  String? get _webVideoPath {
+    if (!kIsWeb || !revealed) return null;
+    final String? path = draft.revealVideoPath;
+    return (path == null || path.isEmpty) ? null : path;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -318,7 +328,22 @@ class _CoverHeader extends StatelessWidget {
               ),
             );
           },
-          child: (revealed &&
+          child: _webVideoPath != null
+              // على الويب: فيديو المتصفح نفسه يملأ إطار الغلاف ويقصّ الزوائد
+              // بنفس طريقة صورة الغلاف بالضبط. الطريقة القديمة (تكبير/تصغير
+              // مشغّل video_player داخل FittedBox) كانت تطلّع الفيديو مزاح
+              // عن مكانه بالمعاينة. صورة الغلاف تبقى تحته لين يجهز الفيديو.
+              ? SizedBox.expand(
+            key: const ValueKey('video'),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _CoverImage(path: draft.coverImagePath),
+                WebVideoSurface(path: _webVideoPath!, autoplay: true, muted: false),
+              ],
+            ),
+          )
+              : (revealed &&
               controller != null &&
               controller!.value.isInitialized &&
               // فيديوهات مصوّرة عمودياً (بورتريه) من الجوال أحياناً ترجّع
