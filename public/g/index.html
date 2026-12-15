@@ -51,8 +51,11 @@
   .hosts{font-size:18px;font-weight:700;color:var(--deep);margin:4px 0 0;line-height:1.6}
   .invite-to{font-size:13px;color:var(--muted);margin:12px 0 0}
   .title{font-size:24px;font-weight:800;color:var(--mulberry);margin:2px 0 0;line-height:1.4;word-break:break-word}
-  .divider{display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--gold)}
-  .divider:before,.divider:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  /* خط القطع بين التفاصيل والباركود، مثل التذاكر */
+  .cut{position:relative;height:28px;margin:18px -22px 0}
+  .cut:before{content:"";position:absolute;left:26px;right:26px;top:13px;border-top:2px dashed #E3D3DD}
+  .cut i{position:absolute;top:0;width:28px;height:28px;border-radius:50%;background:var(--deep)}
+  .cut i:first-child{right:-14px} .cut i:last-child{left:-14px}
   .info{display:grid;gap:10px;text-align:right;margin:0 0 6px}
   .row{display:flex;gap:12px;align-items:flex-start;background:var(--page);border-radius:14px;padding:12px 14px}
   .row .ic{flex:none;width:34px;height:34px;border-radius:10px;background:var(--tint);color:var(--mulberry);display:flex;align-items:center;justify-content:center}
@@ -60,7 +63,7 @@
   .row b{display:block;font-size:15px;color:var(--ink)}
   .row small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
   .row a{color:var(--mulberry);font-weight:700;text-decoration:none;font-size:13px}
-  .qr-wrap{margin:20px auto 0;width:236px;padding:14px;border-radius:20px;background:#fff;border:2px solid var(--tint);position:relative}
+  .qr-wrap{margin:16px auto 0;width:252px;padding:14px;border-radius:20px;background:#fff;border:2px solid var(--tint);position:relative}
   .qr-wrap svg{display:block;width:100%;height:auto}
   .qr-wrap.used{opacity:.25;filter:grayscale(1)}
   .stamp{display:none;position:absolute;inset:0;align-items:center;justify-content:center}
@@ -68,6 +71,17 @@
   .qr-hint{font-size:14px;color:var(--muted);margin:10px 0 0}
   .badge{display:inline-block;margin-top:14px;padding:7px 16px;border-radius:999px;font-weight:700;font-size:14px;background:var(--tint);color:var(--mulberry)}
   .badge.used{background:#FBE9EC;color:#B3261E}
+  .save-img{margin:18px auto 0;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:300px;height:50px;border-radius:999px;border:2px solid var(--gold);background:#FFF8E6;color:var(--deep);font-family:inherit;font-size:16px;font-weight:800;cursor:pointer}
+  .save-img svg{width:20px;height:20px}
+  .save-tip{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.6}
+  /* نافذة معاينة الصورة */
+  .sheet{position:fixed;inset:0;z-index:20;background:rgba(30,6,22,.82);display:flex;align-items:center;justify-content:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  .sheet-box{width:100%;max-width:420px;max-height:100%;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .sheet-img{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;width:100%}
+  .sheet-img img{max-width:100%;max-height:62vh;max-height:62dvh;border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.45);-webkit-touch-callout:default}
+  .sheet .primary{margin-top:0;max-width:320px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--deep);font-weight:800}
+  .sheet .ghost{background:none;border:none;color:#fff;opacity:.85;font-family:inherit;font-size:15px;padding:8px 16px;cursor:pointer}
+  .sheet p{margin:0;color:#fff;opacity:.85;font-size:14px;text-align:center;line-height:1.7}
   .count{margin-top:22px;padding:18px 14px;border-radius:18px;background:var(--page)}
   .count h3{margin:0;font-size:16px;color:var(--deep)}
   .count p{margin:2px 0 12px;font-size:13px;color:var(--muted)}
@@ -125,11 +139,19 @@
 
         <div class="info" id="info"></div>
 
-        <div class="divider">✦</div>
+        <div class="cut" aria-hidden="true"><i></i><i></i></div>
 
         <div class="qr-wrap" id="qr" role="img" aria-label="باركود الدخول"></div>
         <p class="qr-hint" id="qrHint">أظهر هذا الباركود عند البوابة</p>
         <span class="badge" id="badge"></span>
+
+        <div id="saveBlock" hidden>
+          <button class="save-img" type="button" id="saveImg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+            حفظ التذكرة كصورة
+          </button>
+          <p class="save-tip">احفظها في جوالك، وافتحها عند البوابة حتى لو ما فيه إنترنت</p>
+        </div>
 
         <div class="count" id="countBox" hidden>
           <h3>كم عدد الحضور فعلياً؟</h3>
@@ -148,7 +170,17 @@
 
   <p class="foot">دعوات رقمية من <a href="/">عزامة</a></p>
 
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="صورة التذكرة" hidden>
+    <div class="sheet-box">
+      <div class="sheet-img"><img id="sheetImg" alt="صورة تذكرة الدخول"></div>
+      <button class="primary" type="button" id="sheetSave" disabled>جاري تجهيز الصورة…</button>
+      <p id="sheetMsg"></p>
+      <button class="ghost" type="button" id="sheetClose">إغلاق</button>
+    </div>
+  </div>
+
 <script src="/vendor/qrcode-generator-1.4.4.js"></script>
+<script src="/g/ticket-image.js"></script>
 <script>
 (function () {
   'use strict';
@@ -230,12 +262,21 @@
   }
 
   var state = { remaining: 0, selected: 0 };
+  var current = null; // بيانات التذكرة المعروضة (للصورة)
 
-  function drawQr() {
+  function makeQr() {
     var qr = qrcode(0, 'M');
     qr.addData(token);
     qr.make();
-    $('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    return qr;
+  }
+
+  function drawQr() {
+    $('qr').innerHTML = makeQr().createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  }
+
+  function countText(n) {
+    return n === 1 ? 'البطاقة لشخص واحد' : 'البطاقة لعدد ' + n + ' أشخاص';
   }
 
   function renderCount() {
@@ -250,22 +291,16 @@
     document.title = 'أهلاً ' + (t.guest_name || '') + ' | عزامة';
 
     var hosts = [t.host_line1, t.host_line2].filter(Boolean);
-    if (hosts.length) {
-      $('hosts').textContent = hosts.join(' و');
-      $('hostsBlock').hidden = false;
-    }
+    $('hostsBlock').hidden = !hosts.length;
+    $('hosts').textContent = hosts.join(' و');
     var title = t.title || t.couple_names;
-    if (title) {
-      $('title').textContent = title;
-      $('titleBlock').hidden = false;
-    }
+    $('titleBlock').hidden = !title;
+    $('title').textContent = title || '';
 
     var info = $('info');
     info.innerHTML = '';
-    if (t.event_date) {
-      var f = formatDate(t.event_date);
-      if (f) info.appendChild(infoRow('cal', f.day, f.time ? ('الساعة ' + f.time) : null));
-    }
+    var f = t.event_date ? formatDate(t.event_date) : null;
+    if (f) info.appendChild(infoRow('cal', f.day, f.time ? ('الساعة ' + f.time) : null));
     var map = safeMapUrl(t.location_map_url);
     if (t.location_text || map) {
       info.appendChild(infoRow('pin', t.location_text || 'موقع الحفل', null,
@@ -282,8 +317,20 @@
     $('badge').className = 'badge' + (usedUp ? ' used' : '');
     $('badge').textContent = usedUp
       ? 'تم استخدام هذا الباركود بالكامل'
-      : (state.remaining === 1 ? 'البطاقة لشخص واحد' : 'البطاقة لـ ' + state.remaining + ' أشخاص');
+      : countText(state.remaining);
     $('countBox').hidden = usedUp;
+
+    current = {
+      guestName: t.guest_name || 'ضيفنا العزيز',
+      hosts: hosts.join(' و'),
+      title: title || '',
+      day: f ? f.day : '',
+      time: f ? f.time : null,
+      venue: t.location_text || '',
+      countText: countText(state.remaining)
+    };
+    // زر الصورة يظهر بس لو التذكرة صالحة والمتصفح يقدر يرسم
+    $('saveBlock').hidden = usedUp || !window.AzzamahTicketImage || !document.createElement('canvas').getContext;
     renderCount();
     show('ticket');
   }
@@ -320,6 +367,102 @@
       $('note').textContent = 'تعذّر الحفظ، حاول مرة أخرى';
       renderCount();
     });
+  });
+
+  // ================= حفظ التذكرة كصورة =================
+  var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var img = { blob: null, file: null, url: null };
+
+  // ننتظر خط Tajawal عشان الصورة تطلع بنفس خط الصفحة (بحد أقصى ثانيتين ونص)
+  function fontsReady() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var all = Promise.all(['400', '500', '700', '800'].map(function (w) {
+      return document.fonts.load(w + ' 40px Tajawal', 'عزامة');
+    }));
+    return Promise.race([all, new Promise(function (r) { setTimeout(r, 2500); })]).catch(function () {});
+  }
+
+  var iconP = null;
+  function loadIcon() {
+    if (!iconP) {
+      iconP = new Promise(function (res) {
+        var im = new Image();
+        im.onload = function () { res(im); };
+        im.onerror = function () { res(null); };
+        setTimeout(function () { res(null); }, 2500); // بدون الشعار لو تأخر
+        im.src = '/brand/azzamah-icon.svg';
+      });
+    }
+    return iconP;
+  }
+
+  function buildImage() {
+    return Promise.all([fontsReady(), loadIcon()]).then(function (r) {
+      var canvas = window.AzzamahTicketImage.draw(function (w, h) {
+        var c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+      }, current, makeQr(), r[1]);
+      return new Promise(function (res, rej) {
+        canvas.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/png');
+      });
+    });
+  }
+
+  function sheetMsg(t) { $('sheetMsg').textContent = t || ''; }
+
+  function openSheet() {
+    if (!current) return;
+    $('sheet').hidden = false;
+    $('sheetSave').disabled = true;
+    $('sheetSave').textContent = 'جاري تجهيز الصورة…';
+    sheetMsg('');
+    if (img.url) { URL.revokeObjectURL(img.url); }
+    img = { blob: null, file: null, url: null };
+    $('sheetImg').removeAttribute('src');
+    buildImage().then(function (blob) {
+      img.blob = blob;
+      img.url = URL.createObjectURL(blob);
+      try { img.file = new File([blob], 'azzamah-ticket.png', { type: 'image/png' }); } catch (e) { img.file = null; }
+      $('sheetImg').src = img.url;
+      $('sheetSave').disabled = false;
+      $('sheetSave').textContent = isIOS ? 'حفظ في الصور' : 'تنزيل الصورة';
+      sheetMsg('أو اضغط مطولاً على الصورة واختر «حفظ الصورة»');
+    }).catch(function () {
+      $('sheetSave').textContent = 'تعذّر تجهيز الصورة';
+      sheetMsg('خذ لقطة شاشة للتذكرة بدلها');
+    });
+  }
+
+  function closeSheet() { $('sheet').hidden = true; }
+
+  function download() {
+    var a = document.createElement('a');
+    a.href = img.url;
+    a.download = 'azzamah-ticket.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    sheetMsg('تم التنزيل ✓ تلقاها في الاستديو أو التنزيلات. لو ما نزلت، اضغط مطولاً على الصورة واختر «حفظ الصورة»');
+  }
+
+  $('saveImg').addEventListener('click', openSheet);
+  $('sheetClose').addEventListener('click', closeSheet);
+  $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) closeSheet(); });
+  $('sheetSave').addEventListener('click', function () {
+    if (!img.blob) return;
+    // آيفون: قائمة المشاركة فيها «حفظ الصورة» وتروح للصور مباشرة
+    var canShareFile = img.file && navigator.canShare && navigator.share &&
+      navigator.canShare({ files: [img.file] });
+    if (isIOS && canShareFile) {
+      navigator.share({ files: [img.file] }).then(function () {
+        sheetMsg('تم ✓ افتح الصورة من الصور عند البوابة');
+      }).catch(function (err) {
+        if (err && err.name === 'AbortError') return; // الضيف سكّر القائمة
+        sheetMsg('اضغط مطولاً على الصورة واختر «حفظ في الصور»');
+      });
+      return;
+    }
+    download();
   });
 
   load();
