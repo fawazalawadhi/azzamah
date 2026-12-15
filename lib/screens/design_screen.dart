@@ -153,10 +153,16 @@ class _DesignScreenState extends State<DesignScreen> {
   Future<String?> _registerLocalFile(XFile file, {required String bucket}) async {
     try {
       final bytes = await file.readAsBytes();
-      return PendingUploadCache.register(bytes: bytes, originalName: file.name, bucket: bucket);
+      // نتأكد من نوع الملف وحجمه الآن بدل ما نكتشف المشكلة لحظة النشر.
+      final problem = StorageService.checkFile(bucket: bucket, fileName: file.name, sizeBytes: bytes.length);
+      if (problem != null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+        return null;
+      }
+      return await PendingUploadCache.register(bytes: bytes, originalName: file.name, bucket: bucket);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّر قراءة الملف: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر قراءة الملف، جرّب ملفاً آخر')));
       }
       return null;
     }
@@ -242,21 +248,36 @@ class _DesignScreenState extends State<DesignScreen> {
   }
 
   Future<void> _pickAudio(DesignProvider design) async {
-    final files = await FilePicker.pickFiles(type: FileType.audio);
-    if (files.isEmpty) return;
-    final file = files.first;
-    final bytes = await file.readAsBytes();
-    PendingUploadCache.discard(design.draft.backgroundAudioPath);
-    final url = await PendingUploadCache.register(bytes: bytes, originalName: file.name, bucket: 'audio');
-    design.setBackgroundAudio(url);
+    try {
+      final files = await FilePicker.pickFiles(type: FileType.audio);
+      if (files.isEmpty) return;
+      final file = files.first;
+      final bytes = await file.readAsBytes();
+      final problem = StorageService.checkFile(bucket: 'audio', fileName: file.name, sizeBytes: bytes.length);
+      if (problem != null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+        return;
+      }
+      PendingUploadCache.discard(design.draft.backgroundAudioPath);
+      final url = await PendingUploadCache.register(bytes: bytes, originalName: file.name, bucket: 'audio');
+      design.setBackgroundAudio(url);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر قراءة الملف الصوتي، جرّب ملفاً آخر')));
+      }
+    }
   }
+
+  static DateTime _earlier(DateTime? a, DateTime b) => (a != null && a.isBefore(b)) ? a : b;
 
   Future<void> _pickEventDateTime(DesignProvider design) async {
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
       initialDate: design.draft.eventDate ?? now,
-      firstDate: now.subtract(const Duration(days: 1)),
+      // لو تاريخ المناسبة المحفوظ صار بالماضي (تعديل دعوة قديمة)، نبدأ
+      // التقويم منه، وإلا يتعطل منتقي التاريخ.
+      firstDate: _earlier(design.draft.eventDate, now.subtract(const Duration(days: 1))),
       lastDate: now.add(const Duration(days: 3650)),
     );
     if (date == null || !mounted) return;
@@ -367,11 +388,11 @@ class _DesignScreenState extends State<DesignScreen> {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم حفظ القالب باسم "${result['name']}"')));
         }
-      } catch (_) {
+      } catch (e) {
         messenger.hideCurrentSnackBar();
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تعذّر حفظ القالب. قد تكون وصلت للحد الأقصى (3 قوالب) أو حدثت مشكلة اتصال.')),
+            SnackBar(content: Text(StorageService.userMessage(e) ?? 'تعذّر حفظ القالب. قد تكون وصلت للحد الأقصى (3 قوالب) أو حدثت مشكلة اتصال.')),
           );
         }
       }
@@ -394,10 +415,12 @@ class _DesignScreenState extends State<DesignScreen> {
     try {
       slug = await design.publish(ownerUserId: userId);
       messenger.hideCurrentSnackBar();
-    } catch (_) {
+    } catch (e) {
       messenger.hideCurrentSnackBar();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر نشر الدعوة، تحقق من الاتصال وحاول مرة أخرى')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(StorageService.userMessage(e) ?? 'تعذّر نشر الدعوة، تحقق من الاتصال وحاول مرة أخرى'),
+        ));
       }
       return;
     }
@@ -841,7 +864,7 @@ class _ControlsPanel extends StatelessWidget {
                   const Icon(Icons.text_decrease_rounded, size: 18, color: Colors.grey),
                   Expanded(
                     child: Slider(
-                      value: draft.titleDesignFontSize,
+                      value: draft.titleDesignFontSize.clamp(50.0, 120.0),
                       min: 50,
                       max: 120,
                       divisions: 40,
@@ -956,7 +979,7 @@ class _ControlsPanel extends StatelessWidget {
       OutlinedButton.icon(
         onPressed: onPickDateTime,
         icon: const Icon(Icons.calendar_today_outlined),
-        label: Text(draft.eventDate == null ? 'اختر التاريخ والوقت' : draft.eventDate.toString()),
+        label: Text(draft.eventDate == null ? 'اختر التاريخ والوقت' : DateFormat('EEEE d MMMM y - h:mm a', 'ar').format(draft.eventDate!)),
       ),
       const SizedBox(height: 28),
       const Text('القسم الرابع: برنامج الحفل وقواعده', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -1029,7 +1052,7 @@ class _ControlsPanel extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       Text(
-        '💡 يفضّل رفع فيديو مضغوط الحجم (أقل من ٣٠ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
+        '💡 يفضّل رفع فيديو مضغوط الحجم (أقل من ١٥ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
         style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
       ),
       const SizedBox(height: 24),
@@ -2269,7 +2292,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           ),
           const SizedBox(height: 8),
           Text('حجم الخط: ${el.fontSize.toStringAsFixed(0)}'),
-          Slider(value: el.fontSize, min: 10, max: 60, onChanged: (v) => _update((e) => e.fontSize = v)),
+          Slider(value: el.fontSize.clamp(10.0, 60.0), min: 10, max: 60, onChanged: (v) => _update((e) => e.fontSize = v)),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
@@ -2325,7 +2348,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           ),
           const SizedBox(height: 8),
           Text('حجم الخط: ${el.fontSize.toStringAsFixed(0)}'),
-          Slider(value: el.fontSize, min: 20, max: 100, onChanged: (v) => _update((e) => e.fontSize = v)),
+          Slider(value: el.fontSize.clamp(20.0, 100.0), min: 20, max: 100, onChanged: (v) => _update((e) => e.fontSize = v)),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -2352,7 +2375,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           ),
           if (el.shadowEnabled) ...[
             Text('شدة الظل: ${el.shadowBlur.toStringAsFixed(0)}'),
-            Slider(value: el.shadowBlur, min: 1, max: 30, onChanged: (v) => _update((e) => e.shadowBlur = v)),
+            Slider(value: el.shadowBlur.clamp(1.0, 30.0), min: 1, max: 30, onChanged: (v) => _update((e) => e.shadowBlur = v)),
           ],
           const Divider(),
           SwitchListTile(
@@ -2375,20 +2398,20 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
         ],
         const SizedBox(height: 8),
         Text('العرض: ${(el.widthFraction * 100).toStringAsFixed(0)}%'),
-        Slider(value: el.widthFraction, min: 0.1, max: 1.0, onChanged: (v) => _update((e) => e.widthFraction = v)),
+        Slider(value: el.widthFraction.clamp(0.1, 1.0), min: 0.1, max: 1.0, onChanged: (v) => _update((e) => e.widthFraction = v)),
         Text('الميلان: ${el.rotationDegrees.toStringAsFixed(0)}°'),
-        Slider(value: el.rotationDegrees, min: -180, max: 180, onChanged: (v) => _update((e) => e.rotationDegrees = v)),
+        Slider(value: el.rotationDegrees.clamp(-180.0, 180.0), min: -180, max: 180, onChanged: (v) => _update((e) => e.rotationDegrees = v)),
         Text('الشفافية: ${(el.opacity * 100).toStringAsFixed(0)}%'),
-        Slider(value: el.opacity, min: 0.1, max: 1.0, onChanged: (v) => _update((e) => e.opacity = v)),
+        Slider(value: el.opacity.clamp(0.1, 1.0), min: 0.1, max: 1.0, onChanged: (v) => _update((e) => e.opacity = v)),
         Text('الموقع الأفقي'),
         Slider(value: el.positionX, min: -1, max: 1, onChanged: (v) => _update((e) => e.positionX = v)),
         Text('الموقع الرأسي'),
         Slider(value: el.positionY, min: -1, max: 1, onChanged: (v) => _update((e) => e.positionY = v)),
         const Divider(),
         Text('وقت البداية: ${el.startDelaySeconds.toStringAsFixed(1)} ثانية بعد بداية الفيديو'),
-        Slider(value: el.startDelaySeconds, min: 0, max: 15, onChanged: (v) => _update((e) => e.startDelaySeconds = v)),
+        Slider(value: el.startDelaySeconds.clamp(0.0, 15.0), min: 0, max: 15, onChanged: (v) => _update((e) => e.startDelaySeconds = v)),
         Text('مدة الحركة: ${el.durationSeconds.toStringAsFixed(1)} ثانية'),
-        Slider(value: el.durationSeconds, min: 0.2, max: 5, onChanged: (v) => _update((e) => e.durationSeconds = v)),
+        Slider(value: el.durationSeconds.clamp(0.2, 5.0), min: 0.2, max: 5, onChanged: (v) => _update((e) => e.durationSeconds = v)),
         DropdownButtonFormField<OverlayAnimationType>(
           initialValue: el.animationType,
           isExpanded: true,
@@ -2628,7 +2651,14 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
     final snapY = newY.abs() < _snapThreshold;
     if (snapX) newX = 0;
     if (snapY) newY = 0;
-    final newRotation = _startRotation + (details.rotation * 180 / math.pi);
+    var newRotation = _startRotation + (details.rotation * 180 / math.pi);
+    // نبقي الدوران بين -180 و180 عشان يطابق شريط الدوران بنافذة التعديل.
+    while (newRotation > 180) {
+      newRotation -= 360;
+    }
+    while (newRotation < -180) {
+      newRotation += 360;
+    }
     final isTextLike = widget.element.type == OverlayElementType.text || widget.element.type == OverlayElementType.letters;
     // مهم: لعناصر النص/الأحرف، الحجم البصري يتحكم فيه fontSize (رقم بكسل
     // مباشر) مو widthFraction - عرض الصندوق المحيط بالنص لا يكبّر ولا يصغّر

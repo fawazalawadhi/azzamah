@@ -1030,12 +1030,15 @@ class _SectionEContentState extends State<_SectionEContent> {
   @override
   void initState() {
     super.initState();
-    if (widget.draft.slideshowImagePaths.length > 1) {
-      _timer = Timer.periodic(const Duration(seconds: 4), (_) {
-        if (!mounted) return;
-        setState(() => _index = (_index + 1) % widget.draft.slideshowImagePaths.length);
-      });
-    }
+    // المؤقت يشتغل دايماً، ويتجاهل الدورة لو الصور أقل من ثنتين: كذا
+    // الصور اللي تنضاف بعد فتح المعاينة تتقلّب، وحذف كل الصور ما يسبب قسمة
+    // على صفر.
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted) return;
+      final count = widget.draft.slideshowImagePaths.length;
+      if (count < 2) return;
+      setState(() => _index = (_index + 1) % count);
+    });
   }
 
   @override

@@ -59,6 +59,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       final user = supabase.auth.currentUser;
 
       if (user == null) {
+        if (!mounted) return;
         setState(() {
           loading = false;
           _notLoggedIn = true;
@@ -71,13 +72,16 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
           .select()
           .eq('owner_user_id', user.id);
 
+      if (!mounted) return;
       setState(() {
+        _notLoggedIn = false;
         invitations = rows;
         loading = false;
       });
     } catch (e) {
       debugPrint(e.toString());
 
+      if (!mounted) return;
       setState(() {
         loading = false;
       });
@@ -345,7 +349,8 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     try {
       await design.deleteInvitation(invitation['id'], invitationRow: invitation is Map<String, dynamic> ? invitation : Map<String, dynamic>.from(invitation));
 
-      if (mounted) Navigator.pop(context); // إغلاق مؤشر التحميل
+      if (!mounted) return;
+      Navigator.pop(context); // إغلاق مؤشر التحميل
 
       setState(() {
         invitations.removeWhere((e) => e['id'] == invitation['id']);
@@ -357,11 +362,13 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
         ),
       );
     } catch (e) {
-      if (mounted) Navigator.pop(context);
+      debugPrint('delete invitation failed: $e');
+      if (!mounted) return;
+      Navigator.pop(context);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('فشل الحذف: $e'),
+        const SnackBar(
+          content: Text('تعذّر حذف الدعوة، تحقق من الاتصال وحاول مرة أخرى'),
         ),
       );
     }
@@ -461,9 +468,21 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
 
   Future<void> _openEditor(Map invitation) async {
     final design = context.read<DesignProvider>();
-    await design.loadInvitationForEdit(invitation);
+    try {
+      await design.loadInvitationForEdit(invitation);
+    } catch (e) {
+      debugPrint('open editor failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّر فتح هذه الدعوة للتعديل')),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
-    Navigator.push(context, MaterialPageRoute(builder: (_) => const DesignScreen()));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const DesignScreen()));
+    // نحدّث القائمة بعد الرجوع عشان يظهر أي تعديل أو نشر جديد.
+    if (mounted) loadInvitations();
   }
 
   void _openResponses(Map invitation) {
@@ -491,10 +510,14 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
         icon: Icons.person_outline_rounded,
         title: "سجّل دخولك لعرض دعواتك",
         action: FilledButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const LoginScreen()),
-          ),
+          onPressed: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const LoginScreen()),
+            );
+            // بعد الرجوع من شاشة الدخول نعيد التحميل عشان تظهر الدعوات.
+            if (mounted) loadInvitations();
+          },
           child: const Text('تسجيل الدخول'),
         ),
       );

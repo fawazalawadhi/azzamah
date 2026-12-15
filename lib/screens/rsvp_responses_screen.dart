@@ -59,7 +59,9 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
       final cast = rows.cast<Map<String, dynamic>>();
       setState(() {
         _responses = cast;
-        _totalResponses = cast.isNotEmpty ? (cast.first['total_responses'] as num).toInt() : 0;
+        // لو الدالة ما ترجع عمود total_responses (نسخة أقدم بقاعدة البيانات)
+        // نستخدم عدد الصفوف بدل ما تطيح الشاشة.
+        _totalResponses = cast.isNotEmpty ? ((cast.first['total_responses'] as num?)?.toInt() ?? cast.length) : 0;
         _loading = false;
       });
     } catch (e) {

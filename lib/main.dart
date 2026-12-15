@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:azzamah/screens/guest_ticket_screen.dart';
@@ -157,6 +158,14 @@ class AzzamahApp extends StatelessWidget {
         theme: AppTheme.light,
         // المنصة عربية بالكامل، لذلك نفرض اتجاه RTL دائماً
         locale: const Locale('ar'),
+        // بدون هذي، منتقي التاريخ والوقت وقوائم النسخ واللصق تطلع بالإنجليزي
+        // رغم إن لغة التطبيق عربية.
+        supportedLocales: const [Locale('ar')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         // حذفنا خلفية homescreen1.png (كانت 531 كيلوبايت) اللي كانت تترسم
         // هنا خلف كل شاشة بالتطبيق (builder على مستوى MaterialApp بالكامل).
         // تتبعنا فعلياً وطلع إنها ما تظهر أبداً لأي زائر حقيقي: كل شاشة

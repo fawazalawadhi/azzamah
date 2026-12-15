@@ -227,8 +227,9 @@ class _UpdateBanner extends StatelessWidget {
                 TextButton(onPressed: onUpdate, child: const Text('تحديث')),
               IconButton(
                 onPressed: onDismiss,
-                icon: const Icon(Icons.close_rounded),
-                tooltip: 'لاحقاً',
+                // بدون tooltip: الشريط فوق طبقة التنقل، والضغط المطوّل على
+                // زر فيه tooltip هنا يطيّح التطبيق (ما فيه Overlay).
+                icon: const Icon(Icons.close_rounded, semanticLabel: 'لاحقاً'),
               ),
             ],
           ),

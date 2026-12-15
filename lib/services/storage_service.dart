@@ -242,6 +242,39 @@ class StorageService {
     'html': 'text/html; charset=utf-8',
   };
 
+  static const Map<String, String> _bucketNamesAr = {
+    'covers': 'الصورة',
+    'videos': 'الفيديو',
+    'audio': 'الملف الصوتي',
+  };
+
+  /// يفحص نوع الملف وحجمه لحظة اختياره (قبل الرفع الفعلي وقت النشر)، ويرجع
+  /// رسالة عربية لو فيه مشكلة أو null لو الملف مقبول. الصور ما نفحص حجمها
+  /// هنا لأنها تتصغّر تلقائياً قبل الرفع.
+  static String? checkFile({required String bucket, required String fileName, required int sizeBytes}) {
+    final ext = (fileName.contains('.') ? fileName.split('.').last : '').toLowerCase();
+    final label = _bucketNamesAr[bucket] ?? 'الملف';
+    final allowed = _allowedExtensions[bucket];
+    if (allowed != null && !allowed.contains(ext)) {
+      return 'نوع $label غير مدعوم. الأنواع المسموحة: ${allowed.join('، ')}';
+    }
+    if (bucket == 'covers') return null;
+    final maxBytes = _maxBytes[bucket];
+    if (maxBytes != null && sizeBytes > maxBytes) {
+      final maxMb = (maxBytes / (1024 * 1024)).toStringAsFixed(0);
+      return 'حجم $label أكبر من $maxMb ميقا. اختر ملفاً أصغر أو اضغطه أولاً.';
+    }
+    return null;
+  }
+
+  /// لو الخطأ رسالة عربية من هذا الملف (نوع أو حجم غير مسموح) نرجعها كما
+  /// هي للمستخدم، وإلا null عشان يعرض المتصل رسالته العامة.
+  static String? userMessage(Object error) {
+    final text = error.toString().replaceFirst('Exception: ', '');
+    final isOurs = text.startsWith('نوع الملف') || text.startsWith('حجم الملف');
+    return isOurs ? text : null;
+  }
+
   /// أطول ضلع للصورة بعد التصغير (بكسل). يكفي لشاشة جوال بدقة عالية.
   static const int _maxImageSide = 1600;
 

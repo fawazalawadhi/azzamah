@@ -99,9 +99,13 @@ class DesignProvider extends ChangeNotifier {
       ..baseTemplateId = template.id
       ..isPublished = false
       ..slug = null;
+    // دعوة جديدة من قالب: لازم ننسى أي دعوة كنا نعدّلها قبل، وإلا النشر
+    // يكتب فوق تلك الدعوة القديمة بدل ما ينشئ دعوة جديدة.
+    editingInvitationId = null;
     viewingInvitationId = null;
     planTier = 'free'; // دعوة جديدة لسه ما نُشرت = مجانية دايماً لحد الدفع
     referenceCode = null; // ما فيه رقم مرجعي لحد أول نشر فعلي
+    planLimits = PlanLimits.free(); // لا نحمل حدود باقة الدعوة السابقة
     loadPlanLimits();
     notifyListeners();
   }
@@ -127,6 +131,7 @@ class DesignProvider extends ChangeNotifier {
     viewingInvitationId = null;
     planTier = 'free';
     referenceCode = null;
+    planLimits = PlanLimits.free();
     loadPlanLimits();
 
     notifyListeners();
@@ -675,6 +680,7 @@ class DesignProvider extends ChangeNotifier {
 
     planTier = invitation['plan_tier'] as String? ?? 'free';
     referenceCode = invitation['reference_code'] as String?;
+    planLimits = PlanLimits.free();
     await loadPlanLimits();
 
     notifyListeners();
@@ -806,10 +812,13 @@ class DesignProvider extends ChangeNotifier {
       'owner_user_id': ownerUserId,
       'draft_json': _draft.toJson(),
     })
-        .select('reference_code')
+        .select('reference_code, id')
         .single();
 
     referenceCode = inserted['reference_code'] as String?;
+    // من الحين صارت دعوة موجودة: أي نشر ثاني بنفس الجلسة يحدّثها بنفس
+    // الرابط بدل ما ينشئ دعوة جديدة برابط ثاني.
+    editingInvitationId = inserted['id'] as String?;
 
     _draft.slug = slug;
     _draft.isPublished = true;
