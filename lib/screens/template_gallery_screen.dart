@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../widgets/smart_image.dart';
 import '../widgets/account_sidebar.dart';
 import '../widgets/brand_ui.dart';
+import '../widgets/plan_lock_widget.dart';
 import 'auth/login_screen.dart';
 import 'design_screen.dart';
 import 'main_shell.dart';
@@ -40,7 +41,8 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
   // دايماً بالتعريف (default 'free' بالسكيما) بغض النظر عن باقات دعوات
   // ثانية للمستخدم نفسه - فالقيمة الثابتة هنا صحيحة فعلياً، مو مجرد
   // قيمة افتراضية مؤقتة.
-  final String _userPlanTier = 'free';
+  // الاستثناء الوحيد: حساب الشريك يبدأ دعواته بباقته المتفق عليها.
+  String _userPlanTier(AuthProvider auth) => auth.partner?.planTier ?? 'free';
 
   @override
   void initState() {
@@ -117,7 +119,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
             filter: _filter,
             onFilterChanged: (c) => setState(() => _filter = c),
             templates: templates,
-            userPlanTier: _userPlanTier,
+            userPlanTier: _userPlanTier(auth),
             onStartBlank: () => _startBlank(context),
           ),
           _MyTemplatesTab(templates: templates, userId: userId),
@@ -539,6 +541,14 @@ class _EmptyState extends StatelessWidget {
 
 Future<void> _showUpgradeDialog(BuildContext context, TemplateModel template) async {
   final planLabel = planTierLabel(template.requiredPlan);
+  // الشريك ما يدفع ولا يحجز رقم مرجعي: باقته متفق عليها مع عزّامة.
+  if (isPartnerAccount(context)) {
+    return showPartnerContactDialog(
+      context,
+      title: 'قالب خارج باقتك',
+      body: 'هذا القالب "${template.name}" يتطلب باقة $planLabel، وهي أعلى من باقة الشراكة المتفق عليها. تواصل مع عزّامة لو تبيه.',
+    );
+  }
   final currentUser = supabase.auth.currentUser;
 
   bool generating = false;

@@ -8,6 +8,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/manual_payment_screen.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
+import 'plan_lock_widget.dart';
 import 'brand_ui.dart';
 
 /// العرض الثابت المفضّل لـDrawer الشريط الجانبي (نفس القيمة تُستخدم بكل
@@ -74,6 +75,9 @@ class _AccountSidebarState extends State<AccountSidebar> {
       });
       return;
     }
+
+    // عدّاد الشريك يتغيّر بعد كل نشر، فنحدّثه كل ما ينفتح الشريط.
+    context.read<AuthProvider>().refreshPartnerStatus();
 
     try {
       // هوية الحساب
@@ -188,7 +192,9 @@ class _AccountSidebarState extends State<AccountSidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = context.watch<AuthProvider>().isAdmin;
+    final auth = context.watch<AuthProvider>();
+    final isAdmin = auth.isAdmin;
+    final partner = auth.partner;
     return Material(
       color: AppColors.pageBg,
       child: _loading
@@ -216,9 +222,15 @@ class _AccountSidebarState extends State<AccountSidebar> {
                   rsvpTotal: _rsvpTotal,
                 ),
                 const SizedBox(height: 16),
+                if (partner != null) ...[
+                  _PartnerSection(partner: partner),
+                  const SizedBox(height: 16),
+                ],
                 _PlanSection(
                   plans: _plans,
                   onUpgrade: _showUpgradeDialog,
+                  // الشريك باقته متفق عليها، فما نعرض له زر ترقية.
+                  allowUpgrade: partner == null,
                 ),
                 const SizedBox(height: 16),
                 Material(
@@ -516,12 +528,13 @@ class _InvitationPlan {
 class _PlanSection extends StatelessWidget {
   final List<_InvitationPlan> plans;
   final VoidCallback onUpgrade;
-  const _PlanSection({required this.plans, required this.onUpgrade});
+  final bool allowUpgrade;
+  const _PlanSection({required this.plans, required this.onUpgrade, this.allowUpgrade = true});
 
   @override
   Widget build(BuildContext context) {
     // زر الترقية يظهر لو فيه دعوة مجانية (أو ما فيه دعوات أصلاً).
-    final canUpgrade = plans.isEmpty || plans.any((p) => p.tier == 'free' && !p.awaitingPayment);
+    final canUpgrade = allowUpgrade && (plans.isEmpty || plans.any((p) => p.tier == 'free' && !p.awaitingPayment));
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -580,6 +593,85 @@ class _PlanSection extends StatelessWidget {
                 minimumSize: const Size.fromHeight(46),
                 shape: const StadiumBorder(),
                 textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// بطاقة حساب الشريك: الباقة المتفق عليها و"استخدمت X من Y" مع شريط تقدّم،
+/// وتنبيه لو الحساب موقوف أو وصل للحد.
+class _PartnerSection extends StatelessWidget {
+  final PartnerStatus partner;
+  const _PartnerSection({required this.partner});
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = partner.limit <= 0 ? 1.0 : (partner.used / partner.limit).clamp(0.0, 1.0);
+    final full = partner.limitReached;
+    final String? notice = !partner.active
+        ? 'حسابك كشريك موقوف مؤقتاً. تواصل مع عزّامة.'
+        : full
+            ? 'وصلت للحد المتفق عليه. تواصل مع عزّامة لزيادة العدد.'
+            : null;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.mulberryTint, width: 1.5),
+        boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withValues(alpha: .05), blurRadius: 12, offset: const Offset(0, 3))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.handshake_outlined, color: AppColors.mulberry, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('حساب شريك', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.mulberryDeep)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(color: const Color(0xFFE3F5EE), borderRadius: BorderRadius.circular(999)),
+                child: Text(
+                  'باقة ${planTierLabel(partner.planTier)}',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF166534)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'استخدمت ${partner.used} من ${partner.limit} دعوة',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 8,
+              backgroundColor: AppColors.mulberryTint,
+              color: full || !partner.active ? const Color(0xFFB3261E) : AppColors.mulberry,
+            ),
+          ),
+          if (notice != null) ...[
+            const SizedBox(height: 10),
+            Text(notice, style: const TextStyle(fontSize: 12.5, color: Color(0xFFB3261E), fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => showPartnerContactDialog(context, body: notice),
+              icon: const Icon(Icons.chat_outlined, size: 18),
+              label: const Text('تواصل مع عزّامة'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.mulberry,
+                side: const BorderSide(color: AppColors.mulberry),
+                shape: const StadiumBorder(),
               ),
             ),
           ],

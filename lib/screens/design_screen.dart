@@ -405,6 +405,10 @@ class _DesignScreenState extends State<DesignScreen> {
     try {
       slug = await design.publish(ownerUserId: userId);
       messenger.hideCurrentSnackBar();
+      // الشريك: نحدّث عدّاد "استخدمت X من Y" بعد كل نشر.
+      if (context.mounted && context.read<AuthProvider>().isPartner) {
+        context.read<AuthProvider>().refreshPartnerStatus();
+      }
       // للأدمن فقط: حفظ "لمن هذا التصميم" (اسم العميل) بعد النشر.
       if (context.mounted && context.read<AuthProvider>().isAdmin) {
         final saved = await design.saveClientName();
@@ -416,6 +420,20 @@ class _DesignScreenState extends State<DesignScreen> {
       }
     } catch (e) {
       messenger.hideCurrentSnackBar();
+      // حساب الشريك: السيرفر يرفض الدعوة الجديدة لو وصل للحد أو انوقف.
+      final raw = e.toString();
+      final partnerMessage = raw.contains('partner_limit_reached')
+          ? 'وصلت للحد المتفق عليه من الدعوات. تواصل مع عزّامة لزيادة العدد.'
+          : raw.contains('partner_paused')
+              ? 'حسابك كشريك موقوف مؤقتاً. تواصل مع عزّامة.'
+              : null;
+      if (partnerMessage != null) {
+        if (context.mounted) {
+          context.read<AuthProvider>().refreshPartnerStatus();
+          showPartnerContactDialog(context, title: 'ما انتشرت الدعوة', body: partnerMessage);
+        }
+        return;
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(StorageService.userMessage(e) ?? 'تعذّر نشر الدعوة، تحقق من الاتصال وحاول مرة أخرى'),
@@ -425,7 +443,8 @@ class _DesignScreenState extends State<DesignScreen> {
     }
     if (!context.mounted) return;
     final link = StorageService.guestUrlForSlug(slug);
-    final referenceCode = design.referenceCode;
+    // الشريك ما يدفع، فما نعرض له الرقم المرجعي الخاص بالدفع.
+    final referenceCode = isPartnerAccount(context) ? null : design.referenceCode;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -553,7 +572,7 @@ class _DesignScreenState extends State<DesignScreen> {
                     // الرقم المرجعي - يظهر بمجرد ما يتولّد فعلياً (أول نشر)،
                     // ويبقى ظاهر بجانب رابط الدعوة عشان الزبون يلقاه بسهولة
                     // وقت طلب الترقية (المرحلة 5 بخطة تنفيذ نظام الباقات).
-                    if ((design.referenceCode ?? '').isNotEmpty) ...[
+                    if ((design.referenceCode ?? '').isNotEmpty && !isPartnerAccount(context)) ...[
                       const SizedBox(height: 6),
                       _ReferenceCodeBanner(referenceCode: design.referenceCode!),
                     ],

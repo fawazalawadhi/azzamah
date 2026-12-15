@@ -149,7 +149,11 @@ class AzzamahApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => DesignProvider()),
+        // الشريك يبدأ دعواته الجديدة بباقته المتفق عليها بدل المجانية.
+        ChangeNotifierProxyProvider<AuthProvider, DesignProvider>(
+          create: (_) => DesignProvider(),
+          update: (_, auth, design) => design!..updatePartnerPlanTier(auth.partner?.planTier),
+        ),
         ChangeNotifierProvider(create: (_) => TemplateProvider()),
       ],
       child: MaterialApp(
