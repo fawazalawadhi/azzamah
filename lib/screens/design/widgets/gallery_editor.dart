@@ -60,7 +60,7 @@ class GalleryEditor extends StatelessWidget {
         Wrap(
           spacing: 8,
           children: GalleryLayout.values.map((l) {
-            return ChoiceChip(label: Text(l.arabicLabel), selected: draft.galleryLayout == l, onSelected: (_) => design.setGalleryLayout(l));
+            return ChoiceChip(label: Text(l.arabicLabel), selected: draft.effectiveGalleryLayout == l, onSelected: (_) => design.setGalleryLayout(l));
           }).toList(),
         ),
       ],

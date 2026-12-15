@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/template_provider.dart';
 import '../../theme/app_theme.dart';
+import 'admin_audio_presets_screen.dart';
 import 'admin_discount_codes_screen.dart';
 import 'admin_plans_screen.dart';
 import 'admin_templates_screen.dart';
@@ -46,6 +47,15 @@ class AdminHomeScreen extends StatelessWidget {
               subtitle: 'إنشاء كوبونات عامة وتحديد نسبتها وباقاتها وعدد استخداماتها',
               onTap: () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminDiscountCodesScreen()));
+              },
+            ),
+            const SizedBox(height: 12),
+            _AdminCard(
+              icon: Icons.library_music_outlined,
+              title: 'الأصوات الجاهزة',
+              subtitle: 'رفع الأصوات اللي يختار منها أصحاب الدعوات الموسيقى الخلفية',
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAudioPresetsScreen()));
               },
             ),
           ],

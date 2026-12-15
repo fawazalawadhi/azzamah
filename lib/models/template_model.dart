@@ -123,3 +123,15 @@ const Map<String, String> kPlanTierLabels = {
 /// نفسه (tier) لو وصلت قيمة غير متوقعة - أفضل من إخفاء الخطأ بصمت لأنه
 /// يبيّن فوراً وجود باقة جديدة لم تُضَف بعد لهذي القائمة.
 String planTierLabel(String tier) => kPlanTierLabels[tier] ?? tier;
+
+/// هل الدعوة لسه بانتظار تأكيد الدفع؟ الدعوة المحجوزة لقالب مدفوع تنضاف
+/// بحالة 'pending'. لما الأدمن يأكد الدفع ويعطيها باقة مدفوعة تصير
+/// مدفوعة حتى لو حالة الدفع ما تغيّرت بقاعدة البيانات (قبل تشغيل المرحلة 6
+/// ما كان فيه شي يغيّرها، فكانت تبقى "بانتظار الدفع" للأبد).
+bool invitationAwaitingPayment(Map invitation) =>
+    invitation['payment_status'] == 'pending' && ((invitation['plan_tier'] as String?) ?? 'free') == 'free';
+
+/// الباقة اللي تنعرض للدعوة: المطلوبة لو لسه بانتظار الدفع، وإلا الفعلية.
+String invitationShownTier(Map invitation) =>
+    ((invitationAwaitingPayment(invitation) ? invitation['requested_plan_tier'] : invitation['plan_tier']) as String?) ??
+    'free';

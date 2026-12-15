@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/plan_limits.dart';
+import '../services/csv_export.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
 import '../widgets/plan_lock_widget.dart';
@@ -33,6 +34,7 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
   // الرقم المرجعي لهذي الدعوة تحديداً - يُستخدم لفتح شاشة الدفع اليدوي
   // معبّأة به مباشرة من حوار الترقية الموحّد (plan_lock_widget.dart).
   String? _referenceCode;
+  String? _invitationTitle; // أسماء الدعوة، لاسم ملف التصدير فقط
 
   @override
   void initState() {
@@ -52,14 +54,16 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
       String tier = 'free';
       PlanLimits? limits;
       String? referenceCode;
+      String? title;
       try {
         final invitationRow = await supabase
             .from('invitations')
-            .select('plan_tier, reference_code')
+            .select('plan_tier, reference_code, names:draft_json->>closingNamesText')
             .eq('id', widget.invitationId)
             .maybeSingle();
         tier = invitationRow?['plan_tier'] as String? ?? 'free';
         referenceCode = invitationRow?['reference_code'] as String?;
+        title = invitationRow?['names'] as String?;
         final limitsRow = await supabase.from('plan_limits').select().eq('tier', tier).maybeSingle();
         if (limitsRow != null) limits = PlanLimits.fromJson(limitsRow);
       } catch (_) {
@@ -73,6 +77,7 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
         _planTier = tier;
         _planLimits = limits;
         _referenceCode = referenceCode;
+        _invitationTitle = title;
         _loading = false;
       });
     } catch (_) {
@@ -219,10 +224,41 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
     }
   }
 
+  /// يصدّر قائمة الضيوف (مع روابط الباركود وعدد من دخل) كملف يفتحه Excel.
+  Future<void> _export(BuildContext buttonContext) async {
+    final rows = <List<Object?>>[
+      for (final g in _guests)
+        [
+          g['guest_name'],
+          (g['allowed_count'] as num?)?.toInt() ?? 0,
+          (g['total_checked_in'] as num?)?.toInt() ?? 0,
+          (g['remaining_count'] as num?)?.toInt() ?? 0,
+          g['checkin_token'] == null ? '' : 'https://azzamah.com/g/${g['checkin_token']}',
+        ],
+    ];
+    await CsvExport.share(
+      buttonContext,
+      bytes: CsvExport.build(['الاسم', 'المسموح', 'دخلوا', 'المتبقي', 'رابط الباركود'], rows),
+      fileName: CsvExport.fileName('قائمة الضيوف', _invitationTitle),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('قائمة الضيوف')),
+      appBar: AppBar(
+        title: const Text('قائمة الضيوف'),
+        actions: [
+          if (!_loading && _error == null && _guests.isNotEmpty)
+            Builder(
+              builder: (buttonContext) => IconButton(
+                tooltip: 'تصدير Excel',
+                icon: const Icon(Icons.file_download_outlined),
+                onPressed: () => _export(buttonContext),
+              ),
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addGuestDialog,
         icon: const Icon(Icons.person_add_alt_1),

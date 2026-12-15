@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 import '../../providers/auth_provider.dart';
+import '../../providers/template_provider.dart';
 import '../../services/supabase_config.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/shimmer_gold_button.dart';
@@ -43,13 +44,36 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted || _hasNavigatedAfterAuth) return;
       if (state.session != null) {
         _hasNavigatedAfterAuth = true;
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const TemplateGalleryScreen()),
-              (route) => false,
-        );
+        _leaveAfterLogin();
       }
     });
+  }
+
+  /// بعد نجاح الدخول: نعيد تحميل القوالب (عشان تظهر "قوالبي الخاصة")، ثم
+  /// نرجع للشاشة اللي فتحت شاشة الدخول لو فيه وحدة (مثلاً شاشة التصميم وقت
+  /// "نشر الدعوة" - تكمل النشر مباشرة بدل ما يضيع التصميم). لو ما فيه شاشة
+  /// قبلها نفتح معرض القوالب.
+  void _leaveAfterLogin() {
+    context.read<TemplateProvider>().loadTemplates();
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+      return;
+    }
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const TemplateGalleryScreen()),
+          (route) => false,
+    );
+  }
+
+  /// يبدأ الدخول عبر جوجل، ولو فشل يعرض السبب بدل ما يبان الزر وكأنه ما يسوي شي.
+  Future<void> _startGoogleSignIn(AuthProvider auth) async {
+    await auth.signInWithGoogle();
+    if (!mounted) return;
+    final message = auth.errorMessage;
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -92,11 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // أنواع تسجيل الدخول، مو بس جوجل/آبل).
       if (_hasNavigatedAfterAuth) return;
       _hasNavigatedAfterAuth = true;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const TemplateGalleryScreen()),
-            (route) => false,
-      );
+      _leaveAfterLogin();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(auth.errorMessage ?? 'تعذّر تسجيل الدخول')),
@@ -298,7 +318,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             side: BorderSide(color: Colors.black.withOpacity(0.12)),
                             foregroundColor: Colors.black87,
                           ),
-                          onPressed: auth.isLoading ? null : () => auth.signInWithGoogle(),
+                          onPressed: auth.isLoading ? null : () => _startGoogleSignIn(auth),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [

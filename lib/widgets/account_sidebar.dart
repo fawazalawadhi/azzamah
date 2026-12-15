@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../models/template_model.dart' show planTierLabel;
+import '../models/template_model.dart' show planTierLabel, invitationAwaitingPayment, invitationShownTier;
 import '../providers/auth_provider.dart';
 import '../screens/admin/admin_home_screen.dart';
 import '../screens/auth/login_screen.dart';
@@ -44,7 +44,10 @@ class _AccountSidebarState extends State<AccountSidebar> {
   String? _errorMessage;
 
   String _email = '';
+  // الباقة صارت لكل دعوة (مو للحساب). الشارة تعرض أعلى باقة مدفوعة بين
+  // دعواتك، وقسم "باقة دعواتك" يعرض باقة كل دعوة على حدة.
   String _planTier = 'free';
+  List<_InvitationPlan> _plans = [];
   int _invitationsCount = 0;
   int _guestsTotal = 0;
   int _rsvpTotal = 0;
@@ -72,22 +75,37 @@ class _AccountSidebarState extends State<AccountSidebar> {
     }
 
     try {
-      // هوية الحساب والباقة
+      // هوية الحساب
       final profileRow = await supabase
           .from('profiles')
-          .select('email, plan_tier')
+          .select('email')
           .eq('id', user.id)
           .maybeSingle();
 
-      // كل دعوات المستخدم (نحتاج معرّفاتها فقط لحساب الضيوف والردود)
+      // كل دعوات المستخدم مع باقة كل وحدة (باقة الحساب القديمة ما عاد
+      // لها أي أثر).
       final invitationRows = await supabase
           .from('invitations')
-          .select('id')
+          .select('id, plan_tier, payment_status, requested_plan_tier, names:draft_json->>closingNamesText')
           .eq('owner_user_id', user.id);
 
-      final invitationIds = (invitationRows as List)
-          .map((row) => row['id'] as String)
-          .toList();
+      final rowsList = (invitationRows as List).cast<Map<String, dynamic>>();
+      final invitationIds = rowsList.map((row) => row['id'] as String).toList();
+      final plans = <_InvitationPlan>[
+        for (var i = 0; i < rowsList.length; i++)
+          _InvitationPlan(
+            name: ((rowsList[i]['names'] as String?)?.trim().isNotEmpty ?? false)
+                ? (rowsList[i]['names'] as String).trim()
+                : 'دعوة رقم ${i + 1}',
+            tier: invitationShownTier(rowsList[i]),
+            awaitingPayment: invitationAwaitingPayment(rowsList[i]),
+          ),
+      ];
+      const order = ['free', 'standard', 'plus', 'professional'];
+      var topTier = 'free';
+      for (final p in plans) {
+        if (!p.awaitingPayment && order.indexOf(p.tier) > order.indexOf(topTier)) topTier = p.tier;
+      }
 
       int guestsTotal = 0;
       int rsvpTotal = 0;
@@ -113,7 +131,8 @@ class _AccountSidebarState extends State<AccountSidebar> {
       if (!mounted) return;
       setState(() {
         _email = (profileRow?['email'] as String?) ?? user.email ?? '';
-        _planTier = (profileRow?['plan_tier'] as String?) ?? 'free';
+        _planTier = topTier;
+        _plans = plans;
         _invitationsCount = invitationIds.length;
         _guestsTotal = guestsTotal;
         _rsvpTotal = rsvpTotal;
@@ -194,7 +213,7 @@ class _AccountSidebarState extends State<AccountSidebar> {
             ),
             const SizedBox(height: 24),
             _PlanSection(
-              planTier: _planTier,
+              plans: _plans,
               onUpgrade: _showUpgradeDialog,
             ),
             const SizedBox(height: 24),
@@ -450,19 +469,51 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+class _InvitationPlan {
+  final String name;
+  final String tier;
+  final bool awaitingPayment;
+  const _InvitationPlan({required this.name, required this.tier, required this.awaitingPayment});
+}
+
 class _PlanSection extends StatelessWidget {
-  final String planTier;
+  final List<_InvitationPlan> plans;
   final VoidCallback onUpgrade;
-  const _PlanSection({required this.planTier, required this.onUpgrade});
+  const _PlanSection({required this.plans, required this.onUpgrade});
 
   @override
   Widget build(BuildContext context) {
-    final label = planTierLabel(planTier);
+    // زر الترقية يظهر لو فيه دعوة مجانية (أو ما فيه دعوات أصلاً).
+    final canUpgrade = plans.isEmpty || plans.any((p) => p.tier == 'free' && !p.awaitingPayment);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('باقتك الحالية: $label', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-        if (planTier == 'free') ...[
+        const Text('باقة دعواتك', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        if (plans.isEmpty)
+          const Text('ما عندك دعوات بعد', style: TextStyle(fontSize: 12.5, color: Colors.grey))
+        else
+          for (final p in plans)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: AppColors.textDark)),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    p.awaitingPayment ? '${planTierLabel(p.tier)} (بانتظار الدفع)' : planTierLabel(p.tier),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: p.awaitingPayment ? const Color(0xFF8A5A00) : AppColors.blueDeep,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        if (canUpgrade) ...[
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,

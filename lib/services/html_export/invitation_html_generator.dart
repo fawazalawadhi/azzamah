@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
+import '../../models/gallery_layout.dart';
 import '../../models/invitation_draft.dart';
 import '../../models/invitation_section.dart';
 import '../../models/overlay_element.dart';
@@ -501,6 +502,35 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       display: block;
     }
     .section-shell > .gallery-grid + .countdown { margin-top: 28px; }
+    /* طريقتا العرض الأخريان (لما يختارها صاحب الدعوة): سلايدر صورة وحدة
+       كل مرة، أو صف أفقي يتمرر. */
+    .gallery-slider, .gallery-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .gallery-slider::-webkit-scrollbar, .gallery-row::-webkit-scrollbar { display: none; }
+    .gallery-slider img, .gallery-row img {
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 12px;
+      display: block;
+      scroll-snap-align: center;
+    }
+    .gallery-slider img { flex: 0 0 100%; width: 100%; }
+    .gallery-row img { flex: 0 0 62%; width: 62%; }
+    .gallery-dots { display: flex; justify-content: center; gap: 3px; margin-top: 10px; }
+    .gallery-dot {
+      width: 6px; height: 6px; border-radius: 3px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.25)};
+      transition: width .3s ease, background .3s ease;
+    }
+    .gallery-dot.active { width: 18px; background: var(--accent); }
+    .section-shell > .gallery-wrap + .countdown { margin-top: 28px; }
 
     .countdown { width: 100%; text-align: center; }
     .countdown-title {
@@ -619,6 +649,7 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       color: var(--text);
     }
     .rsvp-field:focus { outline: none; border-color: var(--accent); }
+    textarea.rsvp-field { resize: none; min-height: 72px; line-height: 1.6; }
     .rsvp-guest-stepper {
       display: flex;
       flex-direction: column;
@@ -1273,7 +1304,29 @@ String _sectionFInner(InvitationDraft draft, PlanLimits limits) {
   final blocks = <String>[];
   if (images.isNotEmpty) {
     final imgs = images.map((p) => '<img src="${_esc(p)}" alt="${_esc(draft.titleText)}" loading="lazy" decoding="async">').join();
-    blocks.add('<div class="gallery-grid">$imgs</div>');
+    switch (draft.effectiveGalleryLayout) {
+      case GalleryLayout.grid:
+        blocks.add('<div class="gallery-grid">$imgs</div>');
+        break;
+      case GalleryLayout.sideBySide:
+        blocks.add('<div class="gallery-wrap"><div class="gallery-row">$imgs</div></div>');
+        break;
+      case GalleryLayout.stacked:
+        var slider = '<div class="gallery-wrap"><div class="gallery-slider">$imgs</div>';
+        if (images.length > 1) {
+          final dots = List.generate(
+              images.length, (i) => '<span class="gallery-dot${i == 0 ? ' active' : ''}"></span>').join();
+          slider += '<div class="gallery-dots">$dots</div>'
+              '<script>(function(){var w=document.currentScript.parentNode;'
+              'var s=w.querySelector(".gallery-slider");var d=w.querySelectorAll(".gallery-dot");'
+              'if(!s||!d.length)return;s.addEventListener("scroll",function(){'
+              'var i=Math.round(Math.abs(s.scrollLeft)/((s.clientWidth+8)||1));'
+              'for(var k=0;k<d.length;k++)d[k].classList.toggle("active",k===i);},{passive:true});})();</script>';
+        }
+        slider += '</div>';
+        blocks.add(slider);
+        break;
+    }
   }
   if (hasCountdown) {
     blocks.add(limits.allowLiveCountdown ? _buildCountdown() : _buildStaticEventDate(draft));
@@ -1308,6 +1361,11 @@ String _rsvpInner(InvitationDraft draft) {
     </div>'''
       : '';
 
+  // دفتر التهاني: خانة اختيارية تظهر مع رقم الجوال.
+  final wishRow = draft.rsvpAllowWish
+      ? '<div class="rsvp-reveal" id="rsvp-wish-wrap"><textarea id="rsvp-wish" class="rsvp-field" rows="3" maxlength="300" placeholder="اكتب تهنئة (اختياري)"></textarea></div>'
+      : '';
+
   blocks.add('''
   <div class="rsvp-choices" id="rsvp-choices">
     <button type="button" class="rsvp-choice" data-value="yes" onclick="__rsvpChoose(true)">$_iconCelebrationChoice<span>سأحضر</span></button>
@@ -1316,6 +1374,7 @@ String _rsvpInner(InvitationDraft draft) {
   <form id="rsvp-form" class="rsvp-form" onsubmit="return __rsvpSubmit(event)">
     <div class="rsvp-reveal" id="rsvp-name-wrap"><input type="text" id="rsvp-name" class="rsvp-field" placeholder="الاسم" autocomplete="name"></div>
     <div class="rsvp-reveal" id="rsvp-phone-wrap"><input type="tel" id="rsvp-phone" class="rsvp-field" placeholder="رقم الجوال" autocomplete="tel"></div>
+    $wishRow
     $guestRow
     <div class="rsvp-reveal" id="rsvp-submit-wrap"><button type="submit" class="rsvp-submit" id="rsvp-submit-btn">تأكيد الحضور</button></div>
     <div class="rsvp-error" id="rsvp-error"></div>
@@ -1847,6 +1906,7 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
       var SB_KEY = '${_jsEsc(SupabaseConfig.anonKey)}';
       var SLUG = '${_jsEsc(draft.slug ?? '')}';
       var ALLOW_GUESTS = ${draft.rsvpAllowGuestCount};
+      var ALLOW_WISH = ${draft.rsvpAllowWish};
       var attending = null;
       var guestCount = 1;
       var savedRowId = null;
@@ -1859,12 +1919,16 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
         var phoneWrap = document.getElementById('rsvp-phone-wrap');
         var guestWrap = document.getElementById('rsvp-guest-row');
         var submitWrap = document.getElementById('rsvp-submit-wrap');
-        [nameWrap, phoneWrap, guestWrap, submitWrap].forEach(function (el) {
+        var wishWrap = document.getElementById('rsvp-wish-wrap');
+        [nameWrap, phoneWrap, wishWrap, guestWrap, submitWrap].forEach(function (el) {
           if (el) el.classList.remove('reveal-in');
         });
         if (guestWrap) guestWrap.style.display = (attending && ALLOW_GUESTS) ? 'block' : 'none';
         setTimeout(function () { if (nameWrap) nameWrap.classList.add('reveal-in'); }, 120);
-        setTimeout(function () { if (phoneWrap) phoneWrap.classList.add('reveal-in'); }, 280);
+        setTimeout(function () {
+          if (phoneWrap) phoneWrap.classList.add('reveal-in');
+          if (wishWrap) wishWrap.classList.add('reveal-in');
+        }, 280);
         var submitDelay = 280;
         if (attending && ALLOW_GUESTS) {
           submitDelay = 440;
@@ -1898,6 +1962,8 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
             var data = JSON.parse(saved);
             document.getElementById('rsvp-name').value = data.name || '';
             document.getElementById('rsvp-phone').value = data.phone || '';
+            var wishEl = document.getElementById('rsvp-wish');
+            if (wishEl) wishEl.value = data.wish || '';
             if (data.guest_count) {
               guestCount = data.guest_count;
               var gc = document.getElementById('rsvp-guest-count');
@@ -1974,22 +2040,34 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
           // مرة وتعدّله بعدين بنفس المعرّف. قبلها كان تعديل الرد (PATCH)
           // يرجع نجاح بدون ما يتغير شي لأن الزائر ما يقدر يقرأ الصف.
           var guestCountVal = (attending && ALLOW_GUESTS) ? guestCount : null;
-          var res = await fetch(SB_URL + '/rest/v1/rpc/submit_rsvp', {
-            method: 'POST',
-            headers: {
-              apikey: SB_KEY,
-              Authorization: 'Bearer ' + SB_KEY,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              p_slug: SLUG,
-              p_response_id: (savedRowId && /^[0-9a-f-]{36}\$/i.test(savedRowId)) ? savedRowId : null,
-              p_attending: attending,
-              p_guest_count: guestCountVal,
-              p_guest_name: name,
-              p_guest_phone: phone
-            })
-          });
+          var wishEl = document.getElementById('rsvp-wish');
+          var wish = (ALLOW_WISH && wishEl) ? wishEl.value.trim().slice(0, 300) : null;
+          var body = {
+            p_slug: SLUG,
+            p_response_id: (savedRowId && /^[0-9a-f-]{36}\$/i.test(savedRowId)) ? savedRowId : null,
+            p_attending: attending,
+            p_guest_count: guestCountVal,
+            p_guest_name: name,
+            p_guest_phone: phone
+          };
+          if (wish !== null) body.p_note = wish;
+          var post = function (b) {
+            return fetch(SB_URL + '/rest/v1/rpc/submit_rsvp', {
+              method: 'POST',
+              headers: {
+                apikey: SB_KEY,
+                Authorization: 'Bearer ' + SB_KEY,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(b)
+            });
+          };
+          var res = await post(body);
+          // قاعدة بيانات لسه ما فيها دفتر التهاني: نحفظ الرد بدون التهنئة.
+          if (!res.ok && wish !== null && res.status === 404) {
+            delete body.p_note;
+            res = await post(body);
+          }
           if (!res.ok) {
             var errText = await res.text();
             console.error('RSVP: submit failed', res.status, errText);
@@ -1999,7 +2077,8 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
           var payload = { guest_count: guestCountVal };
           savedRowId = newRowId;
           localStorage.setItem(storageKey, JSON.stringify({
-            id: savedRowId, name: name, phone: phone, attending: attending, guest_count: payload.guest_count
+            id: savedRowId, name: name, phone: phone, attending: attending, guest_count: payload.guest_count,
+            wish: wish || ''
           }));
           document.getElementById('rsvp-form').style.display = 'none';
           document.getElementById('rsvp-choices').style.display = 'none';

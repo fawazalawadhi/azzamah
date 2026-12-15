@@ -137,6 +137,32 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// رسائل Supabase تجي بالإنجليزي، فنترجم الشائع منها ونعطي رسالة عامة
+  /// للباقي بدل ما يشوف المستخدم نص إنجليزي.
+  static String _arabicAuthMessage(AuthException e) {
+    final msg = e.message.toLowerCase();
+    final code = (e.code ?? '').toLowerCase();
+    if (code == 'invalid_credentials' || msg.contains('invalid login credentials')) {
+      return 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
+    }
+    if (code == 'email_not_confirmed' || msg.contains('email not confirmed')) {
+      return 'لم يتم تفعيل البريد بعد. افتح رسالة التفعيل في بريدك ثم سجّل الدخول';
+    }
+    if (code == 'user_already_exists' || code == 'email_exists' || msg.contains('already registered')) {
+      return 'هذا البريد مسجّل من قبل. سجّل الدخول بدلاً من إنشاء حساب';
+    }
+    if (code == 'weak_password' || msg.contains('password should be')) {
+      return 'كلمة المرور ضعيفة، استخدم 6 أحرف على الأقل';
+    }
+    if (code == 'over_email_send_rate_limit' || code == 'over_request_rate_limit' || msg.contains('rate limit')) {
+      return 'محاولات كثيرة خلال وقت قصير، انتظر قليلاً ثم حاول مرة أخرى';
+    }
+    if (code == 'validation_failed' || msg.contains('invalid format') || msg.contains('unable to validate email')) {
+      return 'صيغة البريد الإلكتروني غير صحيحة';
+    }
+    return 'تعذّر تسجيل الدخول، تحقق من البيانات والاتصال وحاول مرة أخرى';
+  }
+
   Future<bool> _run(Future<void> Function() action) async {
     isLoading = true;
     errorMessage = null;
@@ -148,7 +174,7 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } on AuthException catch (e) {
       isLoading = false;
-      errorMessage = e.message;
+      errorMessage = _arabicAuthMessage(e);
       notifyListeners();
       return false;
     } catch (_) {

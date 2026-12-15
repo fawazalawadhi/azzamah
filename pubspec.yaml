@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.6
 
   #qr_code
@@ -59,7 +61,7 @@ dependencies:
   http: ^1.2.2
 
   # تنسيق التاريخ/الوقت بالعربي في قسم "التاريخ والوقت" والعداد التنازلي
-  intl: ^0.19.0
+  intl: ^0.20.2
 
   # خطوط عربية متعددة يختار منها المستخدم لكل دور (أسماء/عناوين/نصوص)
   google_fonts: ^6.2.1
@@ -80,6 +82,7 @@ dependencies:
   # printing: يفتح نافذة المشاركة/الحفظ/الطباعة الجاهزة من النظام
   # (متوافقة مع iOS/Android/Web/Desktop بدون كود منفصل لكل منصة).
   printing: ^5.13.1
+  share_plus: ^13.3.1
 
   # -- ملاحظة: تم الربط بـ Supabase (وليس Firebase) عبر حزمة supabase_flutter أعلاه
 
