@@ -32,7 +32,7 @@ import '../theme/app_theme.dart';
 import '../widgets/plan_lock_widget.dart';
 import '../widgets/smart_image.dart';
 import '../widgets/title_design_picker.dart';
-import '../widgets/live_preview.dart';
+import '../widgets/guest_page_preview.dart';
 import '../widgets/overlay_elements_layer.dart';
 import 'auth/login_screen.dart';
 import 'manual_payment_screen.dart';
@@ -459,9 +459,11 @@ class _DesignScreenState extends State<DesignScreen> {
       _controllersSynced = true;
     }
 
+    // المعاينة هي صفحة الضيف نفسها (نفس الـ HTML اللي يُنشر) - عشان
+    // اللي يتصمم هنا يطلع للضيف بالضبط بدون أي فرق.
     final preview = const Padding(
       padding: EdgeInsets.all(24),
-      child: Center(child: SizedBox(width: 320, child: LivePreview())),
+      child: Center(child: SizedBox(width: 320, child: GuestPagePreview())),
     );
 
     final controls = _ControlsPanel(

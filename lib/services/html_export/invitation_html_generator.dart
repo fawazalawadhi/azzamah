@@ -62,7 +62,25 @@ import '../storage_service.dart';
 /// - زر تصدير PDF العائم (`showPdfButton`) - غير منقول لـ HTML لأن
 ///   آلية فلاتر (التقاط الشجرة كصورة) غير قابلة للنقل مباشرة لصفحة
 ///   ثابتة، ولم تُطلب أي بديلة له.
-Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimits limits}) async {
+///
+/// === وضع المعاينة داخل التطبيق ([preview] = true) ===
+/// شاشة التصميم تعرض هذي الصفحة نفسها (بدل رسم نسخة ثانية بفلاتر) عشان
+/// اللي يشوفه صاحب الدعوة وهو يصمم يكون نفس اللي يشوفه الضيف حرفياً.
+/// الفروق بهذا الوضع سلوكية فقط ولا تغيّر أي شكل:
+/// - تأكيد الحضور ما يُرسل لقاعدة البيانات (رد وهمي ناجح) ولا يُحفظ
+///   بذاكرة المتصفح.
+/// - [previewScrollY] يرجّع الصفحة لنفس موضع السكرول بعد كل تحديث،
+///   و[previewInstant] يُظهر الأقسام مباشرة بدون حركة الدخول (عشان ما
+///   تومض مع كل حرف يكتبه المستخدم).
+/// - موضع السكرول يُبلَّغ للتطبيق (قناة AzPreview على الجوال، أو
+///   postMessage للنافذة الأم على الويب).
+Future<String> generateInvitationHtml(
+  InvitationDraft draft, {
+  required PlanLimits limits,
+  bool preview = false,
+  double previewScrollY = 0,
+  bool previewInstant = false,
+}) async {
   final title = draft.titleText.isEmpty ? 'دعوة' : draft.titleText;
   final accent = _toHex(draft.primaryColorValue);
   // لون اللمسات: الثانوي لو اختاره المستخدم، وإلا نفس الأساسي (الدعوات
@@ -908,6 +926,7 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
       body, html { background: #fff !important; }
     }
   </style>
+  ${preview ? _previewHeadExtras(instant: previewInstant) : ''}
 </head>
 <body>
   <div class="page">
@@ -925,7 +944,8 @@ Future<String> generateInvitationHtml(InvitationDraft draft, {required PlanLimit
   ${_buildRevealScript(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay, hasBgAudio: hasBgAudio)}
   ${_buildFallingScript(draft, hasFalling: hasFalling)}
   ${_buildScrollAnimationsScript(draft)}
-  ${_buildRsvpAndFabScript(draft)}
+  ${_buildRsvpAndFabScript(draft, limits, preview: preview)}
+  ${preview ? _previewBridgeScript(previewScrollY) : ''}
 </body>
 </html>
 ''';
@@ -1421,7 +1441,9 @@ String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits) {
   // allowGifts هنا لنفس سبب allowParticles/allowMusic أعلاه: نص حسابات
   // هدايا محفوظ فوق حد الباقة الحالية ما لازم يظهر للضيف (بند 9).
   final hasGifts = (draft.giftAccountsText ?? '').trim().isNotEmpty && limits.allowGifts;
-  final hasPdf = draft.showPdfButton;
+  // allowPdf هنا لنفس سبب allowGifts: زر محفوظ بدعوة انخفضت باقتها ما
+  // يظهر للضيف (نفس شرط المعاينة بفلاتر).
+  final hasPdf = draft.showPdfButton && limits.allowPdf;
   if (!hasWhatsapp && !hasGifts && !hasPdf) return '';
 
   final buttons = <String>[];
@@ -1891,11 +1913,11 @@ String _buildScrollAnimationsScript(InvitationDraft draft) {
 }
 
 /// -------- سكربت RSVP + الأزرار العائمة/نافذة الهدايا (بنهاية الصفحة) --------
-String _buildRsvpAndFabScript(InvitationDraft draft) {
+String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool preview = false}) {
   final rsvpConfig = draft.sections.where((s) => s.type == SectionType.rsvp);
   final rsvpEnabled = rsvpConfig.isEmpty || rsvpConfig.first.enabled;
   final hasGifts = (draft.giftAccountsText ?? '').trim().isNotEmpty;
-  final hasPdf = draft.showPdfButton;
+  final hasPdf = draft.showPdfButton && limits.allowPdf;
   if (!rsvpEnabled && !hasGifts && !hasPdf) return '';
 
   final pdfScript = hasPdf
@@ -1915,6 +1937,17 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
       var guestCount = 1;
       var savedRowId = null;
       var storageKey = 'rsvp_' + SLUG;
+      // وضع المعاينة داخل التطبيق: لا إرسال فعلي ولا حفظ بذاكرة المتصفح.
+      var AZ_PREVIEW = $preview;
+      var __azMem = {};
+      function __azGet(k) {
+        if (AZ_PREVIEW) return Object.prototype.hasOwnProperty.call(__azMem, k) ? __azMem[k] : null;
+        return localStorage.getItem(k);
+      }
+      function __azSet(k, v) {
+        if (AZ_PREVIEW) { __azMem[k] = String(v); return; }
+        localStorage.setItem(k, v);
+      }
 
       // كشف تدريجي للحقول واحداً تلو الآخر بعد اختيار الحضور/الاعتذار -
       // مطابق لتتابع الظهور بفلاتر (اسم -> هاتف -> [عدد الحضور] -> إرسال).
@@ -1960,7 +1993,7 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
       window.__rsvpEdit = function () {
         document.getElementById('rsvp-saved').style.display = 'none';
         document.getElementById('rsvp-choices').style.display = 'flex';
-        var saved = localStorage.getItem(storageKey);
+        var saved = __azGet(storageKey);
         if (saved) {
           try {
             var data = JSON.parse(saved);
@@ -2056,6 +2089,11 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
           };
           if (wish !== null) body.p_note = wish;
           var post = function (b) {
+            if (AZ_PREVIEW) {
+              return Promise.resolve(new Response(JSON.stringify('preview'), {
+                status: 200, headers: { 'Content-Type': 'application/json' }
+              }));
+            }
             return fetch(SB_URL + '/rest/v1/rpc/submit_rsvp', {
               method: 'POST',
               headers: {
@@ -2080,7 +2118,7 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
           var newRowId = await res.json();
           var payload = { guest_count: guestCountVal };
           savedRowId = newRowId;
-          localStorage.setItem(storageKey, JSON.stringify({
+          __azSet(storageKey, JSON.stringify({
             id: savedRowId, name: name, phone: phone, attending: attending, guest_count: payload.guest_count,
             wish: wish || ''
           }));
@@ -2125,7 +2163,7 @@ String _buildRsvpAndFabScript(InvitationDraft draft) {
       };
 
       document.addEventListener('DOMContentLoaded', function () {
-        var saved = localStorage.getItem(storageKey);
+        var saved = __azGet(storageKey);
         if (!saved) return;
         try {
           var data = JSON.parse(saved);
@@ -2498,6 +2536,8 @@ const Map<String, List<_LocalFontFile>> _localFontAssets = {
   'Zain Tufuli': [_LocalFontFile('assets/fonts/Zain Tufuli/Regular.ttf', 400)],
 };
 
+final Map<String, String> _localFontBase64Cache = {};
+
 Future<String> _localFontFacesCss(InvitationDraft draft) async {
   final usedFamilies = {
     draft.namesFontFamily,
@@ -2511,9 +2551,12 @@ Future<String> _localFontFacesCss(InvitationDraft draft) async {
   for (final family in usedFamilies) {
     for (final file in _localFontAssets[family]!) {
       try {
-        final data = await rootBundle.load(file.asset);
-        final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-        final b64 = base64Encode(bytes);
+        // كاش بالذاكرة: المعاينة تعيد توليد الصفحة مع كل تعديل، فما نعيد
+        // قراءة وترميز نفس ملف الخط كل مرة.
+        final b64 = _localFontBase64Cache[file.asset] ??= await () async {
+          final data = await rootBundle.load(file.asset);
+          return base64Encode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+        }();
         final format = file.asset.toLowerCase().endsWith('.otf') ? 'opentype' : 'truetype';
         final mime = format == 'opentype' ? 'font/otf' : 'font/ttf';
         blocks.add('''@font-face {
@@ -2556,4 +2599,61 @@ String _esc(String input) {
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&#39;');
+}
+
+/// CSS إضافي لوضع المعاينة: عند [instant] تظهر الأقسام والخط الزمني
+/// بحالتها النهائية فوراً (نفس الشكل تماماً، بدون حركة الدخول فقط).
+String _previewHeadExtras({required bool instant}) {
+  if (!instant) return '';
+  return """<style>
+    .section-shell, .timeline-dot, .timeline-line-fill, .timeline-card {
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+      animation: none !important;
+    }
+    .timeline-line-fill { height: 100% !important; }
+  </style>""";
+}
+
+/// يرجّع السكرول لموضعه السابق بعد كل تحديث للمعاينة، ويبلّغ التطبيق
+/// بموضع السكرول الحالي (عشان التحديث الجاي يرجع لنفس المكان).
+String _previewBridgeScript(double scrollY) {
+  final y = scrollY.isFinite && scrollY > 0 ? scrollY.round() : 0;
+  return """<script>
+    (function () {
+      function send(msg) {
+        try {
+          if (window.AzPreview && window.AzPreview.postMessage) {
+            window.AzPreview.postMessage(msg);
+          } else if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ azPreview: msg }, '*');
+          }
+        } catch (e) {}
+      }
+      var pending = false;
+      window.addEventListener('scroll', function () {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(function () {
+          pending = false;
+          send('scroll:' + Math.round(window.pageYOffset || 0));
+        });
+      }, { passive: true });
+      var target = $y;
+      function restore() {
+        if (target > 0) window.scrollTo(0, target);
+        send('ready');
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', restore);
+      } else {
+        restore();
+      }
+      // الصور تكبّر الصفحة بعد التحميل: لو الموضع انقصّ قبلها نكمّله.
+      window.addEventListener('load', function () {
+        if (target > 0 && (window.pageYOffset || 0) < target - 4) window.scrollTo(0, target);
+      });
+    })();
+  </script>""";
 }
