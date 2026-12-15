@@ -52,7 +52,7 @@ class StorageService {
   /// بدل Supabase. **لا تقلبه true إلا بعد ما تخلص خطوات Cloudflare في
   /// الملف** (إنشاء الـ bucket وربط الدومين ونشر الـ Worker)، وإلا الرفع
   /// بيفشل. صفحات الدعوات HTML (invitations-html) تبقى في Supabase.
-  static const bool _r2Enabled = false;
+  static const bool _r2Enabled = true;
   static const String _r2PublicDomain = 'media.azzamah.com';
   static const String _r2ApiBase = 'https://media-api.azzamah.com';
 
