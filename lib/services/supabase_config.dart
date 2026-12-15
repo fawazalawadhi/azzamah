@@ -1,6 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// إعدادات الاتصال بمشروع Supabase الخاص بمنصة شهودة.
+/// إعدادات الاتصال بمشروع Supabase الخاص بمنصة عزامة.
 ///
 /// !! مهم: استبدل القيمتين التاليتين بالقيم الحقيقية من مشروعك:
 /// Supabase Dashboard -> Project Settings -> API

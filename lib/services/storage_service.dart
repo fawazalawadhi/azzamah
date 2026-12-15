@@ -242,16 +242,65 @@ class StorageService {
     'html': 'text/html; charset=utf-8',
   };
 
+  /// أطول ضلع للصورة بعد التصغير (بكسل). يكفي لشاشة جوال بدقة عالية.
+  static const int _maxImageSide = 1600;
+
+  /// يصغّر الصورة لو كانت أكبر من [_maxImageSide] أو أكبر من 1 ميجا، ويرجع
+  /// null لو ما تحتاج تصغير أو تعذّرت قراءتها (نرفعها كما هي وقتها).
+  /// - JPG: يرجع JPG بجودة 82.
+  /// - PNG أو WebP فيها شفافية: يرجع PNG عشان ما تضيع الشفافية.
+  /// - PNG أو WebP بدون شفافية: يرجع JPG لأنه أصغر بكثير للصور.
+  /// - GIF: ما نلمسه (ممكن يكون متحرك).
+  static ({Uint8List bytes, String ext})? _shrinkImage(Uint8List bytes, String ext) {
+    if (!const ['jpg', 'jpeg', 'png', 'webp'].contains(ext)) return null;
+    try {
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) return null;
+      final longest = decoded.width > decoded.height ? decoded.width : decoded.height;
+      if (longest <= _maxImageSide && bytes.length <= 1024 * 1024) return null;
+
+      // صور الجوال تحفظ الاتجاه في بيانات EXIF، فنطبّقه قبل التصغير وإلا
+      // تطلع الصورة مقلوبة بعد إعادة الترميز.
+      var image = img.bakeOrientation(decoded);
+      if (longest > _maxImageSide) {
+        image = image.width >= image.height
+            ? img.copyResize(image, width: _maxImageSide, interpolation: img.Interpolation.average)
+            : img.copyResize(image, height: _maxImageSide, interpolation: img.Interpolation.average);
+      }
+
+      final keepAlpha = ext != 'jpg' && ext != 'jpeg' && image.hasAlpha;
+      final out = keepAlpha
+          ? Uint8List.fromList(img.encodePng(image, level: 6))
+          : Uint8List.fromList(img.encodeJpg(image, quality: 82));
+      // لو الناتج ما صار أصغر (نادر)، نرفع الأصل
+      if (out.length >= bytes.length) return null;
+      return (bytes: out, ext: keepAlpha ? 'png' : 'jpg');
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<String> _upload({
     required String bucket,
     required Uint8List bytes,
     required String originalName,
   }) async {
-    final ext = (originalName.contains('.') ? originalName.split('.').last : 'bin').toLowerCase();
+    var ext = (originalName.contains('.') ? originalName.split('.').last : 'bin').toLowerCase();
 
     final allowed = _allowedExtensions[bucket];
     if (allowed != null && !allowed.contains(ext)) {
       throw Exception('نوع الملف غير مدعوم لهذا المخزن ($bucket). الأنواع المسموحة: ${allowed.join(', ')}');
+    }
+
+    // تصغير الصور قبل الرفع: صورة الجوال العادية 4 إلى 8 ميجا، وكانت
+    // ترتفع بحجمها (imageQuality في image_picker ما يشتغل على الويب) ثم
+    // تنرفض لأنها أكبر من حد 3 ميجا. نصغّرها لعرض 1600 بكسل بحد أقصى.
+    if (bucket == 'covers') {
+      final shrunk = _shrinkImage(bytes, ext);
+      if (shrunk != null) {
+        bytes = shrunk.bytes;
+        ext = shrunk.ext;
+      }
     }
 
     final maxBytes = _maxBytes[bucket];
