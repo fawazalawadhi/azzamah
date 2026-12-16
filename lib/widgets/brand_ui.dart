@@ -194,7 +194,10 @@ class SettingsCard extends StatelessWidget {
           child: ExpansionTile(
             initiallyExpanded: initiallyExpanded,
             tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            // مسافة فوق أول عنصر: ExpansionTile يقص محتواه عند حدّه العلوي،
+            // وعنوان الحقل العائم (labelText) يطلع فوق إطار الحقل بحوالي 10px،
+            // فبدون هالمسافة كان عنوان أول حقل بالبطاقة ينقص من فوق.
+            childrenPadding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
             expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
             iconColor: AppColors.mulberry,
             collapsedIconColor: AppColors.textMuted,
