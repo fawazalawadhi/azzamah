@@ -71,7 +71,7 @@ class _AdminPartnersScreenState extends State<AdminPartnersScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB3261E)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('إزالة'),
           ),
@@ -123,7 +123,7 @@ class _AdminPartnersScreenState extends State<AdminPartnersScreen> {
                         child: Text(
                           'ما فيه شركاء بعد. اضغط "إضافة شريك" واكتب بريد حسابه.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Color(0xFF8A7D86)),
+                          style: TextStyle(color: AppColors.textMuted),
                         ),
                       ),
                     )
@@ -242,7 +242,7 @@ class _PartnerCard extends StatelessWidget {
                       Text(
                         p.email,
                         textDirection: TextDirection.ltr,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF8A7D86)),
+                        style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                       ),
                     ],
                   ),
@@ -261,8 +261,8 @@ class _PartnerCard extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
-                _Chip(text: 'باقة ${planTierLabel(p.planTier)}', bg: const Color(0xFFE3F5EE), fg: const Color(0xFF166534)),
-                if (!p.active) const _Chip(text: 'موقوف', bg: Color(0xFFFDE7E7), fg: Color(0xFFB3261E)),
+                _Chip(text: 'باقة ${planTierLabel(p.planTier)}', bg: AppColors.successBg, fg: AppColors.success),
+                if (!p.active) const _Chip(text: 'موقوف', bg: AppColors.dangerBg, fg: AppColors.danger),
                 if (p.showOnSite)
                   const _Chip(text: 'ظاهر بالموقع', bg: AppColors.mulberryTint, fg: AppColors.mulberry),
               ],
@@ -279,7 +279,7 @@ class _PartnerCard extends StatelessWidget {
                 value: progress,
                 minHeight: 8,
                 backgroundColor: AppColors.mulberryTint,
-                color: full ? const Color(0xFFB3261E) : AppColors.mulberry,
+                color: full ? AppColors.danger : AppColors.mulberry,
               ),
             ),
             const SizedBox(height: 8),
@@ -470,7 +470,7 @@ class _PartnerEditorState extends State<_PartnerEditor> {
             const SizedBox(height: 4),
             const Text(
               'الشريك لازم يكون مسجّل بالتطبيق. اكتب نفس البريد اللي سجّل فيه.',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFF8A7D86)),
+              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -547,7 +547,7 @@ class _PartnerEditorState extends State<_PartnerEditor> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(_error!, style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w600)),
+              Text(_error!, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
             ],
             const SizedBox(height: 16),
             FilledButton(
@@ -608,7 +608,7 @@ class _PartnerInvitationsScreenState extends State<_PartnerInvitationsScreen> {
           }
           final rows = snap.data ?? const [];
           if (rows.isEmpty) {
-            return const Center(child: Text('ما نشر أي دعوة بعد.', style: TextStyle(color: Color(0xFF8A7D86))));
+            return const Center(child: Text('ما نشر أي دعوة بعد.', style: TextStyle(color: AppColors.textMuted)));
           }
           final fmt = DateFormat('d MMM y', 'ar');
           return ListView.separated(
@@ -629,7 +629,7 @@ class _PartnerInvitationsScreenState extends State<_PartnerInvitationsScreen> {
                       if (published != null) fmt.format(published.toLocal()),
                     ].join(' · '),
                   ),
-                  trailing: Text('${r['slug'] ?? ''}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A7D86))),
+                  trailing: Text('${r['slug'] ?? ''}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
                 ),
               );
             },

@@ -149,7 +149,7 @@ class _AudioPresetSheetState extends State<_AudioPresetSheet> {
             children: [
               const Text('اختيار الموسيقى الخلفية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 4),
-              const Text('الصوت يشتغل للضيف بس لما يفتح الدعوة بالضغط', style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const Text('الصوت يشتغل للضيف بس لما يفتح الدعوة بالضغط', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
               const SizedBox(height: 12),
               if (presets == null)
                 const Padding(
@@ -172,7 +172,7 @@ class _AudioPresetSheetState extends State<_AudioPresetSheet> {
                       if (presets.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 24),
-                          child: Text('ما فيه أصوات جاهزة حالياً، جرّب لاحقاً.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+                          child: Text('ما فيه أصوات جاهزة حالياً، جرّب لاحقاً.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
                         )
                       else
                         for (final p in presets)

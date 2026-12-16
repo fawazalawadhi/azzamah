@@ -140,7 +140,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
           children: [
             const Text(
               'أرسل هذين الشيئين لحارس القاعة (يفضّل كل واحد برسالة منفصلة لأمان أكثر):',
-              style: TextStyle(fontSize: 13, color: Colors.grey),
+              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
             const SizedBox(height: 16),
             const Text('١) رابط بوابة الحضور:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -206,7 +206,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
           children: [
             const Text(
               'أرسل الرابط والرمز لصاحب المناسبة. يفتح الرابط ويكتب الرمز ويشوف الردود أول بأول ويحمّلها كملف Excel، بدون ما يسجّل حساب.',
-              style: TextStyle(fontSize: 13, color: Colors.grey),
+              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
             const SizedBox(height: 16),
             const Text('الرابط:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -302,18 +302,18 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: soon ? const Color(0xFFFFF4DC) : AppColors.mulberryTint,
+        color: soon ? AppColors.warningBg : AppColors.mulberryTint,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.schedule_rounded, size: 18, color: soon ? const Color(0xFF8A5A00) : AppColors.mulberry),
+          Icon(Icons.schedule_rounded, size: 18, color: soon ? AppColors.warning : AppColors.mulberry),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: TextStyle(fontSize: 12.5, height: 1.5, color: soon ? const Color(0xFF8A5A00) : AppColors.ink),
+              style: TextStyle(fontSize: 12.5, height: 1.5, color: soon ? AppColors.warning : AppColors.ink),
             ),
           ),
         ],
@@ -336,7 +336,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: AppColors.danger,
             ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('حذف'),
@@ -573,9 +573,9 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
             children: [
               Expanded(child: _StatTile(value: invitations.length, label: 'كل الدعوات', bg: AppColors.mulberryTint, fg: AppColors.mulberry)),
               const SizedBox(width: 8),
-              Expanded(child: _StatTile(value: publishedCount, label: 'منشورة', bg: const Color(0xFFE3F5EE), fg: const Color(0xFF166534))),
+              Expanded(child: _StatTile(value: publishedCount, label: 'منشورة', bg: AppColors.successBg, fg: AppColors.success)),
               const SizedBox(width: 8),
-              Expanded(child: _StatTile(value: pendingCount, label: 'بانتظار الدفع', bg: const Color(0xFFFFF4DC), fg: const Color(0xFF8A5A00))),
+              Expanded(child: _StatTile(value: pendingCount, label: 'بانتظار الدفع', bg: AppColors.warningBg, fg: AppColors.warning)),
             ],
           );
         }
@@ -636,19 +636,19 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                         _subtitleFor(invitation),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF6B6474)),
+                        style: const TextStyle(fontSize: 13, color: AppColors.textSoft),
                       ),
                       // للأدمن: لو التصميم مسوّى لعميل، يظهر اسمه هنا.
                       if (((invitation['client_name'] as String?) ?? '').trim().isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(color: const Color(0xFFFFF3D6), borderRadius: BorderRadius.circular(999)),
+                          decoration: BoxDecoration(color: AppColors.warningBg, borderRadius: BorderRadius.circular(999)),
                           child: Text(
                             'لعميل: ${(invitation['client_name'] as String).trim()}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF8A5A00)),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.warning),
                           ),
                         ),
                       ],
@@ -657,7 +657,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                 ),
                 PopupMenuButton<String>(
                   tooltip: 'خيارات أكثر',
-                  icon: const Icon(Icons.more_vert_rounded, color: Color(0xFF6B6474)),
+                  icon: const Icon(Icons.more_vert_rounded, color: AppColors.textSoft),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   onSelected: (v) {
                     switch (v) {
@@ -691,7 +691,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: isPending ? const Color(0xFFFFF4DC) : const Color(0xFFE3F5EE),
+                color: isPending ? AppColors.warningBg : AppColors.successBg,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
@@ -699,7 +699,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                   Icon(
                     isPending ? Icons.lock_clock_outlined : Icons.verified_outlined,
                     size: 18,
-                    color: isPending ? const Color(0xFF8A5A00) : const Color(0xFF166534),
+                    color: isPending ? AppColors.warning : AppColors.success,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -709,7 +709,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                           : 'تأكد الدفع. افتح الدعوة واضغط نشر عشان ينفتح رابطها',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isPending ? const Color(0xFF8A5A00) : const Color(0xFF166534),
+                        color: isPending ? AppColors.warning : AppColors.success,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -772,7 +772,7 @@ class _StatTile extends StatelessWidget {
         children: [
           Text('$value', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: fg, height: 1.2)),
           const SizedBox(height: 2),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF4A4352))),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.ink)),
         ],
       ),
     );
@@ -814,7 +814,7 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: pending ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7),
+        color: pending ? AppColors.warningBg : AppColors.successBg,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
@@ -822,7 +822,7 @@ class _StatusChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: pending ? const Color(0xFF92400E) : const Color(0xFF166534),
+          color: pending ? AppColors.warning : AppColors.success,
         ),
       ),
     );
@@ -876,10 +876,10 @@ class _MenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? Colors.red : AppColors.ink;
+    final color = danger ? AppColors.danger : AppColors.ink;
     return Row(
       children: [
-        Icon(icon, size: 20, color: danger ? Colors.red : AppColors.mulberry),
+        Icon(icon, size: 20, color: danger ? AppColors.danger : AppColors.mulberry),
         const SizedBox(width: 10),
         Text(label, style: TextStyle(color: color)),
       ],

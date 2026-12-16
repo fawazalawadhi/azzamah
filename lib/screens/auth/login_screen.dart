@@ -140,7 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
       border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(color: Colors.black.withOpacity(0.06)),
+        borderSide: BorderSide(color: AppColors.line),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
@@ -183,7 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     border: Border.all(color: AppColors.mulberry.withOpacity(0.35)),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.14),
+                        color: AppColors.mulberryDeep.withOpacity(0.14),
                         blurRadius: 24,
                         offset: const Offset(0, 10),
                       ),
@@ -238,7 +238,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? 'خطوة وحدة تفصلك عن دعواتك'
                               : 'حيّاك الله من جديد، أدخل بياناتك ونكمل',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: Colors.black.withOpacity(0.5)),
+                          style: TextStyle(fontSize: 13, color: AppColors.textSoft),
                         ),
                         const SizedBox(height: 26),
                         TextFormField(
@@ -270,7 +270,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               icon: Icon(
                                 _obscurePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
                                 size: 20,
-                                color: Colors.black.withOpacity(0.4),
+                                color: AppColors.textMuted,
                               ),
                               onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                             ),
@@ -302,12 +302,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 14),
                         Row(
                           children: [
-                            Expanded(child: Divider(color: Colors.black.withOpacity(0.08))),
+                            Expanded(child: Divider(color: AppColors.line)),
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 10),
-                              child: Text('أو', style: TextStyle(color: Colors.black.withOpacity(0.4))),
+                              child: Text('أو', style: TextStyle(color: AppColors.textMuted)),
                             ),
-                            Expanded(child: Divider(color: Colors.black.withOpacity(0.08))),
+                            Expanded(child: Divider(color: AppColors.line)),
                           ],
                         ),
                         const SizedBox(height: 14),
@@ -315,8 +315,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            side: BorderSide(color: Colors.black.withOpacity(0.12)),
-                            foregroundColor: Colors.black87,
+                            side: const BorderSide(color: AppColors.line, width: 1.2),
+                            foregroundColor: AppColors.ink,
                           ),
                           onPressed: auth.isLoading ? null : () => _startGoogleSignIn(auth),
                           child: Row(
@@ -341,8 +341,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            side: BorderSide(color: Colors.black.withOpacity(0.12)),
-                            foregroundColor: Colors.black87,
+                            side: const BorderSide(color: AppColors.line, width: 1.2),
+                            foregroundColor: AppColors.ink,
                           ),
                           onPressed: auth.isLoading ? null : () => auth.signInWithApple(),
                           child: const Row(

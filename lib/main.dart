@@ -222,7 +222,7 @@ class _StartupErrorApp extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, color: Colors.redAccent, size: 44),
+                const Icon(Icons.error_outline, color: AppColors.danger, size: 44),
                 const SizedBox(height: 16),
                 const Text(
                   'تعذّر تشغيل التطبيق',
@@ -234,7 +234,7 @@ class _StartupErrorApp extends StatelessWidget {
                   'صار خطأ أثناء الاتصال بالخادم. جرّب تحديث الصفحة، ولو استمرت المشكلة أرسل النص التالي للدعم الفني:',
                   textAlign: TextAlign.center,
                   textDirection: TextDirection.rtl,
-                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                  style: TextStyle(fontSize: 13, color: AppColors.textSoft),
                 ),
                 const SizedBox(height: 12),
                 Container(

@@ -171,7 +171,7 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
                             onPressed: () => _renameDialog(context, t.id, t.name),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                            icon: const Icon(Icons.delete_outline, color: AppColors.danger),
                             onPressed: () => _confirmDelete(context, t.id, t.name),
                           ),
                         ],
@@ -225,7 +225,7 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () async {
               Navigator.pop(ctx);
               try {

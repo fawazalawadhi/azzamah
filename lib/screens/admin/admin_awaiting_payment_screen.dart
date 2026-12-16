@@ -95,7 +95,7 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
             children: [
               Text('"${row['invitation_name'] ?? ref}" · رقم مرجعي $ref'),
               const SizedBox(height: 6),
-              const Text('تأكد إن المبلغ وصل قبل الفتح.', style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+              const Text('تأكد إن المبلغ وصل قبل الفتح.', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
               const SizedBox(height: 14),
               const Text('الباقة اللي دفع عليها:', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
@@ -218,7 +218,7 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
                 children: [
                   Text('${row['invitation_name'] ?? ref}', style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text('${row['owner_email'] ?? ''}', style: const TextStyle(fontSize: 12, color: Colors.grey), overflow: TextOverflow.ellipsis),
+                  Text('${row['owner_email'] ?? ''}', style: const TextStyle(fontSize: 12, color: AppColors.textMuted), overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
@@ -238,7 +238,7 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
                           decoration: BoxDecoration(color: AppColors.mulberryTint, borderRadius: BorderRadius.circular(999)),
                           child: Text('طلب ${planTierLabel(requested)}', style: const TextStyle(fontSize: 11.5, color: AppColors.mulberry)),
                         ),
-                      Text(_ago(row['saved_at'] as String?), style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+                      Text(_ago(row['saved_at'] as String?), style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
                     ],
                   ),
                 ],

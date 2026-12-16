@@ -221,7 +221,7 @@ class _SummaryRow extends StatelessWidget {
       children: [
         Expanded(child: _SummaryCard(label: 'سيحضرون', value: '$attending', color: AppColors.blueDeep)),
         const SizedBox(width: 10),
-        Expanded(child: _SummaryCard(label: 'اعتذروا', value: '$declined', color: Colors.grey)),
+        Expanded(child: _SummaryCard(label: 'اعتذروا', value: '$declined', color: AppColors.textMuted)),
         const SizedBox(width: 10),
         Expanded(child: _SummaryCard(label: 'إجمالي الضيوف', value: '$totalGuests', color: AppColors.pinkDeep)),
       ],
@@ -244,7 +244,7 @@ class _SummaryCard extends StatelessWidget {
           children: [
             Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color)),
             const SizedBox(height: 4),
-            Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ],
         ),
       ),
@@ -278,7 +278,7 @@ class _ResponseTile extends StatelessWidget {
       child: ListTile(
         leading: Icon(
           attending ? Icons.check_circle_outline : Icons.cancel_outlined,
-          color: attending ? AppColors.blueDeep : Colors.grey,
+          color: attending ? AppColors.blueDeep : AppColors.textMuted,
         ),
         title: Text(hasName ? guestName : statusText),
         subtitle: Column(
@@ -321,7 +321,7 @@ class _ResponseTile extends StatelessWidget {
                       },
                       child: const Padding(
                         padding: EdgeInsets.all(4),
-                        child: Icon(Icons.copy_rounded, size: 14, color: Colors.grey),
+                        child: Icon(Icons.copy_rounded, size: 14, color: AppColors.textMuted),
                       ),
                     ),
                   ],
@@ -329,7 +329,7 @@ class _ResponseTile extends StatelessWidget {
               ),
           ],
         ),
-        trailing: createdAt != null ? Text(DateFormat('d MMM، h:mm a', 'ar').format(createdAt), style: const TextStyle(fontSize: 11, color: Colors.grey)) : null,
+        trailing: createdAt != null ? Text(DateFormat('d MMM، h:mm a', 'ar').format(createdAt), style: const TextStyle(fontSize: 11, color: AppColors.textMuted)) : null,
       ),
     );
   }
