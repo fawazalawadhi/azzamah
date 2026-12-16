@@ -216,6 +216,28 @@ async function until(fn, ms = 8000) {
   check('guest link', $('guestLink').href.startsWith('https://invite.azzamah.com/'));
   check('draft marked published', savedDraft.isPublished === true);
 
+  // روابط الصفحة الرئيسية: بطاقة قالب وزر الدخول يفتحون صفحة الموقع، مو التطبيق.
+  function boot(url) {
+    const d = new JSDOM(html, { url, runScripts: 'dangerously', pretendToBeVisual: true });
+    const x = d.window;
+    x.fetch = mockFetch; x.scrollTo = () => {};
+    x.HTMLElement.prototype.scrollIntoView = function () {};
+    x.Element.prototype.scrollBy = function () {};
+    x.CSS = { escape: (v) => v };
+    x.eval(gen); x.eval(app);
+    return x;
+  }
+  const scr = (x) => { const e = x.document.querySelector('.screen.on'); return e && e.getAttribute('data-screen'); };
+  const t = boot('https://azzamah.com/q/?template=tpl-2');
+  await until(() => scr(t) === 'details', 4000);
+  check('template link opens its template', scr(t) === 'details');
+  await until(() => t.localStorage.getItem('azz_q_v1'), 2000);
+  check('template link picks its plan', JSON.parse(t.localStorage.getItem('azz_q_v1') || '{}').plan === 'professional');
+  const m = boot('https://azzamah.com/q/#mine');
+  await sleep(200);
+  check('login link opens sign-in on my invitations', scr(m) === 'mine' && !m.document.getElementById('authModal').hidden);
+  check('no link to the app on the page', !html.includes('href="/app'));
+
   console.log(failures ? failures + ' FAILED' : 'ALL PASSED');
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });
