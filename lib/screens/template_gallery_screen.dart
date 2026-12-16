@@ -6,16 +6,13 @@ import '../models/template_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/design_provider.dart';
 import '../providers/template_provider.dart';
-import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
 import '../widgets/smart_image.dart';
 import '../widgets/account_sidebar.dart';
 import '../widgets/brand_ui.dart';
 import '../widgets/plan_lock_widget.dart';
-import 'auth/login_screen.dart';
 import 'design_screen.dart';
 import 'main_shell.dart';
-import 'manual_payment_screen.dart';
 import 'my_invitations_screen.dart';
 
 class TemplateGalleryScreen extends StatefulWidget {
@@ -29,20 +26,11 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
   EventCategory? _filter; // null = عرض الكل
   late final TabController _tabController;
 
-  // باقة المستخدم الحالي - تُستخدم لقفل القوالب اللي تتطلب باقة أعلى.
-  //
-  // **تصحيح فجوة:** هذي الشاشة تُفتح قبل إنشاء أي دعوة (اختيار قالب
-  // البداية) - كانت تجيب الباقة من `profiles.plan_tier`، وهو عمود من
-  // النموذج القديم "باقة على الحساب" اللي تقرر المرحلة 1 التخلي عنه
-  // بالكامل لصالح "باقة لكل دعوة". `profiles.plan_tier` يُستخدم مرة
-  // وحدة بس بترحيل قاعدة البيانات الأولي وما يتحدّث أبداً بعدها (ترقية
-  // دعوة عبر admin_set_invitation_plan تحدّث invitations فقط) - فكانت
-  // قراءته هنا قيمة ميتة/مضلِّلة. الصحيح: أي دعوة جديدة تبدأ 'free'
-  // دايماً بالتعريف (default 'free' بالسكيما) بغض النظر عن باقات دعوات
-  // ثانية للمستخدم نفسه - فالقيمة الثابتة هنا صحيحة فعلياً، مو مجرد
-  // قيمة افتراضية مؤقتة.
-  // الاستثناء الوحيد: حساب الشريك يبدأ دعواته بباقته المتفق عليها.
-  String _userPlanTier(AuthProvider auth) => auth.partner?.planTier ?? 'free';
+  // ما فيه نشر مجاني: الحساب العادي يفتح أي قالب ويصمم ويعاين، والدفع
+  // يكون وقت النشر بباقة القالب (أقلها الأساسية). القفل باقي بس للشريك،
+  // لأن دعواته تاخذ باقته المتفق عليها، فالقالب الأعلى منها مقفول عليه.
+  // null = حساب عادي (ما فيه قفل).
+  String? _userPlanTier(AuthProvider auth) => auth.partner?.planTier;
 
   @override
   void initState() {
@@ -241,7 +229,7 @@ class _SystemTemplatesTab extends StatelessWidget {
   final EventCategory? filter;
   final ValueChanged<EventCategory?> onFilterChanged;
   final TemplateProvider templates;
-  final String userPlanTier;
+  final String? userPlanTier;
   final VoidCallback onStartBlank;
   const _SystemTemplatesTab({
     required this.filter,
@@ -337,15 +325,16 @@ class _SystemTemplatesTab extends StatelessWidget {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final t = items[index];
-                      final locked = planTierRank(userPlanTier) < planTierRank(t.requiredPlan);
+                      final partnerTier = userPlanTier;
+                      final locked = partnerTier != null && planTierRank(partnerTier) < planTierRank(t.requiredPlan);
                       return _TemplateCard(
                         name: t.name,
                         thumbnailImagePath: t.thumbnailImagePath,
                         categoryLabel: t.category.arabicLabel,
                         locked: locked,
                         // اسم الباقة من kPlanTierLabels الموحّدة بtemplate_model.dart
-                        planLabel: locked ? planTierLabel(t.requiredPlan) : 'مجاني',
-                        onTap: () => locked ? _showUpgradeDialog(context, t) : _openInDesigner(context, t),
+                        planLabel: planTierLabel(paidTierAtLeast(t.requiredPlan)),
+                        onTap: () => locked ? _showPartnerLockedDialog(context, t) : _openInDesigner(context, t),
                         onPreview: () => _openPreview(context, t),
                       );
                     },
@@ -539,98 +528,14 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-Future<void> _showUpgradeDialog(BuildContext context, TemplateModel template) async {
+/// القفل باقي بس للشريك (الحساب العادي يفتح أي قالب ويدفع وقت النشر):
+/// القالب أعلى من باقة الشراكة المتفق عليها.
+Future<void> _showPartnerLockedDialog(BuildContext context, TemplateModel template) {
   final planLabel = planTierLabel(template.requiredPlan);
-  // الشريك ما يدفع ولا يحجز رقم مرجعي: باقته متفق عليها مع عزّامة.
-  if (isPartnerAccount(context)) {
-    return showPartnerContactDialog(
-      context,
-      title: 'قالب خارج باقتك',
-      body: 'هذا القالب "${template.name}" يتطلب باقة $planLabel، وهي أعلى من باقة الشراكة المتفق عليها. تواصل مع عزّامة لو تبيه.',
-    );
-  }
-  final currentUser = supabase.auth.currentUser;
-
-  bool generating = false;
-  String? error;
-
-  await showDialog<void>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) {
-        Future<void> generate() async {
-          if (currentUser == null) {
-            Navigator.pop(ctx);
-            Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
-            return;
-          }
-          setDialogState(() { generating = true; error = null; });
-          try {
-            final templates = context.read<TemplateProvider>();
-            final design = context.read<DesignProvider>();
-            // اللقطة الكاملة قد ما تكون معبّاة (المعرض يحمّل نسخة مختصرة
-            // من القوالب) - نجلبها هنا صراحة قبل إنشاء الدعوة المعلّقة،
-            // مستفيدين من نفس مؤشّر التحميل (generating) الموجود أصلاً.
-            final draft = await templates.fetchDraftFor(template.id);
-            final referenceCode = await design.createPendingInvitationForLockedTemplate(
-              template: template.copyWith(draftSnapshot: draft),
-              requestedPlanTier: template.requiredPlan,
-              ownerUserId: currentUser.id,
-            );
-            if (!ctx.mounted) return;
-            Navigator.pop(ctx);
-            Navigator.push(context, MaterialPageRoute(builder: (_) => ManualPaymentScreen(referenceCode: referenceCode)));
-          } catch (_) {
-            setDialogState(() { generating = false; error = 'تعذّر الحجز، تأكد من الاتصال وحاول مرة أخرى'; });
-          }
-        }
-
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Row(
-            children: [
-              const Icon(Icons.workspace_premium, color: AppColors.gold, size: 22),
-              const SizedBox(width: 8),
-              const Expanded(child: Text('قالب مقفل')),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('هذا القالب "${template.name}" يتطلب باقة $planLabel فأعلى.'),
-              const SizedBox(height: 10),
-              const Text(
-                'تقدر تولّد رقم مرجعي الحين وترسل إثبات الدفع عبر واتساب. بمجرد ما نأكد الدفع، الدعوة تنفتح تلقائياً بـ"دعواتي" جاهزة للتعديل والنشر بهذا القالب نفسه.',
-                style: TextStyle(fontSize: 12.5, color: Colors.grey),
-              ),
-              if (error != null) ...[
-                const SizedBox(height: 8),
-                Text(error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12.5)),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: generating ? null : () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(color: Colors.black54)),
-            ),
-            ElevatedButton(
-              onPressed: generating ? null : generate,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.maroon,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              ),
-              child: generating
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text('توليد رقم مرجعي للدفع'),
-            ),
-          ],
-        );
-      },
-    ),
+  return showPartnerContactDialog(
+    context,
+    title: 'قالب خارج باقتك',
+    body: 'هذا القالب "${template.name}" يتطلب باقة $planLabel، وهي أعلى من باقة الشراكة المتفق عليها. تواصل مع عزّامة لو تبيه.',
   );
 }
 
