@@ -505,42 +505,112 @@
   .guard-section .btn{ margin-top:30px; }
 
   /* ---------- الأسعار ---------- */
-  .pricing-grid{ margin-top:56px; display:grid; grid-template-columns:repeat(3, 1fr); gap:22px; align-items:stretch; }
-  @media (max-width:1100px){ .pricing-grid{ grid-template-columns:repeat(3, 1fr); } }
-  @media (max-width:900px){ .pricing-grid{ grid-template-columns:1fr; } }
+  .pricing-grid{ margin-top:60px; display:grid; grid-template-columns:repeat(3, 1fr); gap:26px; align-items:stretch; }
   .price-card{
-    background:var(--cream-panel);
-    border:1px solid rgba(142,42,107,.14);
+    position:relative; overflow:hidden;
+    background:linear-gradient(180deg, #fff, #FFFCFD);
+    border:1px solid rgba(142,42,107,.12);
     border-radius:var(--radius-lg);
-    padding:36px 30px;
+    padding:38px 32px 32px;
     display:flex; flex-direction:column;
+    box-shadow:0 18px 40px -28px rgba(74,18,56,.35);
+    transition:opacity .8s ease, transform .6s cubic-bezier(.2,.8,.2,1), box-shadow .45s ease, border-color .45s ease;
   }
+  .price-card.reveal:not(.in){ transform:translateY(28px); }
+  .price-card::before{
+    content:""; position:absolute; inset:0 0 auto 0; height:3px;
+    background:linear-gradient(90deg, transparent, var(--accent-gold), transparent);
+    opacity:.55;
+  }
+  .price-card:hover{ transform:translateY(-8px); border-color:rgba(242,195,91,.7); box-shadow:0 30px 60px -28px rgba(74,18,56,.45); }
   .price-card.featured{
-    background:var(--maroon);
+    background:
+      radial-gradient(120% 80% at 100% 0%, rgba(242,195,91,.16), transparent 55%),
+      linear-gradient(155deg, #5A1745 0%, var(--maroon-deep) 55%, #2E0B23 100%);
     color:#fff;
-    border-color:var(--maroon);
-    position:relative;
-    transform:translateY(-10px) scale(1.02);
-    box-shadow:var(--shadow);
+    border:1px solid rgba(242,195,91,.55);
+    transform:translateY(-14px);
+    box-shadow:0 40px 80px -30px rgba(46,11,35,.75);
   }
-  .price-card.featured .price-badge{
-    position:absolute; top:-14px; right:50%; transform:translateX(50%);
+  .price-card.featured:hover{ transform:translateY(-20px); }
+  .price-card.featured::before{ opacity:1; height:2px; }
+  .price-card.featured::after{
+    content:""; position:absolute; width:340px; height:340px; top:-170px; left:-170px; border-radius:50%;
+    background:repeating-radial-gradient(circle, transparent 0 30px, rgba(255,211,122,.12) 30px 31px);
+    pointer-events:none;
+  }
+  .price-badge{
+    position:absolute; top:22px; left:24px;
     background:linear-gradient(100deg, var(--accent-gold), var(--accent-gold-soft));
-    color:var(--maroon-deep); font-size:12.5px; font-weight:700;
-    padding:7px 18px; border-radius:100px;
-    white-space:nowrap;
+    color:var(--maroon-deep); font-size:12px; font-weight:700;
+    padding:6px 15px; border-radius:100px; white-space:nowrap;
     font-family:var(--font-body);
+    box-shadow:0 8px 20px -6px rgba(242,195,91,.6);
   }
-  .price-card h3{ font-size:19px; color:var(--maroon); }
+  .price-eyebrow{ font-family:var(--font-body); font-size:12px; font-weight:600; letter-spacing:.5px; color:#B8862B; }
+  .price-card.featured .price-eyebrow{ color:var(--accent-gold-soft); }
+  .price-card h3{ font-family:var(--font-display); font-size:34px; font-weight:700; color:var(--maroon-deep); margin-top:4px; line-height:1.25; }
   .price-card.featured h3{ color:#fff; }
-  .price-value{ font-family:var(--font-mono); font-size:38px; font-weight:700; margin:16px 0 4px; }
-  .price-note{ font-family:var(--font-body); font-size:13px; color:var(--ink-soft); margin-bottom:22px; }
-  .price-card.featured .price-note{ color:rgba(255,255,255,.72); }
-  .price-list{ display:flex; flex-direction:column; gap:11px; margin-bottom:28px; flex:1; }
-  .price-list li{ font-family:var(--font-body); font-size:14px; display:flex; align-items:flex-start; gap:9px; }
-  .price-list li::before{ content:"✓"; color:var(--gold-deep); font-weight:700; }
-  .price-card.featured .price-list li::before{ color:var(--accent-gold); }
-  .price-card .btn{ width:100%; }
+  .price-value{ display:flex; align-items:baseline; gap:8px; margin:20px 0 6px; }
+  .price-value b{ font-family:var(--font-body); font-size:46px; font-weight:700; letter-spacing:-1px; line-height:1; }
+  .price-value span{ font-family:var(--font-body); font-size:14px; color:var(--ink-soft); font-weight:600; }
+  .price-card.featured .price-value span{ color:rgba(255,255,255,.7); }
+  .price-note{ font-family:var(--font-body); font-size:14px; color:var(--ink-soft); padding-bottom:22px; margin-bottom:22px; border-bottom:1px solid rgba(142,42,107,.1); }
+  .price-card.featured .price-note{ color:rgba(255,255,255,.75); border-bottom-color:rgba(255,255,255,.12); }
+  .price-list{ display:flex; flex-direction:column; gap:12px; margin-bottom:30px; flex:1; }
+  .price-list li{ font-family:var(--font-body); font-size:14.5px; display:flex; align-items:flex-start; gap:11px; line-height:1.55; }
+  .price-list li::before{
+    content:"✓"; flex:0 0 20px; height:20px; margin-top:2px; border-radius:50%;
+    display:grid; place-items:center; font-size:11px; font-weight:700;
+    background:rgba(184,134,43,.14); color:#B8862B;
+  }
+  .price-card.featured .price-list li::before{ background:rgba(255,211,122,.18); color:var(--accent-gold-soft); }
+  .price-list li.off{ color:var(--ink-soft); opacity:.7; text-decoration:line-through; text-decoration-color:rgba(122,101,115,.45); }
+  .price-list li.off::before{ content:"–"; background:transparent; border:1px solid rgba(122,101,115,.35); color:var(--ink-soft); }
+  .price-card .btn{ width:100%; position:relative; z-index:1; }
+  .price-card.featured .btn-primary{ background:linear-gradient(100deg, var(--accent-gold), var(--accent-gold-soft)); color:var(--maroon-deep); box-shadow:0 14px 30px -12px rgba(242,195,91,.7); }
+
+  .price-extras{
+    margin-top:46px; display:grid; grid-template-columns:1.4fr 1fr; gap:22px; align-items:stretch;
+  }
+  .extras-card, .big-event{
+    border-radius:var(--radius-md); padding:26px 28px; background:#fff;
+    border:1px solid rgba(242,195,91,.55);
+    box-shadow:0 18px 40px -30px rgba(74,18,56,.35);
+  }
+  .extras-card h4, .big-event h4{ font-family:var(--font-body); font-size:16px; font-weight:700; color:var(--maroon-deep); margin-bottom:14px; }
+  .extras-list{ display:flex; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
+  .extra-pill{
+    display:flex; align-items:center; gap:10px; padding:10px 16px; border-radius:100px;
+    background:var(--tint); font-family:var(--font-body); font-size:14px; color:var(--ink);
+  }
+  .extra-pill b{ font-weight:700; color:var(--maroon); white-space:nowrap; }
+  .big-event{ background:linear-gradient(135deg, var(--maroon-deep), var(--maroon)); color:#fff; border-color:rgba(242,195,91,.45); display:flex; flex-direction:column; justify-content:space-between; gap:14px; }
+  .big-event h4{ color:var(--accent-gold-soft); margin-bottom:6px; }
+  .big-event p{ font-family:var(--font-body); font-size:14.5px; color:rgba(255,255,255,.85); }
+  .btn-wa{
+    display:inline-flex; align-items:center; justify-content:center; gap:10px;
+    padding:12px 22px; border-radius:100px; font-family:var(--font-body); font-weight:700; font-size:14.5px;
+    background:#fff; color:var(--maroon-deep); border:1px solid rgba(142,42,107,.2);
+    transition:transform .3s ease, box-shadow .3s ease; text-decoration:none; align-self:flex-start;
+  }
+  .btn-wa:hover{ transform:translateY(-2px); box-shadow:0 12px 26px -12px rgba(74,18,56,.45); }
+  .btn-wa svg{ width:18px; height:18px; fill:#25D366; }
+  .pricing-footnote{ margin-top:26px; text-align:center; font-family:var(--font-body); font-size:13.5px; color:var(--ink-soft); }
+
+  @media (max-width:900px){
+    /* على الجوال: البطاقات تنسحب أفقياً، والزفاف بالوسط */
+    .pricing-grid{
+      grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:84%;
+      overflow-x:auto; scroll-snap-type:x mandatory; gap:16px;
+      padding:24px 8% 30px; margin:36px -20px 0; scrollbar-width:none;
+    }
+    .pricing-grid::-webkit-scrollbar{ display:none; }
+    .price-card{ scroll-snap-align:center; }
+    .price-card.featured, .price-card.featured:hover, .price-card:hover{ transform:none; }
+    .price-extras{ grid-template-columns:1fr; }
+  }
+  @media (prefers-reduced-motion: reduce){ .price-card{ transition:none; } }
 
   /* ---------- من نحن ---------- */
   .about{ display:grid; grid-template-columns:.9fr 1.1fr; gap:60px; align-items:center; }
@@ -836,7 +906,7 @@
           <li>تحقق فوري خلال أقل من ثانية عند المسح</li>
           <li>إحصائية لحظية: كم أكّد الحضور مقابل كم دخل فعلياً</li>
         </ul>
-        <a href="/app?plan=plus" class="btn btn-on-dark">جرّب بوابة الحارس</a>
+        <a href="/app?plan=professional" class="btn btn-on-dark">جرّب بوابة الحارس</a>
       </div>
 
       <div class="guard-visual">
@@ -858,48 +928,90 @@
       <p class="section-sub">لا حد على رابط دعوتك العام أبداً، بأي باقة. الحدود فقط على أدوات الإدارة داخل حسابك.</p>
     </div>
 
-    <div class="pricing-grid">
+    <div class="pricing-grid" id="pricing-grid">
       <div class="price-card reveal">
-        <h3>الأساسية</h3>
-        <div class="price-value">3,000 ﷼</div>
-        <div class="price-note">لعائلة تبي تشارك الجميع بلا قيود بسيطة</div>
+        <div class="price-eyebrow">لمناسبة صغيرة</div>
+        <h3>البسيطة</h3>
+        <div class="price-value"><b>3,000</b><span>﷼ للدعوة</span></div>
+        <div class="price-note">دعوة أنيقة بكل الأساسيات، لحد 50 ضيف.</div>
         <ul class="price-list">
-          <li>حتى 25 رد تأكيد حضور</li>
-          <li>معرض 4 صور + برنامج حفل بـ4 عناصر</li>
-          <li>تصدير PDF + هدايا وموسيقى وتساقط وعداد حي</li>
+          <li>حتى 50 رد تأكيد حضور</li>
+          <li>القوالب العادية</li>
+          <li>موسيقى، وعدّ تنازلي، ورابط الخريطة</li>
+          <li>دفتر التهاني والهدايا، ورابط الردود لك</li>
+          <li>قائمة ضيوف حتى 50 وتصديرها</li>
+          <li class="off">فيديو الدعوة وعرض الصور</li>
+          <li class="off">تذاكر الباركود والحارس</li>
         </ul>
-        <a href="/app?plan=standard" class="btn btn-ghost">اختر الأساسية</a>
+        <a href="/app?plan=standard" class="btn btn-ghost">اختر البسيطة</a>
       </div>
 
       <div class="price-card featured reveal">
         <span class="price-badge">الأكثر طلباً</span>
-        <h3>بلس</h3>
-        <div class="price-value">7,500 ﷼</div>
-        <div class="price-note">لضبط الدخول فعلياً يوم الحفل</div>
+        <div class="price-eyebrow">الباقة الرئيسية</div>
+        <h3>الزفاف</h3>
+        <div class="price-value"><b>8,000</b><span>﷼ للدعوة</span></div>
+        <div class="price-note">كل القوالب وكل المزايا، لحد 300 ضيف.</div>
         <ul class="price-list">
-          <li>كل شي بالأساسية + معرض وبرنامج غير محدود</li>
-          <li>حتى 75 رد تأكيد حضور</li>
-          <li>تذاكر QR وبوابة الحارس (بحد 5 تذاكر)</li>
-          <li>عرض شرائح للصور</li>
+          <li>حتى 300 رد تأكيد حضور</li>
+          <li>كل القوالب</li>
+          <li>فيديو الدعوة وعرض الصور</li>
+          <li>ملف PDF وخلفيات الأقسام</li>
+          <li>برنامج ومعرض وقواعد بدون حدود</li>
+          <li>قائمة ضيوف حتى 300 وتصديرها</li>
         </ul>
-        <a href="/app?plan=plus" class="btn btn-primary">اختر بلس</a>
+        <a href="/app?plan=plus" class="btn btn-primary">اختر الزفاف</a>
       </div>
 
       <div class="price-card reveal">
-        <h3>برو</h3>
-        <div class="price-value">15,000 ﷼</div>
-        <div class="price-note">لحفلات كبيرة بلا أي قيود عملياً</div>
+        <div class="price-eyebrow">الزفاف + ضبط الباب</div>
+        <h3>البوابة</h3>
+        <div class="price-value"><b>15,000</b><span>﷼ للدعوة</span></div>
+        <div class="price-note">كل مزايا الزفاف، ومعها تذكرة لكل ضيف وحارس على الباب.</div>
         <ul class="price-list">
-          <li>كل شي ببلس بدون حدود</li>
-          <li>حتى 250 رد تأكيد حضور و250 تذكرة QR</li>
-          <li>بوابة الحارس كاملة بدون حد</li>
-          <li>كل قوالب النظام + أولوية دعم فني وقت الحفل</li>
+          <li>كل مزايا الزفاف</li>
+          <li>تذكرة باركود لكل ضيف، حتى 300</li>
+          <li>الحارس من أي عدد جوالات على الباب</li>
+          <li>يشتغل حتى بدون نت</li>
+          <li>تشوف مين دخل وكم باقي</li>
         </ul>
-        <a href="/app?plan=professional" class="btn btn-ghost">اختر برو</a>
+        <a href="/app?plan=professional" class="btn btn-ghost">اختر البوابة</a>
       </div>
     </div>
+
+    <div class="price-extras reveal">
+      <div class="extras-card">
+        <h4>خدمات إضافية مع أي باقة</h4>
+        <div class="extras-list">
+          <div class="extra-pill">نجهّزها لك بالكامل <b>+5,000 ﷼</b></div>
+          <div class="extra-pill">التسليم المستعجل في نفس اليوم <b>+3,000 ﷼</b></div>
+        </div>
+        <a class="btn-wa" target="_blank" rel="noopener noreferrer"
+           href="https://wa.me/967783092182?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%A8%D8%BA%D9%89%20%D8%AE%D8%AF%D9%85%D8%A9%20%D8%A5%D8%B6%D8%A7%D9%81%D9%8A%D8%A9%20%D9%85%D8%B9%20%D8%AF%D8%B9%D9%88%D8%AA%D9%8A%20%D9%81%D9%8A%20%D8%B9%D8%B2%D9%91%D8%A7%D9%85%D8%A9"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.4.7 4.6 1.9 6.5L4 29l7.7-1.9c1.3.6 2.8.9 4.3.9 6.6 0 12-5.4 12-12S22.6 3 16 3Zm0 21.8c-2 0-3.9-.6-5.4-1.5l-.4-.2-4.6 1.1 1.1-4.5-.2-.4A9.7 9.7 0 0 1 5.3 15C5.3 9.1 10.1 4.3 16 4.3S26.8 9.1 26.8 15 21.9 24.8 16 24.8Z"/></svg>اطلبها على واتساب</a>
+      </div>
+      <div class="big-event">
+        <div>
+          <h4>حفلك أكثر من 300 ضيف؟</h4>
+          <p>تواصل معنا ونرتّب لك باقة على قد حفلك.</p>
+        </div>
+        <a class="btn-wa" target="_blank" rel="noopener noreferrer"
+           href="https://wa.me/967783092182?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%AD%D9%81%D9%84%D9%8A%20%D8%A3%D9%83%D8%AB%D8%B1%20%D9%85%D9%86%20300%20%D8%B6%D9%8A%D9%81"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.4.7 4.6 1.9 6.5L4 29l7.7-1.9c1.3.6 2.8.9 4.3.9 6.6 0 12-5.4 12-12S22.6 3 16 3Zm0 21.8c-2 0-3.9-.6-5.4-1.5l-.4-.2-4.6 1.1 1.1-4.5-.2-.4A9.7 9.7 0 0 1 5.3 15C5.3 9.1 10.1 4.3 16 4.3S26.8 9.1 26.8 15 21.9 24.8 16 24.8Z"/></svg>تواصل معنا</a>
+      </div>
+    </div>
+
+    <p class="pricing-footnote">العلامة «صنع بواسطة عزّامة» موجودة في كل الباقات، ورابط دعوتك مفتوح لكل ضيوفك بدون حد.</p>
   </div>
 </section>
+
+<script>
+  // على الجوال: نبدأ السحب من باقة الزفاف (الوسط)
+  (function () {
+    var g = document.getElementById('pricing-grid');
+    if (!g || window.matchMedia('(min-width: 901px)').matches) return;
+    var f = g.querySelector('.featured');
+    if (f) g.scrollLeft = f.offsetLeft - (g.clientWidth - f.clientWidth) / 2;
+  })();
+</script>
 
 <!-- ======================= About ======================= -->
 <section id="about">

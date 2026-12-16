@@ -296,6 +296,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setRevealVideo(String path) {
+    if (!planLimits.allowVideo) return;
     _draft.revealVideoPath = path;
     notifyListeners();
   }
