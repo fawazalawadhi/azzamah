@@ -3,8 +3,11 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/template_model.dart' show planTierLabel, invitationAwaitingPayment, invitationShownTier;
 import '../providers/auth_provider.dart';
+import '../providers/design_provider.dart';
+import '../screens/admin/admin_awaiting_payment_screen.dart';
 import '../screens/admin/admin_home_screen.dart';
 import '../screens/auth/login_screen.dart';
+import '../screens/design_screen.dart';
 import '../screens/manual_payment_screen.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
@@ -19,8 +22,10 @@ const double kAccountSidebarWidth = 280;
 // بالكامل، فأي عميل دافع لباقة "بلس" كان يشوف الكلمة الإنجليزية الخام
 // "plus" هنا بدل اسم عربي (شارة هويته وقسم "باقتك الحالية" بالأسفل).
 
-/// شريط جانبي يعرض هوية صاحب الحساب، إحصائيات سريعة عن دعواته، حالة باقته،
-/// واختصارات (الدعم، تسجيل الخروج).
+/// شريط جانبي يعرض هوية صاحب الحساب، إحصائيات سريعة عن دعواته، حالة كل
+/// دعوة (بانتظار الدفع / تم الدفع وجاهزة للنشر / منشورة) مع زر الدفع أو
+/// النشر لها، واختصارات (الدعم، تسجيل الخروج). زر "ترقية الباقة" العام
+/// انشال: ما فيه باقة مجانية تترقّى، والدفع صار لكل دعوة من بطاقتها.
 ///
 /// ⚠️ لا يوجد هنا اختصار "نسخ رابط بوابة الحارس" بالتصميم - رابط بوابة
 /// الحارس نفسه ثابت (https://azzamah.com/guard) لكل الدعوات، لكن كل
@@ -53,6 +58,8 @@ class _AccountSidebarState extends State<AccountSidebar> {
   int _invitationsCount = 0;
   int _guestsTotal = 0;
   int _rsvpTotal = 0;
+  // الدعوة اللي قاعدين نحمّلها لفتحها (مؤشر بزرها، وما ينضغط زر ثاني).
+  String? _openingId;
 
   @override
   void initState() {
@@ -91,7 +98,7 @@ class _AccountSidebarState extends State<AccountSidebar> {
       // لها أي أثر).
       final invitationRows = await supabase
           .from('invitations')
-          .select('id, plan_tier, payment_status, requested_plan_tier, names:draft_json->>closingNamesText')
+          .select('id, plan_tier, payment_status, requested_plan_tier, reference_code, names:draft_json->>closingNamesText, published:draft_json->>isPublished')
           .eq('owner_user_id', user.id);
 
       final rowsList = (invitationRows as List).cast<Map<String, dynamic>>();
@@ -99,17 +106,20 @@ class _AccountSidebarState extends State<AccountSidebar> {
       final plans = <_InvitationPlan>[
         for (var i = 0; i < rowsList.length; i++)
           _InvitationPlan(
+            id: rowsList[i]['id'] as String,
             name: ((rowsList[i]['names'] as String?)?.trim().isNotEmpty ?? false)
                 ? (rowsList[i]['names'] as String).trim()
                 : 'دعوة رقم ${i + 1}',
             tier: invitationShownTier(rowsList[i]),
-            awaitingPayment: invitationAwaitingPayment(rowsList[i]),
+            requestedTier: rowsList[i]['requested_plan_tier'] as String?,
+            referenceCode: rowsList[i]['reference_code'] as String?,
+            status: _statusOf(rowsList[i]),
           ),
       ];
       const order = ['free', 'standard', 'plus', 'professional'];
       var topTier = 'free';
       for (final p in plans) {
-        if (!p.awaitingPayment && order.indexOf(p.tier) > order.indexOf(topTier)) topTier = p.tier;
+        if (p.status != _InvitationStatus.awaitingPayment && order.indexOf(p.tier) > order.indexOf(topTier)) topTier = p.tier;
       }
 
       int guestsTotal = 0;
@@ -157,11 +167,49 @@ class _AccountSidebarState extends State<AccountSidebar> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminHomeScreen()));
   }
 
-  void _showUpgradeDialog() {
-    // شاشة الدفع اليدوي اليمني الفعلية (حسابات التحويل + آلية الإثبات +
-    // مهلة التفعيل + سياسة الاسترجاع) - حلّت محل رابط واتساب المؤقت بعد
-    // قرار الفريق النهائي.
-    Navigator.push(context, MaterialPageRoute(builder: (_) => const ManualPaymentScreen()));
+  /// نفس منطق بطاقات "دعواتي": بانتظار الدفع، أو تأكد دفعها وصاحبها لسه
+  /// ما ضغط نشر، أو منشورة.
+  static _InvitationStatus _statusOf(Map row) {
+    if (invitationAwaitingPayment(row)) return _InvitationStatus.awaitingPayment;
+    if (row['requested_plan_tier'] != null && row['published'] != 'true') return _InvitationStatus.readyToPublish;
+    return _InvitationStatus.published;
+  }
+
+  /// صفحة الدفع لهذي الدعوة بالذات: رقمها المرجعي وباقتها المطلوبة جاهزين.
+  void _openPayment(_InvitationPlan p) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(
+      MaterialPageRoute(
+        builder: (_) => ManualPaymentScreen(referenceCode: p.referenceCode, initialTier: p.requestedTier),
+      ),
+    );
+  }
+
+  /// يفتح الدعوة بشاشة التصميم عشان صاحبها يضغط نشر (بعد تأكيد الدفع).
+  Future<void> _openInvitation(_InvitationPlan p) async {
+    final design = context.read<DesignProvider>();
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _openingId = p.id);
+    try {
+      final row = await supabase.from('invitations').select().eq('id', p.id).single();
+      await design.loadInvitationForEdit(row);
+    } catch (e) {
+      debugPrint('open invitation from sidebar failed: $e');
+      if (mounted) setState(() => _openingId = null);
+      messenger.showSnackBar(const SnackBar(content: Text('تعذّر فتح هذه الدعوة')));
+      return;
+    }
+    if (mounted) setState(() => _openingId = null);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
+  }
+
+  void _openAwaitingPayment() {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(builder: (_) => const AdminAwaitingPaymentScreen()));
   }
 
   Future<void> _openSupport() async {
@@ -214,6 +262,8 @@ class _AccountSidebarState extends State<AccountSidebar> {
               children: [
                 if (isAdmin) ...[
                   _AdminShortcutTile(onTap: _openAdminPanel),
+                  const SizedBox(height: 10),
+                  _AwaitingPaymentShortcut(onTap: _openAwaitingPayment),
                   const SizedBox(height: 16),
                 ],
                 _StatsSection(
@@ -226,11 +276,11 @@ class _AccountSidebarState extends State<AccountSidebar> {
                   _PartnerSection(partner: partner),
                   const SizedBox(height: 16),
                 ],
-                _PlanSection(
+                _InvitationsStatusSection(
                   plans: _plans,
-                  onUpgrade: _showUpgradeDialog,
-                  // الشريك باقته متفق عليها، فما نعرض له زر ترقية.
-                  allowUpgrade: partner == null,
+                  openingId: _openingId,
+                  onPay: _openPayment,
+                  onOpen: _openInvitation,
                 ),
                 const SizedBox(height: 16),
                 Material(
@@ -449,18 +499,23 @@ class _IdentitySection extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: Colors.white),
                   ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .14),
-                      borderRadius: BorderRadius.circular(999),
+                  // ما فيه باقة مجانية للبيع، فالشارة تظهر بس لما يكون عنده
+                  // دعوة مدفوعة ومفتوحة.
+                  if (planTier != 'free') ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .14),
+                        border: Border.all(color: AppColors.goldAccent.withValues(alpha: .45)),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'باقة ${planTierLabel(planTier)}',
+                        style: const TextStyle(color: AppColors.goldAccent, fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
                     ),
-                    child: Text(
-                      planTierLabel(planTier),
-                      style: const TextStyle(color: AppColors.goldAccent, fontSize: 11.5, fontWeight: FontWeight.w700),
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -518,85 +573,315 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+enum _InvitationStatus { awaitingPayment, readyToPublish, published }
+
 class _InvitationPlan {
+  final String id;
   final String name;
   final String tier;
-  final bool awaitingPayment;
-  const _InvitationPlan({required this.name, required this.tier, required this.awaitingPayment});
+  final String? requestedTier;
+  final String? referenceCode;
+  final _InvitationStatus status;
+  const _InvitationPlan({
+    required this.id,
+    required this.name,
+    required this.tier,
+    required this.requestedTier,
+    required this.referenceCode,
+    required this.status,
+  });
 }
 
-class _PlanSection extends StatelessWidget {
+/// "حالة دعواتك": بطاقة لكل دعوة فيها اسمها وباقتها وحالتها، ومعها الخطوة
+/// اللي بعدها مباشرة: "إتمام الدفع" لو بانتظار الدفع، و"افتح الدعوة وانشرها"
+/// لو تأكد دفعها. المنشورة ما تحتاج زر (إدارتها من "دعواتي").
+class _InvitationsStatusSection extends StatelessWidget {
   final List<_InvitationPlan> plans;
-  final VoidCallback onUpgrade;
-  final bool allowUpgrade;
-  const _PlanSection({required this.plans, required this.onUpgrade, this.allowUpgrade = true});
+  final String? openingId;
+  final ValueChanged<_InvitationPlan> onPay;
+  final ValueChanged<_InvitationPlan> onOpen;
+  const _InvitationsStatusSection({
+    required this.plans,
+    required this.openingId,
+    required this.onPay,
+    required this.onOpen,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // زر الترقية يظهر لو فيه دعوة مجانية (أو ما فيه دعوات أصلاً).
-    final canUpgrade = allowUpgrade && (plans.isEmpty || plans.any((p) => p.tier == 'free' && !p.awaitingPayment));
+    final waiting = plans.where((p) => p.status == _InvitationStatus.awaitingPayment).length;
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withValues(alpha: .05), blurRadius: 12, offset: const Offset(0, 3))],
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.goldLogo.withValues(alpha: .35)),
+        boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withValues(alpha: .06), blurRadius: 16, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('باقة دعواتك', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.mulberryDeep)),
-          const SizedBox(height: 8),
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: const BoxDecoration(gradient: AppColors.primaryGradient, shape: BoxShape.circle),
+                child: const Icon(Icons.mail_outline_rounded, color: AppColors.goldAccent, size: 16),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('حالة دعواتك', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.mulberryDeep)),
+              ),
+              if (waiting > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF4DC), borderRadius: BorderRadius.circular(999)),
+                  child: Text(
+                    '$waiting بانتظار الدفع',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF8A5A00)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           if (plans.isEmpty)
-            const Text('ما عندك دعوات بعد', style: TextStyle(fontSize: 12.5, color: Color(0xFF8A7D86)))
+            const Padding(
+              padding: EdgeInsets.only(bottom: 6),
+              child: Text(
+                'ما عندك دعوات بعد. اختر قالب وابدأ التصميم.',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF8A7D86), height: 1.5),
+              ),
+            )
           else
             for (final p in plans)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _InvitationStatusTile(
+                  plan: p,
+                  opening: openingId == p.id,
+                  onPay: () => onPay(p),
+                  onOpen: openingId == null ? () => onOpen(p) : null,
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InvitationStatusTile extends StatelessWidget {
+  final _InvitationPlan plan;
+  final bool opening;
+  final VoidCallback onPay;
+  final VoidCallback? onOpen;
+  const _InvitationStatusTile({required this.plan, required this.opening, required this.onPay, required this.onOpen});
+
+  static const _amberBg = Color(0xFFFFF7E6);
+  static const _amberFg = Color(0xFF8A5A00);
+  static const _greenBg = Color(0xFFEAF7F0);
+  static const _greenFg = Color(0xFF166534);
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color bg, Color fg, IconData icon, String statusText, String? hint) = switch (plan.status) {
+      _InvitationStatus.awaitingPayment => (
+          _amberBg,
+          _amberFg,
+          Icons.hourglass_top_rounded,
+          'بانتظار الدفع',
+          'رابطها ينفتح للضيوف بعد تأكيد الدفع',
+        ),
+      _InvitationStatus.readyToPublish => (
+          _greenBg,
+          _greenFg,
+          Icons.verified_rounded,
+          'تم الدفع',
+          'افتحها واضغط نشر عشان ينفتح رابطها',
+        ),
+      _InvitationStatus.published => (
+          AppColors.mulberryTint,
+          AppColors.mulberry,
+          Icons.check_circle_rounded,
+          'منشورة',
+          null,
+        ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: fg.withValues(alpha: .25))),
+                child: Icon(icon, color: fg, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.ink)),
+                    Text(
+                      plan.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.ink),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: p.awaitingPayment
-                            ? const Color(0xFFFFF4DC)
-                            : (p.tier == 'free' ? AppColors.mulberryTint : const Color(0xFFE3F5EE)),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        p.awaitingPayment ? '${planTierLabel(p.tier)} · بانتظار الدفع' : planTierLabel(p.tier),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: p.awaitingPayment
-                              ? const Color(0xFF8A5A00)
-                              : (p.tier == 'free' ? AppColors.mulberry : const Color(0xFF166534)),
-                        ),
-                      ),
+                    const SizedBox(height: 3),
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: statusText, style: TextStyle(color: fg, fontWeight: FontWeight.w800)),
+                        if (plan.tier != 'free')
+                          TextSpan(text: '  ·  باقة ${planTierLabel(plan.tier)}', style: const TextStyle(color: Color(0xFF6B6474), fontWeight: FontWeight.w600)),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5),
                     ),
                   ],
                 ),
               ),
-          if (canUpgrade) ...[
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: onUpgrade,
-              icon: const Icon(Icons.workspace_premium_rounded, size: 18),
-              label: const Text('ترقية الباقة'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.goldAccent,
-                foregroundColor: const Color(0xFF2B1A12),
-                minimumSize: const Size.fromHeight(46),
-                shape: const StadiumBorder(),
-                textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14),
-              ),
+            ],
+          ),
+          if (hint != null) ...[
+            const SizedBox(height: 8),
+            Text(hint, style: TextStyle(fontSize: 11.5, color: fg.withValues(alpha: .85), height: 1.4)),
+          ],
+          if (plan.status == _InvitationStatus.awaitingPayment) ...[
+            const SizedBox(height: 10),
+            _TileButton(
+              label: 'إتمام الدفع',
+              icon: Icons.account_balance_wallet_outlined,
+              gradient: const LinearGradient(colors: [Color(0xFFD9A63F), AppColors.goldLogo]),
+              fg: AppColors.mulberryDeep,
+              onTap: onPay,
+            ),
+          ],
+          if (plan.status == _InvitationStatus.readyToPublish) ...[
+            const SizedBox(height: 10),
+            _TileButton(
+              label: 'افتح الدعوة وانشرها',
+              icon: Icons.rocket_launch_outlined,
+              gradient: AppColors.primaryGradient,
+              fg: Colors.white,
+              loading: opening,
+              onTap: onOpen,
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// زر بطاقة الدعوة: متدرّج، بارتفاع مريح للمس، مع ضغطة تنكمش شوي.
+class _TileButton extends StatefulWidget {
+  final String label;
+  final IconData icon;
+  final Gradient gradient;
+  final Color fg;
+  final bool loading;
+  final VoidCallback? onTap;
+  const _TileButton({
+    required this.label,
+    required this.icon,
+    required this.gradient,
+    required this.fg,
+    required this.onTap,
+    this.loading = false,
+  });
+
+  @override
+  State<_TileButton> createState() => _TileButtonState();
+}
+
+class _TileButtonState extends State<_TileButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null && !widget.loading;
+    return AnimatedScale(
+      scale: _pressed ? .97 : 1,
+      duration: const Duration(milliseconds: 120),
+      child: Opacity(
+        opacity: enabled || widget.loading ? 1 : .6,
+        child: Material(
+          color: Colors.transparent,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: widget.gradient,
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .10), blurRadius: 8, offset: const Offset(0, 3))],
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: enabled ? widget.onTap : null,
+              onHighlightChanged: (v) => setState(() => _pressed = v),
+              child: SizedBox(
+                height: 44,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (widget.loading)
+                      SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: widget.fg))
+                    else
+                      Icon(widget.icon, size: 18, color: widget.fg),
+                    const SizedBox(width: 8),
+                    Text(
+                      widget.label,
+                      style: TextStyle(fontFamily: 'Tajawal', fontSize: 13.5, fontWeight: FontWeight.w800, color: widget.fg),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// اختصار الأدمن لشاشة "بانتظار الدفع" (مفتاح فتح الدعوة لكل وحدة).
+class _AwaitingPaymentShortcut extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AwaitingPaymentShortcut({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.goldLogo.withValues(alpha: .6), width: 1.2),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.lock_open_rounded, color: AppColors.mulberry, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'بانتظار الدفع · فتح الدعوات',
+                  style: TextStyle(color: AppColors.mulberryDeep, fontSize: 13.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: AppColors.mulberrySoft),
+            ],
+          ),
+        ),
       ),
     );
   }
