@@ -6,6 +6,11 @@ import 'template_model.dart' show planTierLabel;
 class PlanLimits {
   final String tier;
   final int? maxRsvp;
+
+  /// حد قائمة الضيوف (عمود max_guests، المرحلة 13). منفصل عن تذاكر
+  /// الباركود: البسيطة والزفاف عندهم قائمة ضيوف للتصدير بدون تذاكر.
+  /// null = نرجع لـ[maxQrTickets] (السلوك القديم قبل المرحلة 13).
+  final int? maxGuests;
   final int? maxQrTickets;
   final int? maxProgramItems;
   final int? maxRulesLines;
@@ -25,9 +30,15 @@ class PlanLimits {
   final bool allowLiveCountdown;
   final bool allowGuardGate;
 
+  /// فيديو الكشف على الغلاف (عمود allow_video، المرحلة 13). مقفول على
+  /// البسيطة بس. افتراضياً مسموح، عشان قاعدة بيانات ما انشغّل عليها ملف
+  /// المرحلة 13 تبقى على سلوكها القديم.
+  final bool allowVideo;
+
   const PlanLimits({
     required this.tier,
     this.maxRsvp,
+    this.maxGuests,
     this.maxQrTickets,
     this.maxProgramItems,
     this.maxRulesLines,
@@ -40,7 +51,14 @@ class PlanLimits {
     this.allowParticles = false,
     this.allowLiveCountdown = false,
     this.allowGuardGate = false,
+    this.allowVideo = true,
   });
+
+  /// الحد الفعلي لقائمة الضيوف: [maxGuests] لو موجود، وإلا عدد التذاكر.
+  int? get guestListCap => maxGuests ?? maxQrTickets;
+
+  /// هل الباقة فيها تذاكر باركود للضيوف؟ (null = بدون حد = فيها)
+  bool get hasQrTickets => (maxQrTickets ?? 1) > 0;
 
   /// القيم الافتراضية للباقة المجانية - تُستخدم كحد أدنى آمن قبل ما يوصل
   /// رد فعلي من قاعدة البيانات (مثلاً أول فتح لشاشة التصميم)، وكخط دفاع
@@ -69,8 +87,9 @@ class PlanLimits {
   /// باقة معيّنة.
   factory PlanLimits.professional() => const PlanLimits(
         tier: 'professional',
-        maxRsvp: 250,
-        maxQrTickets: 250,
+        maxRsvp: 300,
+        maxGuests: 300,
+        maxQrTickets: 300,
         maxProgramItems: null,
         maxRulesLines: null,
         maxGalleryImages: null,
@@ -82,11 +101,13 @@ class PlanLimits {
         allowParticles: true,
         allowLiveCountdown: true,
         allowGuardGate: true,
+        allowVideo: true,
       );
 
   factory PlanLimits.fromJson(Map<String, dynamic> json) => PlanLimits(
         tier: json['tier'] as String? ?? 'free',
         maxRsvp: json['max_rsvp'] as int?,
+        maxGuests: json['max_guests'] as int?,
         maxQrTickets: json['max_qr_tickets'] as int?,
         maxProgramItems: json['max_program_items'] as int?,
         maxRulesLines: json['max_rules_lines'] as int?,
@@ -99,6 +120,7 @@ class PlanLimits {
         allowParticles: json['allow_particles'] as bool? ?? false,
         allowLiveCountdown: json['allow_live_countdown'] as bool? ?? false,
         allowGuardGate: json['allow_guard_gate'] as bool? ?? false,
+        allowVideo: json['allow_video'] as bool? ?? true,
       );
 
   // اسم الباقة بالعربي انتقل لـkPlanTierLabels/planTierLabel() الموحّدة
