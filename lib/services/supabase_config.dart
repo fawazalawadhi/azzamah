@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'public_endpoints.dart';
 
 /// إعدادات الاتصال بمشروع Supabase الخاص بمنصة عزامة.
 ///
@@ -7,9 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// - url: قيمة "Project URL"
 /// - anonKey: قيمة "anon public" من API Keys
 class SupabaseConfig {
-  static const String url = 'https://sayhaiiirpecqioxhcke.supabase.co';
-  static const String anonKey =
-      'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+  static const String url = PublicEndpoints.supabaseUrl;
+  static const String anonKey = PublicEndpoints.supabaseAnonKey;
 
   /// يُستدعى مرة وحدة عند إقلاع التطبيق (من main.dart)
   static Future<void> initialize() async {
