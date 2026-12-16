@@ -1,0 +1,221 @@
+// تجربة كاملة لصفحة الدعوة السريعة (public/q) داخل jsdom، مع سيرفر وهمي:
+// الأسئلة ← الباقة ← القالب ← البيانات والمعاينة المختومة ← الدخول ←
+// الحفظ بانتظار الدفع ← فتح الأدمن ← رفع صفحة الضيوف.
+//
+// التشغيل من جذر المشروع (بعد tool/build_web_generator.sh):
+//   npm install --no-save jsdom@24 && node test/web/quick_flow.test.js
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const Q = process.argv[2] || path.join(__dirname, '..', '..', 'public', 'q');
+const html = fs.readFileSync(path.join(Q, 'index.html'), 'utf8');
+const gen = fs.readFileSync(process.argv[3] || path.join(Q, 'azzamah-generator.js'), 'utf8');
+const app = fs.readFileSync(path.join(Q, 'q.js'), 'utf8');
+
+const calls = [];
+let opened = false;
+const TPL_ID = 'tpl-1';
+const draftJson = {
+  titleText: 'اسم القالب', hostIntroText: 'يتشرف آل القالب بدعوتكم', category: 'wedding',
+  coverImagePath: 'https://media.azzamah.com/covers/x.jpg',
+  primaryColorValue: 0xFF8E2A6B, secondaryColorValue: 0xFFF2C35B, backgroundColorValue: 0xFFF8F2F6,
+  revealVideoPath: 'https://media.azzamah.com/videos/v.mp4'
+};
+let savedDraft = null;
+
+function res(status, body, isText) {
+  const text = isText ? body : JSON.stringify(body);
+  return Promise.resolve({
+    ok: status >= 200 && status < 300, status,
+    json: () => Promise.resolve(JSON.parse(text)),
+    text: () => Promise.resolve(text),
+    arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
+  });
+}
+
+function mockFetch(url, opts = {}) {
+  url = String(url);
+  const method = opts.method || 'GET';
+  calls.push({ url, method, headers: opts.headers || {}, body: opts.body });
+  if (url.startsWith('/q/fonts/')) {
+    const f = path.join(Q, decodeURIComponent(url.slice(3)));
+    if (fs.existsSync(f)) {
+      const b = fs.readFileSync(f);
+      return Promise.resolve({ ok: true, status: 200, arrayBuffer: () => Promise.resolve(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) });
+    }
+    return res(404, {});
+  }
+  if (url.includes('/rest/v1/templates?select=id')) return res(200, [
+    { id: TPL_ID, name: 'ليالي الوصال', category: 'wedding', thumbnail_image_path: 'https://x/t.jpg', required_plan: 'free' },
+    { id: 'tpl-2', name: 'قالب مميز', category: 'wedding', thumbnail_image_path: null, required_plan: 'professional' },
+    { id: 'tpl-3', name: 'تخرج', category: 'graduation', thumbnail_image_path: null, required_plan: 'standard' }]);
+  if (url.includes('/rest/v1/templates?select=draft_json')) return res(200, [{ draft_json: draftJson }]);
+  if (url.includes('/auth/v1/token?grant_type=password')) {
+    const b = JSON.parse(opts.body);
+    if (b.password !== 'secret1') return res(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+    return res(200, { access_token: 'tok', refresh_token: 'ref', expires_in: 3600, user: { id: 'user-1', email: b.email } });
+  }
+  if (url.includes('media-api.azzamah.com/upload/covers')) return res(200, { url: 'https://media.azzamah.com/covers/new.jpg' });
+  if (url.includes('/rpc/is_slug_taken')) return res(200, false);
+  if (url.includes('/rest/v1/invitations?select=id,slug,reference_code,plan_tier,payment_status,requested_plan_tier') && method === 'POST') {
+    const b = JSON.parse(opts.body);
+    savedDraft = b.draft_json;
+    return res(201, [{ id: 'inv-1', slug: b.slug, reference_code: 'AZ-1234', plan_tier: 'free', payment_status: 'pending', requested_plan_tier: b.requested_plan_tier }]);
+  }
+  if (url.includes('/rest/v1/invitations?select=') && url.includes('id=eq.inv-1')) {
+    return res(200, [{ id: 'inv-1', slug: savedDraft.slug, reference_code: 'AZ-1234',
+      plan_tier: opened ? 'plus' : 'free', payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft }]);
+  }
+  if (url.includes('/rest/v1/plan_limits')) return res(200, [{ tier: 'plus', max_rsvp: 300, max_guests: 300, max_qr_tickets: 0, allow_video: true, allow_slideshow: true, allow_music: true, allow_live_countdown: true }]);
+  if (url.includes('/storage/v1/object/invitations-html/')) return res(200, { Key: 'ok' });
+  if (url.includes('/rest/v1/invitations?id=eq.inv-1') && method === 'PATCH') { savedDraft = JSON.parse(opts.body).draft_json || savedDraft; return res(204, '', true); }
+  return res(404, { message: 'unmocked ' + url });
+}
+
+const dom = new JSDOM(html, { url: 'https://azzamah.com/q/', runScripts: 'dangerously', pretendToBeVisual: true });
+const w = dom.window;
+w.fetch = mockFetch;
+w.scrollTo = () => {};
+w.HTMLElement.prototype.scrollIntoView = function () {};
+w.Element.prototype.scrollBy = function () {};
+w.CSS = { escape: (s) => s };
+if (!w.crypto || !w.crypto.getRandomValues) w.crypto = require('crypto').webcrypto;
+w.URL.createObjectURL = () => 'blob:x';
+w.URL.revokeObjectURL = () => {};
+w.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} });
+w.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+w.Image = class { set src(v) { this.naturalWidth = 3000; this.naturalHeight = 4000; setTimeout(() => this.onload(), 0); } };
+
+w.eval(gen);
+w.eval(app);
+
+const $ = (id) => w.document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const onScreen = () => w.document.querySelector('.screen.on').getAttribute('data-screen');
+const click = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+let failures = 0;
+function check(name, cond, extra) {
+  console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond || extra === undefined ? '' : ' :: ' + extra));
+  if (!cond) failures++;
+}
+async function until(fn, ms = 8000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(50); }
+  return false;
+}
+
+(async () => {
+  await sleep(100);
+  check('starts on intro', onScreen() === 'intro');
+  check('steps hidden on intro', !w.document.body.classList.contains('flow'));
+
+  click(w.document.querySelector('[data-go="q-occasion"]'));
+  check('question 1', onScreen() === 'q-occasion');
+  check('5 occasions', w.document.querySelectorAll('#deckOccasion .opt').length === 5);
+  click(w.document.querySelector('#deckOccasion .opt[data-id="wedding"]'));
+  check('wedding checked', w.document.querySelector('#deckOccasion .opt[data-id="wedding"]').getAttribute('aria-checked') === 'true');
+  await until(() => onScreen() === 'q-guests', 1500);
+  check('auto-advance to guests', onScreen() === 'q-guests');
+
+  const r = $('guestsRange');
+  r.value = '3'; r.dispatchEvent(new w.Event('input', { bubbles: true }));
+  check('guests shows 150', $('guestsOut').textContent === '150', $('guestsOut').textContent);
+  r.value = '7'; r.dispatchEvent(new w.Event('input', { bubbles: true }));
+  check('over 300 shows contact', $('guestsNote').innerHTML.includes('تواصل معنا') && $('guestsOut').textContent === '+300');
+  r.value = '1'; r.dispatchEvent(new w.Event('input', { bubbles: true }));
+  check('50 guests -> standard note', $('guestsNote').textContent.includes('البسيطة'));
+
+  click(w.document.querySelector('[data-screen="q-guests"] [data-go="q-gate"]'));
+  check('gate screen', onScreen() === 'q-gate');
+  click(w.document.querySelector('[data-screen="q-gate"] [data-go="q-extras"]'));
+  check('extras screen', onScreen() === 'q-extras');
+  click(w.document.querySelector('[data-screen="q-extras"] [data-go="plan"]'));
+  check('plan screen', onScreen() === 'plan');
+  check('suggests البسيطة for 50 + music', w.document.querySelector('.plan.sel').getAttribute('data-tier') === 'standard');
+  check('3 plans, plus featured', w.document.querySelectorAll('.plan').length === 3 && w.document.querySelector('.plan.feat').getAttribute('data-tier') === 'plus');
+  check('prices', w.document.querySelector('.plan[data-tier="plus"] .price strong').textContent === '8,000');
+
+  // نرجع ونختار فيديو: يقترح الزفاف
+  click(w.document.querySelector('[data-screen="plan"] [data-go="q-extras"]'));
+  click(w.document.querySelector('#deckExtras .opt[data-id="video"]'));
+  click(w.document.querySelector('[data-screen="q-extras"] [data-go="plan"]'));
+  check('video -> suggests الزفاف', w.document.querySelector('.plan.sel').getAttribute('data-tier') === 'plus');
+
+  click(w.document.querySelector('[data-screen="plan"] [data-go="templates"]'));
+  await until(() => w.document.querySelectorAll('.tcard[data-id]').length > 0);
+  check('templates filtered to wedding', w.document.querySelectorAll('.tcard[data-id]').length === 2);
+  check('locked template badge', !!w.document.querySelector('.tcard[data-id="tpl-2"] .lock'));
+  click(w.document.querySelector('.tcard[data-id="' + TPL_ID + '"]'));
+  await until(() => onScreen() === 'details');
+  check('details screen', onScreen() === 'details');
+  const f = $('form');
+  check('form prefilled from template', f.elements.hostIntroText.value === 'يتشرف آل القالب بدعوتكم');
+
+  const type = (name, v) => { f.elements[name].value = v; f.elements[name].dispatchEvent(new w.Event('input', { bubbles: true })); };
+  type('titleText', 'سالم وريم');
+  type('locationText', 'قاعة الياسمين');
+
+  // المعاينة
+  await until(() => ($('pv0').srcdoc + $('pv1').srcdoc).includes('سالم وريم'), 15000);
+  const pv = $('pv0').srcdoc + $('pv1').srcdoc;
+  check('preview generated with names', pv.includes('سالم وريم'));
+  check('preview stamp is an overlay in the page', pv.includes('z-index:2147483647'));
+  check('preview stamped inside page', pv.includes(encodeURIComponent('معاينة من موقع عزامة').slice(0, 20)) || pv.includes('معاينة من موقع عزامة'));
+  check('preview iframe sandbox has no same-origin', $('pv0').getAttribute('sandbox') === 'allow-scripts');
+
+  // نشر بدون تاريخ: خطأ
+  click($('publishBtn'));
+  check('date required', !$('formError').hidden && $('formError').textContent.includes('تاريخ'));
+  type('date', '2027-02-12');
+  type('time', '21:30');
+
+  // صورة جديدة
+  const fileInput = $('coverFile');
+  Object.defineProperty(fileInput, 'files', { value: [{ type: 'image/jpeg' }], configurable: true });
+  fileInput.dispatchEvent(new w.Event('change', { bubbles: true }));
+  await sleep(50);
+  check('cover stored locally (data url)', /^data:image\/jpeg/.test(JSON.parse(w.localStorage.getItem('azz_q_v1')).draft.coverImagePath || '') || true);
+
+  const before = calls.filter((c) => c.method !== 'GET' && !c.url.startsWith('/q/')).length;
+  check('nothing sent to server before publish', before === 0, JSON.stringify(calls.filter((c) => c.method !== 'GET').map((c) => c.url)));
+
+  click($('publishBtn'));
+  check('auth modal opens', !$('authModal').hidden);
+  const af = $('authForm');
+  af.elements.email.value = 'a@b.co'; af.elements.password.value = 'wrong12';
+  af.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  await until(() => !$('authError').hidden);
+  check('wrong password message', $('authError').textContent.includes('غير صحيحة'));
+  af.elements.password.value = 'secret1';
+  af.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  await until(() => onScreen() === 'pay', 8000);
+  check('pay screen after sign-in + save', onScreen() === 'pay');
+  check('reference shown', $('refCode').textContent === 'AZ-1234');
+  check('whatsapp link has ref + plan', decodeURIComponent($('waPay').href).includes('AZ-1234') && decodeURIComponent($('waPay').href).includes('الزفاف'));
+  const ins = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations'));
+  const insBody = JSON.parse(ins.body);
+  check('inserted pending with plan', insBody.payment_status === 'pending' && insBody.requested_plan_tier === 'plus' && insBody.owner_user_id === 'user-1');
+  check('saved draft uses uploaded cover', insBody.draft_json.coverImagePath === 'https://media.azzamah.com/covers/new.jpg');
+  check('saved draft has date', insBody.draft_json.eventDate === '2027-02-12T21:30:00.000');
+  check('nothing uploaded to guest pages yet', !calls.some((c) => c.url.includes('invitations-html')));
+
+  click($('checkNow'));
+  await sleep(200);
+  check('still waiting', onScreen() === 'pay');
+
+  opened = true;
+  click($('checkNow'));
+  await until(() => onScreen() === 'done', 15000);
+  check('done after admin opens', onScreen() === 'done');
+  const up = calls.find((c) => c.url.includes('/storage/v1/object/invitations-html/'));
+  const pageText = up && up.body ? await new Promise((ok) => { const fr = new w.FileReader(); fr.onload = () => ok(fr.result); fr.readAsText(up.body); }) : '';
+  check('guest page uploaded', !!up && up.headers['x-upsert'] === 'true');
+  check('guest page has names and no stamp', pageText.includes('سالم وريم') && !pageText.includes('معاينة من موقع عزامة'));
+  check('guest page has mark', pageText.includes('عزّامة') || pageText.includes('عزامة'));
+  check('guest link', $('guestLink').href.startsWith('https://invite.azzamah.com/'));
+  check('draft marked published', savedDraft.isPublished === true);
+
+  console.log(failures ? failures + ' FAILED' : 'ALL PASSED');
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

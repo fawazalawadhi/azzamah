@@ -1,0 +1,1113 @@
+// الدعوة السريعة من الموقع: أسئلة ← باقة ← قالب ← بيانات ومعاينة ← دخول
+// ونشر ← دفع بالواتساب ← فتح الدعوة.
+//
+// - كل شي قبل "انشر" يصير بالمتصفح بس (حتى الصورة تبقى بالجهاز)، والمعاينة
+//   مختومة "معاينة من موقع عزامة" وما تنرفع لأي مكان.
+// - عند النشر: تسجيل دخول (نفس حساب التطبيق) ← رفع الصورة ← حفظ الدعوة
+//   بحالة "بانتظار الدفع" بالباقة المطلوبة ← رقم مرجعي.
+// - السيرفر يرفض أي صفحة ضيوف قبل ما الأدمن يأكد الدفع (phase11/phase12)،
+//   والصفحة هنا تتحقق كل شوي، وأول ما تنفتح تولّد صفحة الضيوف وترفعها.
+// - مولّد الصفحة نفسه هو مولّد التطبيق (azzamah-generator.js).
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- إعدادات
+  var SB_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
+  var SB_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+  var MEDIA_API = 'https://media-api.azzamah.com';
+  var GUEST_BASE = 'https://invite.azzamah.com/';
+  var WA_NUMBER = '967783092182';
+  var STORE_KEY = 'azz_q_v1';
+  var SESSION_KEY = 'azz_q_session';
+  var POLL_MS = 15000;
+
+  var GUEST_STEPS = [25, 50, 100, 150, 200, 250, 300, 301];
+
+  var OCCASIONS = [
+    { id: 'wedding', label: 'زفاف', sub: 'ليلة العمر، بقوالب فخمة تليق فيها', names: 'محمد وفاطمة',
+      icon: '<circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/><path d="M10 5l2-2 2 2-2 2z"/>' },
+    { id: 'engagement', label: 'خطوبة وملكة', sub: 'بداية الحكاية بلمسة ناعمة', names: 'عبدالله وريم',
+      icon: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>' },
+    { id: 'newborn', label: 'مولود', sub: 'بشارة وفرحة للعائلة', names: 'سالم',
+      icon: '<path d="M12 3l2.3 4.7 5.2.8-3.8 3.6.9 5.1L12 14.8 7.4 17.2l.9-5.1-3.8-3.6 5.2-.8z"/>' },
+    { id: 'graduation', label: 'تخرج', sub: 'احتفل بإنجازك مع أحبابك', names: 'حفل تخرج نورة',
+      icon: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M22 9v6"/>' },
+    { id: 'general', label: 'مناسبة عامة', sub: 'عزيمة، افتتاح، أو أي مناسبة', names: 'عزيمة آل فلان',
+      icon: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>' }
+  ];
+
+  var GATE = [
+    { id: 'no', label: 'لا، بس تأكيد حضور', sub: 'الضيف يفتح الدعوة ويأكد حضوره، وتشوف الردود عندك.',
+      icon: '<path d="M4 12.5l4.5 4.5L20 6"/>' },
+    { id: 'yes', label: 'نعم، تذاكر وحارس', sub: 'تذكرة باركود لكل ضيف، والحارس يمسحها عند الباب حتى بدون نت.',
+      icon: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M10 10v4M13 10v4M16 10v4"/>' }
+  ];
+
+  var EXTRAS = [
+    { id: 'music', label: 'موسيقى', sub: 'صوت هادي يشتغل مع فتح الدعوة.', needs: 'standard',
+      icon: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>' },
+    { id: 'countdown', label: 'عدّ تنازلي', sub: 'كم باقي على الموعد بالأيام والساعات.', needs: 'standard',
+      icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>' },
+    { id: 'gifts', label: 'التهاني والهدايا', sub: 'دفتر تهاني وحسابات الهدايا.', needs: 'standard',
+      icon: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"/>' },
+    { id: 'video', label: 'فيديو الدعوة', sub: 'فيديو افتتاحي قبل ما تنفتح الدعوة.', needs: 'plus',
+      icon: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>' },
+    { id: 'slideshow', label: 'عرض صور', sub: 'صور تتقلب بحركة ناعمة.', needs: 'plus',
+      icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>' },
+    { id: 'pdf', label: 'PDF وخلفيات', sub: 'نسخة PDF وخلفيات للأقسام.', needs: 'plus',
+      icon: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/>' }
+  ];
+
+  var TIER_RANK = { free: 0, standard: 1, plus: 2, professional: 3 };
+  var PLANS = [
+    { tier: 'standard', name: 'البسيطة', price: 3000, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
+      ['حتى 50 رد تأكيد حضور'], ['القوالب العادية'], ['موسيقى وعدّ تنازلي ورابط الخريطة'],
+      ['دفتر التهاني والهدايا ورابط الردود لك'], ['قائمة ضيوف حتى 50 وتصديرها'],
+      ['فيديو الدعوة وعرض الصور', false], ['تذاكر الباركود والحارس', false]] },
+    { tier: 'plus', name: 'الزفاف', price: 8000, featured: true, tagline: 'كل شي لزفاف كامل', features: [
+      ['حتى 300 رد تأكيد حضور'], ['كل القوالب'], ['فيديو الدعوة وعرض الصور'], ['PDF وخلفيات الأقسام'],
+      ['برنامج ومعرض وقواعد بدون حدود'], ['قائمة ضيوف حتى 300 وتصديرها'], ['تذاكر الباركود والحارس', false]] },
+    { tier: 'professional', name: 'البوابة', price: 15000, tagline: 'الزفاف ومعه ضبط الباب', features: [
+      ['كل مزايا الزفاف'], ['تذكرة باركود لكل ضيف (حتى 300)'], ['الحارس من أي عدد جوالات على الباب'],
+      ['يشتغل حتى بدون نت'], ['تشوف مين دخل وكم باقي']] }
+  ];
+
+  // نفس قيم plan_limits في security-fix/phase13_new_pricing.sql. للمعاينة بس:
+  // النشر الفعلي يقرأ حدود الباقة من السيرفر.
+  var LIMITS = {
+    standard: { tier: 'standard', max_guests: 50, max_rsvp: 50, max_qr_tickets: 0, max_program_items: 4,
+      max_rules_lines: 5, max_gallery_images: 4, allow_slideshow: false, allow_watermark_removal: false,
+      allow_pdf: false, allow_gifts: true, allow_music: true, allow_particles: true, allow_live_countdown: true,
+      allow_guard_gate: false, allow_video: false },
+    plus: { tier: 'plus', max_guests: 300, max_rsvp: 300, max_qr_tickets: 0, max_program_items: null,
+      max_rules_lines: null, max_gallery_images: null, allow_slideshow: true, allow_watermark_removal: false,
+      allow_pdf: true, allow_gifts: true, allow_music: true, allow_particles: true, allow_live_countdown: true,
+      allow_guard_gate: false, allow_video: true },
+    professional: { tier: 'professional', max_guests: 300, max_rsvp: 300, max_qr_tickets: 300, max_program_items: null,
+      max_rules_lines: null, max_gallery_images: null, allow_slideshow: true, allow_watermark_removal: false,
+      allow_pdf: true, allow_gifts: true, allow_music: true, allow_particles: true, allow_live_countdown: true,
+      allow_guard_gate: true, allow_video: true }
+  };
+
+  var SCREENS_ORDER = ['intro', 'q-occasion', 'q-guests', 'q-gate', 'q-extras', 'plan', 'templates', 'details', 'pay', 'done', 'mine'];
+  var STEP_ORDER = ['questions', 'plan', 'templates', 'details', 'pay'];
+
+  // ---------------------------------------------------------------- أدوات
+  var $ = function (id) { return document.getElementById(id); };
+  var qsa = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function plan(tier) { return PLANS.filter(function (p) { return p.tier === tier; })[0] || PLANS[1]; }
+  function rank(tier) { return TIER_RANK[tier] || 0; }
+  function svg(paths, cls) { return '<svg viewBox="0 0 24 24" class="' + (cls || '') + '" aria-hidden="true">' + paths + '</svg>'; }
+  var TICK = '<span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 3200);
+  }
+
+  function waLink(text) { return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(text); }
+
+  // ---------------------------------------------------------------- الحالة
+  var state = load() || freshState();
+  function freshState() {
+    return {
+      screen: 'intro', occasion: null, guestsIdx: 1, gate: 'no', extras: ['music', 'countdown'],
+      plan: null, planTouched: false, templateId: null, templateName: null, templateTier: 'standard',
+      draft: null, coverData: null, coverDirty: false, date: '', time: '',
+      invitation: null, pendingPublish: false
+    };
+  }
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(STORE_KEY)); return s && typeof s === 'object' ? s : null; } catch (e) { return null; }
+  }
+  var saveTimer;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {
+        // الصورة كبيرة على التخزين المحلي: نحفظ الباقي بدونها.
+        try { var s = Object.assign({}, state, { coverData: null }); localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e2) {}
+      }
+    }, 250);
+  }
+
+  // ---------------------------------------------------------------- الدخول
+  var session = null;
+  try { session = JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (e) { session = null; }
+  function setSession(s) {
+    session = s;
+    try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    renderAccount();
+  }
+  function sessionFrom(data) {
+    return {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      expires_at: data.expires_at || Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
+      user: data.user ? { id: data.user.id, email: data.user.email } : null
+    };
+  }
+
+  function authFetch(path, body) {
+    return fetch(SB_URL + '/auth/v1/' + path, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(j.msg || j.error_description || j.message || ('http ' + r.status)); e.code = j.error_code || j.code || j.error; throw e; }
+        return j;
+      });
+    });
+  }
+
+  function token() {
+    if (!session || !session.access_token) return Promise.resolve(null);
+    if (session.expires_at - 60 > Date.now() / 1000) return Promise.resolve(session.access_token);
+    return authFetch('token?grant_type=refresh_token', { refresh_token: session.refresh_token }).then(function (d) {
+      setSession(sessionFrom(d));
+      return session.access_token;
+    }, function () { setSession(null); return null; });
+  }
+
+  function fetchUser(accessToken) {
+    return fetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + accessToken } })
+      .then(function (r) { if (!r.ok) throw new Error('user ' + r.status); return r.json(); });
+  }
+
+  // رجوع من جوجل: الجلسة توصل بعد علامة # بالرابط.
+  function readOAuthReturn() {
+    if (!location.hash || location.hash.indexOf('access_token=') < 0) return Promise.resolve(false);
+    var p = new URLSearchParams(location.hash.slice(1));
+    var data = { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'),
+      expires_at: +p.get('expires_at') || 0, expires_in: +p.get('expires_in') || 3600 };
+    history.replaceState(null, '', location.pathname + location.search);
+    return fetchUser(data.access_token).then(function (u) {
+      data.user = u;
+      setSession(sessionFrom(data));
+      return true;
+    }, function () { return false; });
+  }
+
+  function authMessage(e) {
+    var m = String((e && e.message) || '').toLowerCase();
+    var c = String((e && e.code) || '').toLowerCase();
+    if (c === 'invalid_credentials' || m.indexOf('invalid login') >= 0) return 'البريد أو كلمة المرور غير صحيحة';
+    if (c === 'email_not_confirmed' || m.indexOf('not confirmed') >= 0) return 'أكّد بريدك من الرسالة اللي وصلتك، ثم سجّل دخولك';
+    if (c === 'user_already_exists' || m.indexOf('already registered') >= 0) return 'هذا البريد مسجّل من قبل، سجّل دخولك';
+    if (c === 'weak_password' || m.indexOf('password') >= 0) return 'كلمة المرور قصيرة، خلها 6 أحرف أو أكثر';
+    if (m.indexOf('rate') >= 0) return 'محاولات كثيرة، انتظر شوي وحاول مرة ثانية';
+    return 'تعذّر تسجيل الدخول، تأكد من الاتصال وحاول مرة ثانية';
+  }
+
+  var authMode = 'in';
+  var afterAuth = null;
+  function openAuth(then, lead) {
+    afterAuth = then || null;
+    $('authLead').textContent = lead || 'بنفس حسابك في تطبيق عزّامة.';
+    $('authError').hidden = true;
+    $('authModal').hidden = false;
+    setTimeout(function () { $('authForm').elements.email.focus(); }, 50);
+  }
+  function closeAuth() { $('authModal').hidden = true; afterAuth = null; }
+  function setAuthMode(m) {
+    authMode = m;
+    $('authTitle').textContent = m === 'in' ? 'سجّل دخولك' : 'حساب جديد';
+    $('authSubmit').textContent = m === 'in' ? 'دخول' : 'إنشاء الحساب';
+    $('authSwitch').textContent = m === 'in' ? 'ما عندك حساب؟ أنشئ حساب جديد' : 'عندك حساب؟ سجّل دخولك';
+    $('authForm').elements.password.autocomplete = m === 'in' ? 'current-password' : 'new-password';
+  }
+  function authDone() {
+    var then = afterAuth;
+    $('authModal').hidden = true;
+    afterAuth = null;
+    toast('أهلاً فيك');
+    if (then) then();
+  }
+
+  function renderAccount() {
+    var inn = !!(session && session.access_token);
+    $('loginBtn').hidden = inn;
+    $('logoutBtn').hidden = !inn;
+    $('mineBtn').hidden = !inn;
+  }
+
+  // ---------------------------------------------------------------- الشبكة
+  function rest(path, opts) {
+    opts = opts || {};
+    return token().then(function (t) {
+      var h = { apikey: SB_KEY, Authorization: 'Bearer ' + (t || SB_KEY) };
+      if (opts.body !== undefined) h['Content-Type'] = 'application/json';
+      if (opts.prefer) h.Prefer = opts.prefer;
+      return fetch(SB_URL + '/rest/v1/' + path, {
+        method: opts.method || 'GET', headers: h,
+        body: opts.body === undefined ? undefined : JSON.stringify(opts.body)
+      });
+    }).then(function (r) {
+      return r.text().then(function (txt) {
+        var j = null;
+        try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = null; }
+        if (!r.ok) { var e = new Error((j && (j.message || j.hint)) || ('http ' + r.status)); e.status = r.status; e.body = j; throw e; }
+        return j;
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- الشاشات
+  var current = null;
+  function show(name, opts) {
+    opts = opts || {};
+    if (SCREENS_ORDER.indexOf(name) < 0) name = 'intro';
+    var prev = current;
+    qsa('.screen').forEach(function (s) {
+      var on = s.getAttribute('data-screen') === name;
+      s.classList.toggle('on', on);
+      if (on) s.classList.toggle('back', !!prev && SCREENS_ORDER.indexOf(name) < SCREENS_ORDER.indexOf(prev));
+    });
+    current = name;
+    state.screen = name;
+    save();
+
+    var sec = document.querySelector('[data-screen="' + name + '"]');
+    var step = sec && sec.getAttribute('data-step');
+    document.body.classList.toggle('flow', !!step);
+    var si = STEP_ORDER.indexOf(step);
+    qsa('#steps li').forEach(function (li, i) {
+      li.classList.toggle('on', i === si);
+      li.classList.toggle('past', si >= 0 && i < si);
+    });
+
+    if (!opts.noHistory) {
+      try { history.pushState({ s: name }, '', '#' + name); } catch (e) {}
+    }
+    window.scrollTo({ top: 0, behavior: prev ? 'smooth' : 'auto' });
+    if (enterHooks[name]) enterHooks[name]();
+  }
+
+  var enterHooks = {
+    'q-occasion': function () { syncDeck('deckOccasion'); },
+    'q-gate': function () { syncDeck('deckGate'); },
+    'q-extras': function () { syncDeck('deckExtras'); },
+    'plan': renderPlans,
+    'templates': loadTemplates,
+    'details': enterDetails,
+    'pay': enterPay,
+    'mine': loadMine
+  };
+
+  window.addEventListener('popstate', function (e) {
+    var n = (e.state && e.state.s) || (location.hash || '').slice(1) || 'intro';
+    if (n === 'details' && !state.draft) n = 'templates';
+    show(n, { noHistory: true });
+  });
+
+  document.addEventListener('click', function (e) {
+    var go = e.target.closest('[data-go]');
+    if (go && !go.disabled) { show(go.getAttribute('data-go')); return; }
+    var ar = e.target.closest('.arrow');
+    if (ar) {
+      var deck = $(ar.getAttribute('data-deck'));
+      var card = deck.querySelector('.opt');
+      var w = card ? card.getBoundingClientRect().width + 20 : 280;
+      // الصفحة من اليمين لليسار: "التالي" يمشي لليسار.
+      deck.scrollBy({ left: ar.getAttribute('data-dir') === 'next' ? -w : w, behavior: 'smooth' });
+    }
+  });
+
+  // ---------------------------------------------------------------- البطاقات القابلة للسحب
+  function optCard(o, role, on) {
+    return '<button type="button" class="opt" role="' + role + '" aria-checked="' + on + '" data-id="' + o.id + '">' +
+      TICK + '<span class="art">' + svg(o.icon) + '</span>' +
+      '<b>' + esc(o.label) + '</b><small>' + esc(o.sub) + '</small>' +
+      (o.needs === 'plus' ? '<span class="tag">باقة الزفاف</span>' : '') + '</button>';
+  }
+
+  function buildDecks() {
+    $('deckOccasion').innerHTML = OCCASIONS.map(function (o) { return optCard(o, 'radio', state.occasion === o.id); }).join('');
+    $('deckGate').innerHTML = GATE.map(function (o) { return optCard(o, 'radio', state.gate === o.id); }).join('');
+    $('deckExtras').innerHTML = EXTRAS.map(function (o) { return optCard(o, 'checkbox', state.extras.indexOf(o.id) >= 0); }).join('');
+    $('occNext').disabled = !state.occasion;
+
+    $('deckOccasion').addEventListener('click', function (e) {
+      var b = e.target.closest('.opt'); if (!b) return;
+      state.occasion = b.getAttribute('data-id');
+      setChecked('deckOccasion', state.occasion);
+      $('occNext').disabled = false;
+      save();
+      setTimeout(function () { if (current === 'q-occasion') show('q-guests'); }, 380);
+    });
+    $('deckGate').addEventListener('click', function (e) {
+      var b = e.target.closest('.opt'); if (!b) return;
+      state.gate = b.getAttribute('data-id');
+      setChecked('deckGate', state.gate);
+      state.planTouched = false;
+      save();
+    });
+    $('deckExtras').addEventListener('click', function (e) {
+      var b = e.target.closest('.opt'); if (!b) return;
+      var id = b.getAttribute('data-id');
+      var i = state.extras.indexOf(id);
+      if (i >= 0) state.extras.splice(i, 1); else state.extras.push(id);
+      b.setAttribute('aria-checked', i < 0);
+      state.planTouched = false;
+      save();
+    });
+    ['deckOccasion', 'deckExtras', 'deckGate'].forEach(function (id) {
+      var d = $(id);
+      d.addEventListener('scroll', function () { requestAnimationFrame(function () { depth(d); }); }, { passive: true });
+    });
+    window.addEventListener('resize', function () { ['deckOccasion', 'deckExtras', 'deckGate'].forEach(function (id) { depth($(id)); }); });
+  }
+
+  function setChecked(deckId, id) {
+    qsa('.opt', $(deckId)).forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-id') === id); });
+  }
+
+  // البطاقات البعيدة عن الوسط تصغر وتبهت شوي: إحساس "شرائح" بالجوال.
+  function depth(deck) {
+    if (!deck || deck.scrollWidth <= deck.clientWidth + 4) {
+      qsa('.opt', deck).forEach(function (c) { c.style.removeProperty('--s'); c.style.removeProperty('--o'); });
+      return;
+    }
+    var box = deck.getBoundingClientRect();
+    var mid = box.left + box.width / 2;
+    qsa('.opt', deck).forEach(function (c) {
+      var r = c.getBoundingClientRect();
+      var d = Math.min(1, Math.abs(r.left + r.width / 2 - mid) / box.width);
+      c.style.setProperty('--s', (1 - d * 0.1).toFixed(3));
+      c.style.setProperty('--o', (1 - d * 0.35).toFixed(3));
+    });
+  }
+  function syncDeck(id) {
+    var d = $(id);
+    var sel = d.querySelector('[aria-checked="true"]');
+    if (sel && d.scrollWidth > d.clientWidth + 4) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+    requestAnimationFrame(function () { depth(d); });
+  }
+
+  // ---------------------------------------------------------------- عدد الضيوف
+  function guestsCount() { return GUEST_STEPS[state.guestsIdx] || 50; }
+  function renderGuests(bump) {
+    var r = $('guestsRange');
+    r.value = state.guestsIdx;
+    r.style.setProperty('--p', (state.guestsIdx / (GUEST_STEPS.length - 1) * 100) + '%');
+    var n = guestsCount();
+    var out = $('guestsOut');
+    out.textContent = n > 300 ? '+300' : String(n);
+    if (bump) { out.classList.remove('bump'); void out.offsetWidth; out.classList.add('bump'); }
+    var note = $('guestsNote');
+    if (n > 300) {
+      note.innerHTML = 'حفلك كبير. <a target="_blank" rel="noopener" href="' + esc(waLink('السلام عليكم، حفلي أكثر من 300 ضيف وأبي دعوة من عزّامة')) + '">تواصل معنا</a> ونجهّز لك عرض خاص.';
+    } else if (n <= 50) {
+      note.textContent = 'تكفيك باقة البسيطة';
+    } else {
+      note.textContent = 'تحتاج باقة الزفاف أو البوابة';
+    }
+  }
+
+  // ---------------------------------------------------------------- الباقة
+  function suggestedTier() {
+    if (state.gate === 'yes') return 'professional';
+    var needPlus = guestsCount() > 50 || state.extras.some(function (x) {
+      return EXTRAS.some(function (e) { return e.id === x && e.needs === 'plus'; });
+    });
+    return needPlus ? 'plus' : 'standard';
+  }
+  function whySuggested(t) {
+    if (t === 'professional') return 'اخترنا لك البوابة لأنك تبي تذاكر وحارس';
+    if (t === 'plus') return guestsCount() > 50 ? 'اخترنا لك الزفاف لأن ضيوفك أكثر من 50' : 'اخترنا لك الزفاف لأنها تشمل الإضافات اللي اخترتها';
+    return 'البسيطة تكفي إجاباتك';
+  }
+
+  function renderPlans() {
+    var sug = suggestedTier();
+    if (!state.planTouched || !state.plan) state.plan = sug;
+    if (rank(state.plan) < rank(state.templateTier)) state.plan = state.templateTier;
+    $('planWhy').textContent = whySuggested(sug);
+    $('bigLink').href = waLink('السلام عليكم، حفلي أكثر من 300 ضيف وأبي دعوة من عزّامة');
+    $('plans').innerHTML = PLANS.map(function (p) {
+      var sel = p.tier === state.plan;
+      return '<article class="plan' + (p.featured ? ' feat' : '') + (sel ? ' sel' : '') + '" data-tier="' + p.tier + '">' +
+        (p.featured ? '<span class="badge">الأكثر طلباً</span>' : '') +
+        '<span class="p-eyebrow">' + esc(p.tagline) + '</span>' +
+        '<h3>' + esc(p.name) + '</h3>' +
+        '<div class="price"><strong>' + fmt(p.price) + '</strong><span>﷼ للدعوة</span></div>' +
+        '<ul>' + p.features.map(function (f) {
+          return '<li' + (f[1] === false ? ' class="off"' : '') + '><i></i>' + esc(f[0]) + '</li>';
+        }).join('') + '</ul>' +
+        '<button type="button" class="btn ' + (sel ? 'gold' : 'ghost') + ' pick" data-tier="' + p.tier + '" aria-pressed="' + sel + '">' +
+        (sel ? 'مختارة' : 'اختر ' + esc(p.name)) + '</button></article>';
+    }).join('');
+    $('plansDots').innerHTML = PLANS.map(function (p) { return '<span' + (p.tier === state.plan ? ' class="on"' : '') + '></span>'; }).join('');
+    save();
+    var sel = document.querySelector('.plan.sel');
+    var wrap = $('plans');
+    if (sel && wrap.scrollWidth > wrap.clientWidth + 4) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
+  function pickPlan(tier) {
+    if (rank(tier) < rank(state.templateTier)) {
+      toast('القالب اللي اخترته يحتاج باقة ' + plan(state.templateTier).name + ' أو أعلى');
+      return;
+    }
+    state.plan = tier;
+    state.planTouched = true;
+    renderPlans();
+    renderPublishPlan();
+    if (current === 'details') refreshPreview();
+  }
+
+  // ---------------------------------------------------------------- القوالب
+  var templates = null;
+  var tplFilter = null;
+  function loadTemplates() {
+    if (tplFilter === null) tplFilter = state.occasion || 'all';
+    if (templates) { renderTemplates(); return; }
+    $('tplGrid').innerHTML = new Array(8).join('<div class="tcard skeleton"><div class="shot"></div></div>');
+    rest('templates?select=id,name,category,thumbnail_image_path,required_plan&is_system_template=eq.true&order=created_at.desc')
+      .then(function (rows) { templates = Array.isArray(rows) ? rows : []; renderTemplates(); })
+      .catch(function () {
+        $('tplGrid').innerHTML = '<div class="empty">تعذّر تحميل القوالب. تأكد من الاتصال <button type="button" class="link-btn" id="tplRetry">وحاول مرة ثانية</button></div>';
+        $('tplRetry').onclick = loadTemplates;
+      });
+  }
+  function catLabel(c) {
+    var o = OCCASIONS.filter(function (x) { return x.id === c; })[0];
+    return o ? o.label : 'مناسبة عامة';
+  }
+  function renderTemplates() {
+    var cats = ['all'].concat(OCCASIONS.map(function (o) { return o.id; }).filter(function (c) {
+      return templates.some(function (t) { return (t.category || 'general') === c; });
+    }));
+    if (cats.indexOf(tplFilter) < 0) tplFilter = 'all';
+    $('tplFilter').innerHTML = cats.map(function (c) {
+      return '<button type="button" role="tab" data-cat="' + c + '" aria-selected="' + (c === tplFilter) + '">' + (c === 'all' ? 'كل القوالب' : esc(catLabel(c))) + '</button>';
+    }).join('');
+    var list = templates.filter(function (t) { return tplFilter === 'all' || (t.category || 'general') === tplFilter; });
+    if (!list.length) { $('tplGrid').innerHTML = '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>'; return; }
+    $('tplGrid').innerHTML = list.map(function (t) {
+      var req = normTier(t.required_plan);
+      var lock = rank(req) > 1 ? '<span class="lock">باقة ' + esc(plan(req).name) + '</span>' : '';
+      var img = t.thumbnail_image_path ? '<img loading="lazy" alt="" src="' + esc(t.thumbnail_image_path) + '">' : '';
+      return '<button type="button" class="tcard" data-id="' + esc(t.id) + '">' +
+        '<span class="shot">' + img + lock + '<span class="use">استخدم القالب</span></span>' +
+        '<b>' + esc(t.name || 'قالب') + '</b><small>' + esc(catLabel(t.category)) + '</small></button>';
+    }).join('');
+  }
+  function normTier(t) { return rank(t) >= 1 ? t : 'standard'; }
+
+  function chooseTemplate(id) {
+    var t = (templates || []).filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    var card = document.querySelector('.tcard[data-id="' + CSS.escape(id) + '"] .use');
+    if (card) card.textContent = 'لحظة...';
+    rest('templates?select=draft_json&id=eq.' + encodeURIComponent(id)).then(function (rows) {
+      var d = rows && rows[0] && rows[0].draft_json;
+      if (!d) throw new Error('empty');
+      startDraft(t, d);
+    }).catch(function () {
+      if (card) card.textContent = 'استخدم القالب';
+      toast('تعذّر فتح القالب، حاول مرة ثانية');
+    });
+  }
+
+  function startDraft(t, d) {
+    var keep = state.draft;
+    d = JSON.parse(JSON.stringify(d));
+    d.slug = null;
+    d.isPublished = false;
+    d.baseTemplateId = t.id;
+    // لو العميل كتب بياناته من قبل، تنتقل للقالب الجديد.
+    if (keep && state.templateId) {
+      ['titleText', 'hostIntroText', 'hostFamilyLine1', 'hostFamilyLine2', 'locationText', 'locationMapUrl',
+        'closingNamesText', 'whatsappNumber', 'eventDate'].forEach(function (k) { if (keep[k]) d[k] = keep[k]; });
+    }
+    if (state.coverData) d.coverImagePath = state.coverData;
+    state.templateId = t.id;
+    state.templateName = t.name;
+    state.templateTier = normTier(t.required_plan);
+    if (rank(state.plan) < rank(state.templateTier)) {
+      state.plan = state.templateTier;
+      toast('هذا القالب ضمن باقة ' + plan(state.plan).name + '، فاخترناها لك');
+    }
+    state.draft = d;
+    fillForm();
+    save();
+    show('details');
+  }
+
+  // ---------------------------------------------------------------- البيانات
+  var FIELDS = ['titleText', 'hostIntroText', 'hostFamilyLine1', 'hostFamilyLine2', 'locationText', 'locationMapUrl', 'closingNamesText', 'whatsappNumber'];
+
+  function fillForm() {
+    var f = $('form'), d = state.draft || {};
+    FIELDS.forEach(function (k) { if (f.elements[k]) f.elements[k].value = d[k] || ''; });
+    var occ = OCCASIONS.filter(function (o) { return o.id === (d.category || state.occasion); })[0];
+    if (occ) f.elements.titleText.placeholder = occ.names;
+    if (d.eventDate) {
+      var m = String(d.eventDate).match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+      if (m) { f.elements.date.value = m[1]; f.elements.time.value = m[2]; }
+    } else { f.elements.date.value = state.date || ''; f.elements.time.value = state.time || ''; }
+    renderCover();
+    renderPublishPlan();
+  }
+
+  function onFormInput(e) {
+    var el = e.target;
+    if (!state.draft || !el.name) return;
+    if (el.name === 'date' || el.name === 'time') {
+      var f = $('form');
+      state.date = f.elements.date.value; state.time = f.elements.time.value;
+      state.draft.eventDate = f.elements.date.value ? f.elements.date.value + 'T' + (f.elements.time.value || '20:00') + ':00.000' : null;
+    } else if (FIELDS.indexOf(el.name) >= 0) {
+      state.draft[el.name] = el.value;
+    }
+    $('formError').hidden = true;
+    save();
+    refreshPreview();
+  }
+
+  function renderCover() {
+    var src = (state.draft && state.draft.coverImagePath) || '';
+    var th = $('coverThumb');
+    th.style.backgroundImage = src ? 'url("' + src.replace(/"/g, '%22') + '")' : '';
+    th.classList.toggle('has', !!src);
+  }
+
+  // نصغّر الصورة بالمتصفح (أقصى ضلع 1600) قبل أي شي، فتبقى خفيفة بالمعاينة
+  // وبالرفع (حد مخزن الأغلفة 3 ميجا).
+  function shrinkImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var max = 1600, w = img.naturalWidth, h = img.naturalHeight;
+        var k = Math.min(1, max / Math.max(w, h));
+        var c = document.createElement('canvas');
+        c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.86));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image')); };
+      img.src = url;
+    });
+  }
+
+  function onCover(e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { toast('اختر صورة (JPG أو PNG)'); return; }
+    shrinkImage(file).then(function (data) {
+      state.coverData = data;
+      state.coverDirty = true;
+      if (state.draft) state.draft.coverImagePath = data;
+      renderCover();
+      save();
+      refreshPreview();
+    }, function () { toast('تعذّر قراءة الصورة، جرّب صورة ثانية'); });
+  }
+
+  function renderPublishPlan() {
+    var p = plan(state.plan || 'plus');
+    $('publishPlan').innerHTML = '<div><b>' + esc(p.name) + '</b> <button type="button" id="changePlan">تغيير</button></div><span>' + fmt(p.price) + ' ﷼</span>';
+    $('changePlan').onclick = function () { show('plan'); };
+    var b = $('publishBtn');
+    b.textContent = state.invitation ? 'احفظ التعديلات وكمّل للدفع' : 'انشر الدعوة';
+  }
+
+  function enterDetails() {
+    if (!state.draft) { show('templates', { noHistory: true }); return; }
+    fillForm();
+    refreshPreview(true);
+  }
+
+  // ---------------------------------------------------------------- المعاينة
+  var STAMP_HTML = '<div aria-hidden="true" style="position:fixed;inset:0;z-index:2147483647;pointer-events:none;' +
+    'background-image:url(&quot;data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="200"><text x="130" y="110" text-anchor="middle" ' +
+      'font-family="Tahoma,Arial,sans-serif" font-size="17" font-weight="700" fill="rgba(142,42,107,0.16)" ' +
+      'transform="rotate(-28 130 100)">معاينة من موقع عزامة</text></svg>').replace(/'/g, '%27') +
+    '&quot;);background-repeat:repeat"></div>';
+
+  var pvTimer, pvSeq = 0, pvScroll = 0, pvFront = 0, pvFirst = true;
+  function generatorReady() {
+    return new Promise(function (resolve, reject) {
+      var tries = 0;
+      (function wait() {
+        var g = window.azzamahGenerator;
+        if (g && g.ready) return resolve(g);
+        if (++tries > 200) return reject(new Error('generator'));
+        setTimeout(wait, 50);
+      })();
+    });
+  }
+
+  function refreshPreview(now) {
+    clearTimeout(pvTimer);
+    pvTimer = setTimeout(renderPreview, now ? 0 : 450);
+  }
+
+  function previewDraft() {
+    var d = JSON.parse(JSON.stringify(state.draft));
+    d.slug = null;
+    d.isPublished = false;
+    return d;
+  }
+
+  function renderPreview() {
+    if (!state.draft) return;
+    var seq = ++pvSeq;
+    if (pvFirst) $('pvLoading').classList.remove('off');
+    generatorReady().then(function (g) {
+      g.setFontBase('/q/fonts/');
+      return g.generate(JSON.stringify(previewDraft()), JSON.stringify(LIMITS[state.plan] || LIMITS.plus),
+        { preview: true, scrollY: pvScroll, instant: !pvFirst });
+    }).then(function (html) {
+      if (seq !== pvSeq) return;
+      // الختم داخل الصفحة نفسها كمان، عشان أي نسخة منها تبقى مختومة.
+      html = html.replace(/<\/body>/i, STAMP_HTML + '</body>');
+      var back = $('pv' + (1 - pvFront));
+      back.onload = null;
+      back.srcdoc = html;
+    }).catch(function () {
+      $('pvLoading').innerHTML = 'تعذّر تجهيز المعاينة. حدّث الصفحة وحاول مرة ثانية.';
+    });
+  }
+
+  window.addEventListener('message', function (e) {
+    var m = e.data && e.data.azPreview;
+    if (typeof m !== 'string') return;
+    var from = e.source;
+    var front = $('pv' + pvFront), back = $('pv' + (1 - pvFront));
+    if (m.indexOf('scroll:') === 0) {
+      if (front.contentWindow === from) pvScroll = +m.slice(7) || 0;
+    } else if (m === 'ready' && back.contentWindow === from) {
+      back.classList.remove('off');
+      front.classList.add('off');
+      pvFront = 1 - pvFront;
+      pvFirst = false;
+      $('pvLoading').classList.add('off');
+    }
+  });
+
+  // ---------------------------------------------------------------- النشر
+  function validate() {
+    var d = state.draft || {};
+    var hasTitleDesign = !!(d.titleDesignFontFamily && d.titleDesignChar);
+    if (!String(d.titleText || '').trim() && !hasTitleDesign) return 'اكتب الأسماء أو العنوان الرئيسي';
+    if (!d.coverImagePath) return 'أضف صورة الغلاف';
+    if (!d.eventDate) return 'اختر تاريخ المناسبة';
+    if (!String(d.locationText || '').trim()) return 'اكتب اسم المكان';
+    return null;
+  }
+
+  function showFormError(msg) {
+    var el = $('formError');
+    el.textContent = msg;
+    el.hidden = false;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  var publishing = false;
+  function publish() {
+    if (publishing) return;
+    var err = validate();
+    if (err) { showFormError(err); return; }
+    if (!session || !session.access_token) {
+      state.pendingPublish = true;
+      save();
+      openAuth(publish, 'سجّل دخولك عشان نحفظ دعوتك باسمك. بنفس حسابك في تطبيق عزّامة.');
+      return;
+    }
+    state.pendingPublish = false;
+    publishing = true;
+    var btn = $('publishBtn');
+    btn.disabled = true;
+    btn.textContent = 'نحفظ دعوتك...';
+    uploadCoverIfNeeded().then(function () {
+      return state.invitation ? updateInvitation() : insertInvitation();
+    }).then(function () {
+      save();
+      show('pay');
+    }).catch(function (e) {
+      if (e && e.status === 401) { setSession(null); openAuth(publish, 'انتهت جلستك، سجّل دخولك مرة ثانية.'); return; }
+      showFormError(e && e.userMessage ? e.userMessage : 'تعذّر حفظ الدعوة. تأكد من الاتصال وحاول مرة ثانية.');
+    }).then(function () {
+      publishing = false;
+      btn.disabled = false;
+      renderPublishPlan();
+    });
+  }
+
+  function dataUrlToBlob(data) {
+    var parts = data.split(','), bin = atob(parts[1]), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: 'image/jpeg' });
+  }
+
+  function uploadCoverIfNeeded() {
+    var d = state.draft;
+    if (!d || !/^data:image\//.test(d.coverImagePath || '')) return Promise.resolve();
+    return token().then(function (t) {
+      if (!t) { var e = new Error('auth'); e.status = 401; throw e; }
+      return fetch(MEDIA_API + '/upload/covers?ext=jpg', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'image/jpeg' },
+        body: dataUrlToBlob(d.coverImagePath)
+      });
+    }).then(function (r) {
+      if (r.status === 401) { var e = new Error('auth'); e.status = 401; throw e; }
+      if (!r.ok) { var e2 = new Error('upload ' + r.status); e2.userMessage = 'تعذّر رفع صورة الغلاف. جرّب صورة أصغر أو حاول مرة ثانية.'; throw e2; }
+      return r.json();
+    }).then(function (j) {
+      if (!j || !j.url) throw new Error('upload');
+      d.coverImagePath = j.url;
+      state.coverData = null;
+      state.coverDirty = false;
+      save();
+    });
+  }
+
+  function randomSlug() {
+    var chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', out = '';
+    var buf = new Uint32Array(10);
+    crypto.getRandomValues(buf);
+    for (var i = 0; i < 10; i++) out += chars[buf[i] % chars.length];
+    return out;
+  }
+  function uniqueSlug(tries) {
+    var s = randomSlug();
+    return rest('rpc/is_slug_taken', { method: 'POST', body: { p_slug: s } }).then(function (taken) {
+      if (!taken) return s;
+      if ((tries || 0) > 5) throw new Error('slug');
+      return uniqueSlug((tries || 0) + 1);
+    });
+  }
+
+  function insertInvitation() {
+    return uniqueSlug().then(function (slug) {
+      var d = state.draft;
+      d.slug = slug;
+      d.isPublished = false;
+      return rest('invitations?select=id,slug,reference_code,plan_tier,payment_status,requested_plan_tier', {
+        method: 'POST', prefer: 'return=representation',
+        body: { slug: slug, owner_user_id: session.user && session.user.id, draft_json: d,
+          payment_status: 'pending', requested_plan_tier: state.plan }
+      });
+    }).then(function (rows) {
+      var row = rows && rows[0];
+      if (!row) throw new Error('insert');
+      state.invitation = { id: row.id, slug: row.slug, ref: row.reference_code, tier: row.requested_plan_tier || state.plan };
+    });
+  }
+
+  function updateInvitation() {
+    var inv = state.invitation;
+    state.draft.slug = inv.slug;
+    return readInvitation(inv.id).then(function (row) {
+      var body = { draft_json: state.draft };
+      // الباقة المطلوبة تتغيّر بس قبل تأكيد الدفع.
+      if (awaiting(row) && row.requested_plan_tier !== state.plan) body.requested_plan_tier = state.plan;
+      if (!awaiting(row)) state.draft.isPublished = row.draft_json && row.draft_json.isPublished === true;
+      return rest('invitations?id=eq.' + encodeURIComponent(inv.id), { method: 'PATCH', body: body, prefer: 'return=minimal' })
+        .catch(function (e) {
+          // لو السيرفر رفض تغيير الباقة، نحفظ التصميم بس.
+          if (body.requested_plan_tier) {
+            return rest('invitations?id=eq.' + encodeURIComponent(inv.id), { method: 'PATCH', body: { draft_json: state.draft }, prefer: 'return=minimal' });
+          }
+          throw e;
+        });
+    });
+  }
+
+  function readInvitation(id) {
+    return rest('invitations?select=id,slug,reference_code,plan_tier,payment_status,requested_plan_tier,draft_json&id=eq.' + encodeURIComponent(id))
+      .then(function (rows) { if (!rows || !rows[0]) { var e = new Error('missing'); e.status = 404; throw e; } return rows[0]; });
+  }
+  function awaiting(row) { return row.payment_status === 'pending' && (row.plan_tier || 'free') === 'free'; }
+
+  // ---------------------------------------------------------------- الدفع
+  var pollTimer = null;
+  function enterPay() {
+    var inv = state.invitation;
+    if (!inv) { show(state.draft ? 'details' : 'intro', { noHistory: true }); return; }
+    var p = plan(inv.tier || state.plan);
+    $('refCode').textContent = inv.ref || '—';
+    $('paySum').innerHTML = '<span>باقة <b>' + esc(p.name) + '</b></span><strong>' + fmt(p.price) + ' ﷼</strong>';
+    var title = (state.draft && state.draft.titleText) || '';
+    $('waPay').href = waLink('السلام عليكم، أبي أدفع دعوتي في عزّامة.\nالرقم المرجعي: ' + (inv.ref || '') +
+      '\nالباقة: ' + p.name + ' (' + fmt(p.price) + ' ريال)' + (title ? '\nالدعوة: ' + title : ''));
+    $('waitText').textContent = 'بانتظار تأكيد الدفع... الصفحة تتحدّث لحالها.';
+    startPolling();
+  }
+
+  function startPolling() {
+    stopPolling();
+    checkOpen();
+    pollTimer = setInterval(checkOpen, POLL_MS);
+  }
+  function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+  document.addEventListener('visibilitychange', function () {
+    if (current !== 'pay') return;
+    if (document.hidden) stopPolling(); else startPolling();
+  });
+
+  var checking = false;
+  function checkOpen(manual) {
+    if (checking || !state.invitation) return;
+    if (!session) { stopPolling(); openAuth(startPolling, 'سجّل دخولك عشان نتابع دعوتك.'); return; }
+    checking = true;
+    readInvitation(state.invitation.id).then(function (row) {
+      if (awaiting(row)) {
+        if (manual) toast('لسه ما تأكد الدفع');
+        return;
+      }
+      stopPolling();
+      $('waitText').textContent = 'تأكد الدفع! نجهّز صفحة ضيوفك...';
+      return finalize(row);
+    }).catch(function (e) {
+      if (e && e.status === 404) { stopPolling(); $('waitText').textContent = 'ما لقينا الدعوة. ممكن انحذفت.'; }
+      else if (manual) toast('تعذّر التحقق، حاول مرة ثانية');
+    }).then(function () { checking = false; });
+  }
+
+  // الدعوة انفتحت: نولّد صفحة الضيوف بحدود الباقة الفعلية من السيرفر ونرفعها.
+  function finalize(row) {
+    var d = row.draft_json || state.draft;
+    d.slug = row.slug;
+    d.isPublished = true;
+    var tier = row.plan_tier;
+    return rest('plan_limits?select=*&tier=eq.' + encodeURIComponent(tier)).then(function (rows) {
+      var limits = (rows && rows[0]) || LIMITS[tier] || LIMITS.standard;
+      return generatorReady().then(function (g) {
+        g.setFontBase('/q/fonts/');
+        return g.generate(JSON.stringify(d), JSON.stringify(limits), { preview: false });
+      });
+    }).then(function (html) {
+      return token().then(function (t) {
+        return fetch(SB_URL + '/storage/v1/object/invitations-html/' + encodeURIComponent(row.slug) + '.html', {
+          method: 'POST',
+          headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'text/html; charset=utf-8', 'x-upsert': 'true' },
+          body: new Blob([html], { type: 'text/html; charset=utf-8' })
+        });
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('page ' + r.status);
+      return rest('invitations?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: { draft_json: d }, prefer: 'return=minimal' });
+    }).then(function () {
+      state.draft = d;
+      state.invitation.tier = tier;
+      state.invitation.live = true;
+      save();
+      showDone(row.slug);
+    }).catch(function () {
+      $('waitText').textContent = 'تأكد الدفع، بس تعذّر نشر الصفحة. اضغط "تحقق الحين" لنحاول مرة ثانية.';
+    });
+  }
+
+  function showDone(slug) {
+    var url = GUEST_BASE + slug;
+    $('guestLink').href = url;
+    $('guestLink').textContent = url.replace(/^https:\/\//, '');
+    $('shareWa').href = 'https://wa.me/?text=' + encodeURIComponent('دعوتكم: ' + url);
+    show('done');
+  }
+
+  function copy(text, okMsg) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast(okMsg); }, function () {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast(okMsg); } catch (e) {}
+      ta.remove();
+    });
+  }
+
+  // ---------------------------------------------------------------- دعواتي
+  function loadMine() {
+    var box = $('mineList');
+    if (!session) { box.innerHTML = '<div class="empty">سجّل دخولك عشان تشوف دعواتك.</div>'; openAuth(loadMine); return; }
+    box.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+    rest('invitations?select=id,slug,reference_code,plan_tier,payment_status,requested_plan_tier,draft_json&order=created_at.desc&limit=30')
+      .then(function (rows) {
+        rows = rows || [];
+        if (!rows.length) { box.innerHTML = '<div class="empty">ما عندك دعوات للحين. <button type="button" class="link-btn" data-go="q-occasion">ابدأ دعوتك</button></div>'; return; }
+        box.innerHTML = rows.map(function (r) {
+          var d = r.draft_json || {};
+          var live = !awaiting(r) && d.isPublished === true;
+          var st = awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">جاهزة للنشر</span>';
+          var act = live
+            ? '<a class="btn ghost small" target="_blank" rel="noopener" href="' + esc(GUEST_BASE + r.slug) + '">افتح</a>'
+            : '<button type="button" class="btn primary small" data-resume="' + esc(r.id) + '">' + (awaiting(r) ? 'الدفع' : 'انشر الحين') + '</button>';
+          return '<div class="mine-row"><b>' + esc(d.titleText || 'دعوة') + '</b>' + st +
+            '<span class="sp">' + act + '</span></div>';
+        }).join('');
+        box._rows = rows;
+      }).catch(function () { box.innerHTML = '<div class="empty">تعذّر تحميل دعواتك، حاول مرة ثانية.</div>'; });
+  }
+
+  function resume(id) {
+    var rows = $('mineList')._rows || [];
+    var r = rows.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    state.invitation = { id: r.id, slug: r.slug, ref: r.reference_code, tier: awaiting(r) ? r.requested_plan_tier : r.plan_tier };
+    state.draft = r.draft_json;
+    state.plan = state.invitation.tier || state.plan;
+    save();
+    show('pay');
+  }
+
+  // ---------------------------------------------------------------- التشغيل
+  function bind() {
+    buildDecks();
+    var r = $('guestsRange');
+    r.addEventListener('input', function () { state.guestsIdx = +r.value; state.planTouched = false; renderGuests(true); save(); });
+    renderGuests(false);
+
+    $('plans').addEventListener('click', function (e) {
+      var card = e.target.closest('.plan');
+      if (card) pickPlan(card.getAttribute('data-tier'));
+    });
+    $('plans').addEventListener('scroll', function () {
+      var wrap = $('plans');
+      if (wrap.scrollWidth <= wrap.clientWidth + 4) return;
+      var mid = wrap.getBoundingClientRect().left + wrap.clientWidth / 2, best = 0, bestD = 1e9;
+      qsa('.plan', wrap).forEach(function (c, i) {
+        var b = c.getBoundingClientRect(), dd = Math.abs(b.left + b.width / 2 - mid);
+        if (dd < bestD) { bestD = dd; best = i; }
+      });
+      qsa('span', $('plansDots')).forEach(function (s, i) { s.classList.toggle('on', i === best); });
+    }, { passive: true });
+
+    $('tplFilter').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-cat]'); if (!b) return;
+      tplFilter = b.getAttribute('data-cat');
+      renderTemplates();
+    });
+    $('tplGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('.tcard[data-id]'); if (b) chooseTemplate(b.getAttribute('data-id'));
+    });
+
+    $('form').addEventListener('input', onFormInput);
+    $('form').addEventListener('submit', function (e) { e.preventDefault(); });
+    $('coverFile').addEventListener('change', onCover);
+    $('publishBtn').addEventListener('click', publish);
+
+    $('copyRef').addEventListener('click', function () { if (state.invitation) copy(state.invitation.ref || '', 'نسخنا الرقم المرجعي'); });
+    $('copyLink').addEventListener('click', function () { copy($('guestLink').href, 'نسخنا الرابط'); });
+    $('checkNow').addEventListener('click', function () { checkOpen(true); });
+    $('editAgain').addEventListener('click', function () {
+      stopPolling();
+      if (!state.templateId && state.draft) state.templateId = state.draft.baseTemplateId || 'saved';
+      show('details');
+    });
+    $('newInvite').addEventListener('click', function () {
+      var keepOcc = state.occasion;
+      state = freshState();
+      state.occasion = keepOcc;
+      save();
+      fillDecksFromState();
+      show('q-occasion');
+    });
+    $('mineBtn').addEventListener('click', function () { show('mine'); });
+    $('mineList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-resume]'); if (b) resume(b.getAttribute('data-resume'));
+    });
+
+    $('loginBtn').addEventListener('click', function () { openAuth(null); });
+    $('logoutBtn').addEventListener('click', function () {
+      var t = session && session.access_token;
+      if (t) fetch(SB_URL + '/auth/v1/logout', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t } }).catch(function () {});
+      setSession(null);
+      toast('سجّلت خروجك');
+      if (current === 'mine' || current === 'pay') show('intro');
+    });
+    $('authClose').addEventListener('click', closeAuth);
+    $('authModal').addEventListener('click', function (e) { if (e.target === $('authModal')) closeAuth(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('authModal').hidden) closeAuth(); });
+    $('authSwitch').addEventListener('click', function () { setAuthMode(authMode === 'in' ? 'up' : 'in'); $('authError').hidden = true; });
+    $('googleBtn').addEventListener('click', function () {
+      if (afterAuth) state.pendingPublish = state.pendingPublish || current === 'details';
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+      location.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + '/q/');
+    });
+    $('authForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = e.target, email = f.elements.email.value.trim(), pw = f.elements.password.value;
+      var errBox = $('authError');
+      if (!/^\S+@\S+\.\S+$/.test(email)) { errBox.textContent = 'اكتب بريد صحيح'; errBox.hidden = false; return; }
+      if (pw.length < 6) { errBox.textContent = 'كلمة المرور 6 أحرف أو أكثر'; errBox.hidden = false; return; }
+      var btn = $('authSubmit');
+      btn.disabled = true;
+      var call = authMode === 'in'
+        ? authFetch('token?grant_type=password', { email: email, password: pw })
+        : authFetch('signup', { email: email, password: pw });
+      call.then(function (d) {
+        if (d.access_token) { setSession(sessionFrom(d)); authDone(); return; }
+        // التسجيل يحتاج تأكيد البريد أول.
+        setAuthMode('in');
+        errBox.textContent = 'أرسلنا لك رسالة تأكيد على بريدك. أكّده ثم سجّل دخولك هنا.';
+        errBox.hidden = false;
+      }, function (err) {
+        errBox.textContent = authMessage(err);
+        errBox.hidden = false;
+      }).then(function () { btn.disabled = false; });
+    });
+
+    $('resumeBtn').addEventListener('click', function () {
+      var s = state.screen;
+      show(s && s !== 'intro' && s !== 'done' ? s : (state.draft ? 'details' : 'q-occasion'));
+    });
+  }
+
+  function fillDecksFromState() {
+    setChecked('deckOccasion', state.occasion);
+    setChecked('deckGate', state.gate);
+    qsa('.opt', $('deckExtras')).forEach(function (b) { b.setAttribute('aria-checked', state.extras.indexOf(b.getAttribute('data-id')) >= 0); });
+    $('occNext').disabled = !state.occasion;
+    renderGuests(false);
+  }
+
+  function start() {
+    bind();
+    renderAccount();
+    $('resumeBtn').hidden = !(state.occasion || state.draft) || state.screen === 'done';
+    readOAuthReturn().then(function (back) {
+      var params = new URLSearchParams(location.search);
+      var wanted = (location.hash || '').slice(1);
+      var target = 'intro';
+      if (back && state.pendingPublish && state.draft) {
+        target = 'details';
+      } else if (SCREENS_ORDER.indexOf(wanted) >= 0) {
+        target = wanted;
+      } else if (params.get('plan') && PLANS.some(function (p) { return p.tier === params.get('plan'); })) {
+        state.plan = params.get('plan');
+        state.planTouched = true;
+        if (params.get('plan') === 'professional') state.gate = 'yes';
+        fillDecksFromState();
+      }
+      if (target === 'details' && !state.draft) target = 'templates';
+      if ((target === 'pay' || target === 'done') && !state.invitation) target = 'intro';
+      if (target === 'done') target = 'pay';
+      try { history.replaceState({ s: target }, '', '#' + target); } catch (e) {}
+      show(target, { noHistory: true });
+      if (back) {
+        toast('أهلاً فيك');
+        if (state.pendingPublish && state.draft) setTimeout(publish, 400);
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

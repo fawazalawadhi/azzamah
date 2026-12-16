@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دعوتك السريعة | عزّامة</title>
+<meta name="description" content="صمّم دعوتك الإلكترونية من الموقع خلال دقائق: جاوب على كم سؤال، اختر قالب، اكتب البيانات، وشوف دعوتك قبل الدفع.">
+<meta name="theme-color" content="#2E0B22">
+<link rel="icon" href="/brand/azzamah-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/images/azzamah-icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="q.css">
+</head>
+<body>
+<!--
+  الدعوة السريعة من الموقع (بدون فلاتر).
+  كل التصميم والمعاينة يصيرون داخل المتصفح فقط: ما ينرفع أي شي للسيرفر
+  قبل ما يسجّل العميل دخوله ويضغط "انشر". المعاينة مختومة بـ
+  "معاينة من موقع عزامة"، والدعوة ما تنفتح للضيوف إلا بعد ما الأدمن يأكد
+  الدفع ويفتحها (security-fix/phase11 و phase12).
+  مولّد صفحة الدعوة نفسه هو نفس مولّد التطبيق، مبني لـ JavaScript في
+  azzamah-generator.js (tool/build_web_generator.sh).
+-->
+
+<header class="bar" id="bar">
+  <div class="bar-in">
+    <a class="logo" href="/" aria-label="عزّامة، الصفحة الرئيسية">عزّامة</a>
+    <ol class="steps" id="steps" aria-label="مراحل الدعوة">
+      <li data-step="questions"><span class="n">1</span><span class="t">أسئلة</span></li>
+      <li data-step="plan"><span class="n">2</span><span class="t">الباقة</span></li>
+      <li data-step="templates"><span class="n">3</span><span class="t">القالب</span></li>
+      <li data-step="details"><span class="n">4</span><span class="t">البيانات</span></li>
+      <li data-step="pay"><span class="n">5</span><span class="t">الدفع والنشر</span></li>
+    </ol>
+    <div class="acct">
+      <button type="button" class="chip-btn" id="mineBtn" hidden>دعواتي</button>
+      <button type="button" class="chip-btn gold" id="loginBtn">تسجيل الدخول</button>
+      <button type="button" class="chip-btn" id="logoutBtn" hidden>خروج</button>
+    </div>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- ================= البداية ================= -->
+  <section class="screen intro" data-screen="intro">
+    <div class="intro-glow" aria-hidden="true"></div>
+    <svg class="intro-arcs" viewBox="0 0 600 600" aria-hidden="true">
+      <circle cx="300" cy="300" r="290"/><circle cx="300" cy="300" r="240"/><circle cx="300" cy="300" r="190"/>
+    </svg>
+    <div class="wrap intro-grid">
+      <div class="intro-copy">
+        <span class="eyebrow">بدون تحميل تطبيق</span>
+        <h1>دعوتك الإلكترونية<br><em>جاهزة من الموقع</em></h1>
+        <p>جاوب على أربعة أسئلة، اختر قالبك، اكتب الأسماء والموعد، وشوف دعوتك كاملة قبل ما تدفع.</p>
+        <div class="intro-actions">
+          <button type="button" class="btn gold big" data-go="q-occasion">ابدأ دعوتك</button>
+          <button type="button" class="btn ghost big" id="resumeBtn" hidden>كمّل من حيث وقفت</button>
+        </div>
+        <ul class="intro-points">
+          <li><span class="dot"></span>المعاينة ببلاش، والدفع بس لما تبي تنشر</li>
+          <li><span class="dot"></span>تدفع بالتحويل وترسل الرقم المرجعي على واتساب</li>
+          <li><span class="dot"></span>نفس جودة دعوات التطبيق بالضبط</li>
+        </ul>
+      </div>
+      <div class="intro-phone" aria-hidden="true">
+        <div class="phone">
+          <div class="phone-card">
+            <span class="line"></span>
+            <span class="small">يتشرّف آل فلان بدعوتكم</span>
+            <span class="names">محمد وفاطمة</span>
+            <span class="small">الجمعة 12 فبراير 2027</span>
+            <span class="small">قاعة الياسمين</span>
+            <span class="fake-btn">تأكيد الحضور</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= الأسئلة ================= -->
+  <section class="screen q" data-screen="q-occasion" data-step="questions">
+    <div class="wrap">
+      <div class="q-head">
+        <span class="q-count">سؤال 1 من 4</span>
+        <h2>وش مناسبتك؟</h2>
+        <p>اختر نوع المناسبة، ونعرض لك القوالب اللي تناسبها.</p>
+      </div>
+      <div class="deck" id="deckOccasion" role="radiogroup" aria-label="نوع المناسبة"></div>
+      <div class="deck-foot">
+        <span class="hint">اسحب يمين ويسار، أو استخدم الأسهم</span>
+        <div class="arrows">
+          <button type="button" class="arrow" data-deck="deckOccasion" data-dir="prev" aria-label="السابق"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button type="button" class="arrow" data-deck="deckOccasion" data-dir="next" aria-label="التالي"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+        </div>
+      </div>
+      <div class="q-nav">
+        <button type="button" class="btn ghost" data-go="intro">رجوع</button>
+        <button type="button" class="btn primary" data-go="q-guests" id="occNext" disabled>التالي</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen q" data-screen="q-guests" data-step="questions">
+    <div class="wrap">
+      <div class="q-head">
+        <span class="q-count">سؤال 2 من 4</span>
+        <h2>كم ضيف تتوقع يأكد حضوره؟</h2>
+        <p>حرّك المؤشر. تقدر تغيّره بعدين.</p>
+      </div>
+      <div class="slider-card">
+        <div class="big-num"><output id="guestsOut">50</output><span>ضيف</span></div>
+        <input type="range" id="guestsRange" class="rng" min="0" max="7" step="1" value="1" aria-label="عدد الضيوف">
+        <div class="rng-scale" aria-hidden="true"><span>25</span><span>50</span><span>100</span><span>150</span><span>200</span><span>250</span><span>300</span><span>+300</span></div>
+        <div class="pill-note" id="guestsNote"></div>
+      </div>
+      <div class="q-nav">
+        <button type="button" class="btn ghost" data-go="q-occasion">رجوع</button>
+        <button type="button" class="btn primary" data-go="q-gate">التالي</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen q" data-screen="q-gate" data-step="questions">
+    <div class="wrap">
+      <div class="q-head">
+        <span class="q-count">سؤال 3 من 4</span>
+        <h2>تبي تذاكر دخول وحارس عند الباب؟</h2>
+        <p>كل ضيف ياخذ تذكرة باركود، والحارس يمسحها من جواله عند الدخول.</p>
+      </div>
+      <div class="deck two" id="deckGate" role="radiogroup" aria-label="تذاكر الدخول"></div>
+      <div class="q-nav">
+        <button type="button" class="btn ghost" data-go="q-guests">رجوع</button>
+        <button type="button" class="btn primary" data-go="q-extras">التالي</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen q" data-screen="q-extras" data-step="questions">
+    <div class="wrap">
+      <div class="q-head">
+        <span class="q-count">سؤال 4 من 4</span>
+        <h2>وش تبي يكون في دعوتك؟</h2>
+        <p>اختر كل اللي يعجبك. نقترح لك الباقة اللي تشملها.</p>
+      </div>
+      <div class="deck" id="deckExtras" role="group" aria-label="الإضافات"></div>
+      <div class="deck-foot">
+        <span class="hint">اسحب يمين ويسار، أو استخدم الأسهم</span>
+        <div class="arrows">
+          <button type="button" class="arrow" data-deck="deckExtras" data-dir="prev" aria-label="السابق"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button type="button" class="arrow" data-deck="deckExtras" data-dir="next" aria-label="التالي"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+        </div>
+      </div>
+      <div class="q-nav">
+        <button type="button" class="btn ghost" data-go="q-gate">رجوع</button>
+        <button type="button" class="btn primary" data-go="plan">شوف الباقة المناسبة</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= الباقة ================= -->
+  <section class="screen" data-screen="plan" data-step="plan">
+    <div class="wrap">
+      <div class="q-head center">
+        <span class="q-count" id="planWhy">اخترنا لك الباقة اللي تناسب إجاباتك</span>
+        <h2>اختر باقة دعوتك</h2>
+        <p>تقدر تختار باقة ثانية. الدفع بعد ما تشوف دعوتك جاهزة.</p>
+      </div>
+      <div class="plans" id="plans"></div>
+      <div class="plans-dots" id="plansDots" aria-hidden="true"></div>
+      <p class="plans-note" id="bigNote">حفلك أكثر من 300 ضيف؟ <a id="bigLink" target="_blank" rel="noopener">تواصل معنا</a> ونجهّز لك عرض خاص.</p>
+      <div class="q-nav">
+        <button type="button" class="btn ghost" data-go="q-extras">رجوع</button>
+        <button type="button" class="btn primary" data-go="templates">اختر القالب</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= القوالب ================= -->
+  <section class="screen" data-screen="templates" data-step="templates">
+    <div class="wrap">
+      <div class="q-head">
+        <h2>اختر قالب دعوتك</h2>
+        <p>كل القوالب تقدر تغيّر فيها الأسماء والموعد والمكان والصورة.</p>
+      </div>
+      <div class="filter" id="tplFilter" role="tablist" aria-label="تصنيف القوالب"></div>
+      <div class="tgrid" id="tplGrid" aria-live="polite"></div>
+      <div class="q-nav">
+        <button type="button" class="btn ghost" data-go="plan">رجوع</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= البيانات + المعاينة ================= -->
+  <section class="screen" data-screen="details" data-step="details">
+    <div class="wrap editor">
+      <form class="form" id="form" autocomplete="off" novalidate>
+        <div class="q-head">
+          <h2>بيانات الدعوة</h2>
+          <p>اكتب بياناتك وشوف التغيير مباشرة في المعاينة.</p>
+        </div>
+
+        <fieldset class="group">
+          <legend>الأسماء</legend>
+          <label class="field full"><span>العنوان الرئيسي (الأسماء)</span>
+            <input name="titleText" maxlength="80" placeholder="محمد وفاطمة"></label>
+          <label class="field full"><span>سطر الدعوة</span>
+            <textarea name="hostIntroText" rows="2" maxlength="300" placeholder="يتشرّف ... بدعوتكم لحضور حفل زفاف"></textarea></label>
+          <label class="field"><span>العائلة الأولى</span>
+            <input name="hostFamilyLine1" maxlength="80" placeholder="آل فلان"></label>
+          <label class="field"><span>العائلة الثانية</span>
+            <input name="hostFamilyLine2" maxlength="80" placeholder="آل فلان"></label>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend>الموعد والمكان</legend>
+          <label class="field"><span>التاريخ</span><input type="date" name="date"></label>
+          <label class="field"><span>الوقت</span><input type="time" name="time"></label>
+          <label class="field full"><span>اسم المكان</span>
+            <input name="locationText" maxlength="120" placeholder="قاعة الياسمين، صنعاء"></label>
+          <label class="field full"><span>رابط الموقع على الخريطة (اختياري)</span>
+            <input name="locationMapUrl" type="url" inputmode="url" dir="ltr" placeholder="https://maps.google.com/..."></label>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend>صورة الغلاف</legend>
+          <div class="cover full">
+            <div class="cover-thumb" id="coverThumb"><span>بدون صورة</span></div>
+            <div class="cover-side">
+              <p>صورة عمودية بجودة واضحة تعطي أجمل نتيجة. تبقى عندك بالجهاز لحد ما تنشر.</p>
+              <label class="btn ghost small file-btn">اختر صورة<input type="file" id="coverFile" accept="image/jpeg,image/png,image/webp"></label>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend>الختام والتواصل</legend>
+          <label class="field full"><span>أسماء الختام (اختياري)</span>
+            <input name="closingNamesText" maxlength="120" placeholder="والد العريس ... ووالد العروس ..."></label>
+          <label class="field full"><span>رقم واتساب للتواصل (اختياري)</span>
+            <input name="whatsappNumber" inputmode="tel" dir="ltr" maxlength="20" placeholder="967xxxxxxxxx"></label>
+        </fieldset>
+
+        <div class="form-error" id="formError" role="alert" hidden></div>
+
+        <div class="publish-box">
+          <div class="publish-plan" id="publishPlan"></div>
+          <button type="button" class="btn gold big" id="publishBtn">انشر الدعوة</button>
+          <p class="publish-hint">نطلب تسجيل الدخول هنا فقط. بعدها ترسل الرقم المرجعي على واتساب وتنفتح دعوتك بعد تأكيد الدفع.</p>
+        </div>
+        <div class="q-nav">
+          <button type="button" class="btn ghost" data-go="templates">تغيير القالب</button>
+        </div>
+      </form>
+
+      <aside class="preview-col">
+        <div class="preview-sticky">
+          <div class="device">
+            <div class="device-screen" id="previewBox">
+              <iframe id="pv0" title="معاينة الدعوة" sandbox="allow-scripts"></iframe>
+              <iframe id="pv1" title="معاينة الدعوة" sandbox="allow-scripts" class="off"></iframe>
+              <div class="stamp" aria-hidden="true"><span>معاينة من موقع عزامة</span></div>
+              <div class="pv-loading" id="pvLoading"><span class="spinner"></span>نجهّز المعاينة...</div>
+            </div>
+          </div>
+          <p class="preview-cap">هذي معاينة فقط. ما تنفتح للضيوف إلا بعد النشر وتأكيد الدفع.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= الدفع ================= -->
+  <section class="screen" data-screen="pay" data-step="pay">
+    <div class="wrap pay">
+      <div class="pay-card">
+        <span class="eyebrow dark">انحفظت دعوتك</span>
+        <h2>باقي خطوة الدفع</h2>
+        <p>حوّل قيمة الباقة، ثم أرسل لنا الرقم المرجعي على واتساب ونرسل لك طرق الدفع ونأكد التحويل. أول ما نأكد، تنفتح دعوتك هنا تلقائياً.</p>
+        <div class="ref">
+          <span class="ref-label">الرقم المرجعي</span>
+          <strong class="ref-code" id="refCode" dir="ltr">—</strong>
+          <button type="button" class="chip-btn" id="copyRef">نسخ</button>
+        </div>
+        <div class="pay-sum" id="paySum"></div>
+        <a class="btn whatsapp big" id="waPay" target="_blank" rel="noopener">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.4.7 4.6 1.9 6.5L4 29l7.7-1.9c1.3.6 2.8.9 4.3.9 6.6 0 12-5.4 12-12S22.6 3 16 3Zm0 21.8c-2 0-3.9-.6-5.4-1.5l-.4-.2-4.6 1.1 1.1-4.5-.2-.4A9.7 9.7 0 0 1 5.3 15C5.3 9.1 10.1 4.3 16 4.3S26.8 9.1 26.8 15 21.9 24.8 16 24.8Z"/></svg>
+          أرسل الرقم المرجعي على واتساب
+        </a>
+        <div class="wait" id="waitBox">
+          <span class="pulse"></span>
+          <span id="waitText">بانتظار تأكيد الدفع... الصفحة تتحدّث لحالها.</span>
+        </div>
+        <div class="pay-actions">
+          <button type="button" class="btn ghost" id="editAgain">رجوع للتعديل</button>
+          <button type="button" class="btn ghost" id="checkNow">تحقق الحين</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= تم ================= -->
+  <section class="screen done" data-screen="done" data-step="pay">
+    <div class="wrap pay">
+      <div class="pay-card done-card">
+        <div class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <h2>دعوتك منشورة</h2>
+        <p>شارك الرابط مع ضيوفك. الردود وقائمة الضيوف تتابعها من تطبيق عزّامة بنفس حسابك.</p>
+        <div class="ref">
+          <a class="ref-code link" id="guestLink" target="_blank" rel="noopener" dir="ltr">—</a>
+          <button type="button" class="chip-btn" id="copyLink">نسخ</button>
+        </div>
+        <div class="pay-actions">
+          <a class="btn whatsapp" id="shareWa" target="_blank" rel="noopener">شارك على واتساب</a>
+          <a class="btn ghost" href="/app/">افتح التطبيق</a>
+          <button type="button" class="btn ghost" id="newInvite">دعوة جديدة</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= دعواتي ================= -->
+  <section class="screen" data-screen="mine">
+    <div class="wrap">
+      <div class="q-head">
+        <h2>دعواتي</h2>
+        <p>الدعوات اللي حفظتها من حسابك. الإدارة الكاملة من تطبيق عزّامة.</p>
+      </div>
+      <div class="mine" id="mineList"></div>
+      <div class="q-nav">
+        <button type="button" class="btn ghost" data-go="intro">رجوع</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= تسجيل الدخول ================= -->
+<div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle" hidden>
+  <div class="modal-card">
+    <button type="button" class="modal-x" id="authClose" aria-label="إغلاق">×</button>
+    <h3 id="authTitle">سجّل دخولك</h3>
+    <p class="muted" id="authLead">بنفس حسابك في تطبيق عزّامة.</p>
+    <button type="button" class="btn google" id="googleBtn">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      المتابعة بحساب جوجل
+    </button>
+    <div class="or"><span>أو بالبريد</span></div>
+    <form id="authForm" novalidate>
+      <label class="field full"><span>البريد الإلكتروني</span><input type="email" name="email" dir="ltr" autocomplete="email" required></label>
+      <label class="field full"><span>كلمة المرور</span><input type="password" name="password" dir="ltr" autocomplete="current-password" minlength="6" required></label>
+      <div class="form-error" id="authError" role="alert" hidden></div>
+      <button type="submit" class="btn primary big" id="authSubmit">دخول</button>
+    </form>
+    <button type="button" class="link-btn" id="authSwitch">ما عندك حساب؟ أنشئ حساب جديد</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="azzamah-generator.js" defer></script>
+<script src="q.js" defer></script>
+</body>
+</html>
