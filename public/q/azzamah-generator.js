@@ -198,7 +198,7 @@ fq(){return new B.bR("No element")},
 cq:function cq(a){this.a=a},
 e4:function e4(){},
 bw:function bw(){},
-I:function I(){},
+J:function J(){},
 bS:function bS(a,b,c,d){var _=this
 _.a=a
 _.b=b
@@ -596,7 +596,7 @@ if(s===r.length)return r.apply(null,b)
 return r(b)},
 ha(a,b,c,d,e,f){var s=b?"m":"",r=c?"":"i",q=d?"u":"",p=e?"s":"",o=function(g,h){try{return new RegExp(g,h)}catch(n){return n}}(a,s+r+q+p+f)
 if(o instanceof RegExp)return o
-throw B.h(B.an("Illegal RegExp pattern ("+String(o)+")",a,null))},
+throw B.h(B.ao("Illegal RegExp pattern ("+String(o)+")",a,null))},
 lW(a,b,c){var s=a.indexOf(b,c)
 return s>=0},
 i4(a){if(a.indexOf("$",0)>=0)return a.replace(/\$/g,"$$$$")
@@ -729,7 +729,7 @@ hm(a){var s=a.w
 if(s===6||s===7)return B.hm(a.x)
 return s===11||s===12},
 jo(a){return a.as},
-ak(a){return B.ey(v.typeUniverse,a,!1)},
+al(a){return B.ey(v.typeUniverse,a,!1)},
 aV(a1,a2,a3,a4){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0=a2.w
 switch(a0){case 5:case 1:case 2:case 3:case 4:return a2
 case 6:s=a2.x
@@ -828,7 +828,7 @@ if(Array.isArray(a))return B.C(a)
 return B.aY(a)},
 aW(a){var s=a.r
 return s==null?a.r=new B.ex(a):s},
-al(a){return B.aW(B.ey(v.typeUniverse,a,!1))},
+am(a){return B.aW(B.ey(v.typeUniverse,a,!1))},
 kH(a){var s=this
 s.b=B.lf(s)
 return s.b(a)},
@@ -856,9 +856,9 @@ kG(a){var s=this,r=B.kA
 if(B.aZ(s))r=B.kh
 else if(s===t.K)r=B.bh
 else if(B.bp(s)){r=B.kC
-if(s===t.a3)r=B.aq
+if(s===t.a3)r=B.ak
 else if(s===t.aD)r=B.l
-else if(s===t.cG)r=B.K
+else if(s===t.cG)r=B.I
 else if(s===t.ae)r=B.P
 else if(s===t.I)r=B.hO
 else if(s===t.aQ)r=B.hP}else if(s===t.S)r=B.F
@@ -915,7 +915,7 @@ fL(a){return!0===a||!1===a},
 fI(a){if(!0===a)return!0
 if(!1===a)return!1
 throw B.O(B.ad(a,"bool"),new Error())},
-K(a){if(!0===a)return!0
+I(a){if(!0===a)return!0
 if(!1===a)return!1
 if(a==null)return a
 throw B.O(B.ad(a,"bool?"),new Error())},
@@ -927,7 +927,7 @@ throw B.O(B.ad(a,"double?"),new Error())},
 eV(a){return typeof a=="number"&&Math.floor(a)===a},
 F(a){if(typeof a=="number"&&Math.floor(a)===a)return a
 throw B.O(B.ad(a,"int"),new Error())},
-aq(a){if(typeof a=="number"&&Math.floor(a)===a)return a
+ak(a){if(typeof a=="number"&&Math.floor(a)===a)return a
 if(a==null)return a
 throw B.O(B.ad(a,"int?"),new Error())},
 kR(a){return typeof a=="number"},
@@ -1443,7 +1443,7 @@ B.jQ(0,a)},
 jQ(a,b){var s=new B.ev()
 s.bf(a,b)
 return s},
-d5(a){return new B.cP(new B.J($.E,a.h("J<0>")),a.h("cP<0>"))},
+d5(a){return new B.cP(new B.K($.E,a.h("K<0>")),a.h("cP<0>"))},
 d4(a,b){a.$2(0,null)
 b.b=!0
 return b.a},
@@ -1451,10 +1451,10 @@ bi(a,b){B.ki(a,b)},
 d3(a,b){b.al(a)},
 d2(a,b){b.am(B.bq(a),B.bo(a))},
 ki(a,b){var s,r,q=new B.eL(b),p=new B.eM(b)
-if(a instanceof B.J)a.aT(q,p,t.z)
+if(a instanceof B.K)a.aT(q,p,t.z)
 else{s=t.z
-if(a instanceof B.J)a.a5(q,p,s)
-else{r=new B.J($.E,t._)
+if(a instanceof B.K)a.a5(q,p,s)
+else{r=new B.K($.E,t._)
 r.a=8
 r.c=a
 r.aT(q,p,s)}}},
@@ -1520,7 +1520,7 @@ if((d&15)===8)new B.er(q,e,n).$0()
 else if(o){if((d&1)!==0)new B.eq(q,j).$0()}else if((d&2)!==0)new B.ep(e,q).$0()
 if(h!=null)$.E=h
 d=q.c
-if(d instanceof B.J){p=q.a.$ti
+if(d instanceof B.K){p=q.a.$ti
 p=p.h("au<2>").b(d)||!p.y[1].b(d)}else p=!1
 if(p){g=q.a.b
 if((d.a&24)!==0){f=r.a(g.c)
@@ -1602,7 +1602,7 @@ _.c=b
 _.d=c
 _.e=d
 _.$ti=e},
-J:function J(a,b){var _=this
+K:function K(a,b){var _=this
 _.a=0
 _.b=a
 _.c=null
@@ -1678,7 +1678,7 @@ ba:function ba(){},
 c0:function c0(){},
 l_(a,b){var s,r,q,p=null
 try{p=JSON.parse(a)}catch(r){s=B.bq(r)
-q=B.an(String(s),null,null)
+q=B.ao(String(s),null,null)
 throw B.h(q)}q=B.eQ(p)
 return q},
 eQ(a){var s
@@ -1770,7 +1770,7 @@ eF:function eF(a){this.b=0
 this.c=a},
 cb(a){var s=B.jj(a,null)
 if(s!=null)return s
-throw B.h(B.an(a,null,null))},
+throw B.h(B.ao(a,null,null))},
 iX(a,b){a=B.O(a,new Error())
 if(a==null)a=B.bh(a)
 a.stack=b.k(0)
@@ -1864,8 +1864,8 @@ q.toString
 e=B.cb(q)
 if(11>=r.length)return B.a(r,11)
 l-=f*(s.$1(r[11])+60*e)}}d=B.iU(p,o,n,m,l,k,i,j%1000,h)
-if(d==null)throw B.h(B.an("Time out of range",a,null))
-return d}else throw B.h(B.an("Invalid date format",a,null))},
+if(d==null)throw B.h(B.ao("Time out of range",a,null))
+return d}else throw B.h(B.ao("Invalid date format",a,null))},
 h4(a){var s=Math.abs(a),r=a<0?"-":""
 if(s>=1000)return""+a
 if(s>=100)return r+"0"+s
@@ -1900,7 +1900,7 @@ bc(a){return new B.bT(a)},
 hr(a){return new B.cJ(a)},
 e5(a){return new B.bR(a)},
 ab(a){return new B.cg(a)},
-an(a,b,c){return new B.at(a,b,c)},
+ao(a,b,c){return new B.at(a,b,c)},
 j9(a,b,c){var s,r
 if(B.fS(a)){if(b==="("&&c===")")return"(...)"
 return b+"..."+c}s=B.k([],t.s)
@@ -1951,7 +1951,7 @@ jf(a,b){var s=A.m.gA(a)
 b=A.m.gA(b)
 b=B.jv(B.hp(B.hp($.iz(),s),b))
 return b},
-cL(a,b,c){throw B.h(B.an("Illegal IPv4 address, "+a,b,c))},
+cL(a,b,c){throw B.h(B.ao("Illegal IPv4 address, "+a,b,c))},
 jz(a,b,c,d,e){var s,r,q,p,o,n,m,l,k,j="invalid character"
 for(s=a.length,r=b,q=r,p=0,o=0;;){if(q>=c)n=0
 else{if(!(q<s))return B.a(a,q)
@@ -1972,7 +1972,7 @@ continue}break}if(q===c){if(l===4)return
 break}B.cL(j,a,q)
 p=l}B.cL("IPv4 address should contain exactly 4 parts",a,q)},
 ht(a,b,c){var s
-if(b===c)throw B.h(B.an("Empty IP address",a,b))
+if(b===c)throw B.h(B.ao("Empty IP address",a,b))
 if(!(b<a.length))return B.a(a,b)
 if(a.charCodeAt(b)===118){s=B.jA(a,b,c)
 if(s!=null)throw B.h(s)
@@ -2047,7 +2047,7 @@ A.j8.bN(s,b,a,0)}}return s},
 hE(a){if(a==="http")return 80
 if(a==="https")return 443
 return 0},
-c6(a,b,c){throw B.h(B.an(c,a,b))},
+c6(a,b,c){throw B.h(B.ao(c,a,b))},
 k4(a,a0,a1,a2){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e=null,d=a0.length,c="",b=e
 if(d!==0){r=0
 for(;;){if(!(r<d)){s=0
@@ -2056,12 +2056,12 @@ s=r+1
 break}++r}if(s<d&&a0.charCodeAt(s)===91){for(q=s,p=-1;q<d;++q){o=a0.charCodeAt(q)
 if(o===37&&p<0){n=A.a.V(a0,"25",q+1)?q+2:q
 p=q
-q=n}else if(o===93)break}if(q===d)throw B.h(B.an("Invalid IPv6 host entry.",a0,s))
+q=n}else if(o===93)break}if(q===d)throw B.h(B.ao("Invalid IPv6 host entry.",a0,s))
 m=p<0?q:p
 B.ht(a0,s+1,m);++q
 if(q!==d){if(!(q<d))return B.a(a0,q)
 m=a0.charCodeAt(q)!==58}else m=!1
-if(m)throw B.h(B.an("Invalid end of authority",a0,q))}else q=s
+if(m)throw B.h(B.ao("Invalid end of authority",a0,q))}else q=s
 for(;q<d;++q)if(a0.charCodeAt(q)===58){l=A.a.O(a0,q+1)
 b=l.length!==0?B.cb(l):e
 break}k=A.a.m(a0,s,q)}else k=e
@@ -2418,7 +2418,7 @@ A.d.Y(s,b)
 r=a.bind.apply(a,s)
 String(r)
 return c.a(new r())},
-ic(a,b){var s=new B.J($.E,b.h("J<0>")),r=new B.bV(s,b.h("bV<0>"))
+ic(a,b){var s=new B.K($.E,b.h("K<0>")),r=new B.bV(s,b.h("bV<0>"))
 a.then(B.bn(new B.fh(r,b),1),B.bn(new B.fi(r),1))
 return s},
 fh:function fh(a,b){this.a=a
@@ -2437,7 +2437,7 @@ dA:function dA(){},
 j8(a){var s,r,q,p
 if(a==null)s=null
 else{r=J.b1(a,new B.dJ(),t.V)
-s=B.a4(r,r.$ti.h("I.E"))}if(s==null||s.length===0)return B.hn()
+s=B.a4(r,r.$ti.h("J.E"))}if(s==null||s.length===0)return B.hn()
 for(r=B.hn(),q=0;q<7;++q){p=r[q]
 if(!A.d.bD(s,new B.dK(p)))A.d.j(s,p)}return s},
 j7(e5){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,d0,d1,d2,d3,d4,d5,d6,d7,d8,d9,e0,e1=null,e2="eventDate",e3="Tajawal",e4=B.l(e5.i(0,"titleText"))
@@ -2497,48 +2497,48 @@ a7=t.O
 a8=a7.a(e5.i(0,"programItems"))
 if(a8==null)a8=e1
 else{a8=J.b1(a8,new B.dC(),t.B)
-a8=B.a4(a8,a8.$ti.h("I.E"))}if(a8==null)a8=B.k([],t.G)
+a8=B.a4(a8,a8.$ti.h("J.E"))}if(a8==null)a8=B.k([],t.G)
 a9=a7.a(e5.i(0,"rulesList"))
 if(a9==null)a9=e1
 else{a9=J.b1(a9,new B.dD(),t.N)
-a9=B.a4(a9,a9.$ti.h("I.E"))}if(a9==null)a9=B.k([],t.s)
+a9=B.a4(a9,a9.$ti.h("J.E"))}if(a9==null)a9=B.k([],t.s)
 b0=B.l(e5.i(0,"slideshowCaptionText"))
 if(b0==null)b0=""
 b1=a7.a(e5.i(0,"slideshowImagePaths"))
 if(b1==null)b1=e1
 else{b1=J.b1(b1,new B.dE(),t.N)
-b1=B.a4(b1,b1.$ti.h("I.E"))}if(b1==null)b1=B.k([],t.s)
+b1=B.a4(b1,b1.$ti.h("J.E"))}if(b1==null)b1=B.k([],t.s)
 b2=a7.a(e5.i(0,"galleryImagePaths"))
 if(b2==null)b2=e1
 else{b2=J.b1(b2,new B.dF(),t.N)
-b2=B.a4(b2,b2.$ti.h("I.E"))}if(b2==null)b2=B.k([],t.s)
+b2=B.a4(b2,b2.$ti.h("J.E"))}if(b2==null)b2=B.k([],t.s)
 b3=B.l(e5.i(0,"galleryLayout"))
 b3=B.j3(b3==null?"sideBySide":b3)
-b4=B.K(e5.i(0,"galleryLayoutChosen"))
+b4=B.I(e5.i(0,"galleryLayoutChosen"))
 b5=B.l(e5.i(0,"giftAccountsText"))
 b6=B.l(e5.i(0,"whatsappNumber"))
-b7=B.K(e5.i(0,"rsvpAllowGuestCount"))
+b7=B.I(e5.i(0,"rsvpAllowGuestCount"))
 b8=B.l(e5.i(0,"rsvpNote"))
-b9=B.K(e5.i(0,"rsvpAllowWish"))
+b9=B.I(e5.i(0,"rsvpAllowWish"))
 c0=B.l(e5.i(0,"backgroundAudioPath"))
-c1=B.K(e5.i(0,"backgroundAudioEnabled"))
-c2=B.K(e5.i(0,"fallingAnimationEnabled"))
+c1=B.I(e5.i(0,"backgroundAudioEnabled"))
+c2=B.I(e5.i(0,"fallingAnimationEnabled"))
 c3=a7.a(e5.i(0,"fallingParticles"))
 if(c3==null)c3=e1
 else{c3=J.b1(c3,new B.dG(),t.N)
-c3=B.a4(c3,c3.$ti.h("I.E"))}if(c3==null)c3=B.k([],t.s)
+c3=B.a4(c3,c3.$ti.h("J.E"))}if(c3==null)c3=B.k([],t.s)
 c4=B.l(e5.i(0,"fallingParticleImagePath"))
-c5=B.aq(e5.i(0,"fallingAnimationDurationSeconds"))
+c5=B.ak(e5.i(0,"fallingAnimationDurationSeconds"))
 if(c5==null)c5=8
 c6=B.F(e5.i(0,"primaryColorValue"))
 c7=B.F(e5.i(0,"secondaryColorValue"))
-c8=B.K(e5.i(0,"secondaryColorChosen"))
+c8=B.I(e5.i(0,"secondaryColorChosen"))
 c9=B.F(e5.i(0,"backgroundColorValue"))
-d0=B.aq(e5.i(0,"textColorValue"))
+d0=B.ak(e5.i(0,"textColorValue"))
 if(d0==null)d0=4281150765
-d1=B.aq(e5.i(0,"mutedTextColorValue"))
+d1=B.ak(e5.i(0,"mutedTextColorValue"))
 if(d1==null)d1=4285887861
-d2=B.K(e5.i(0,"showPdfButton"))
+d2=B.I(e5.i(0,"showPdfButton"))
 d3=B.l(e5.i(0,"namesFontFamily"))
 if(d3==null)d3=e3
 d4=B.l(e5.i(0,"titlesFontFamily"))
@@ -2549,7 +2549,7 @@ d6=B.j8(a7.a(e5.i(0,"sections")))
 a7=a7.a(e5.i(0,"overlayElements"))
 if(a7==null)a7=e1
 else{a7=J.b1(a7,new B.dH(),t.a)
-a7=B.a4(a7,a7.$ti.h("I.E"))}if(a7==null)a7=B.k([],t.bd)
+a7=B.a4(a7,a7.$ti.h("J.E"))}if(a7==null)a7=B.k([],t.bd)
 d7=t.a5.a(e5.i(0,"sectionBackgroundImage"))
 if(d7==null)d7=e1
 else{d8=t.N
@@ -2557,7 +2557,7 @@ d8=d7.b8(0,new B.dI(),d8,d8)
 d7=d8}if(d7==null){d7=t.N
 d7=B.bF(d7,d7)}d8=B.l(e5.i(0,"baseTemplateId"))
 d9=B.l(e5.i(0,"slug"))
-e0=B.K(e5.i(0,"isPublished"))
+e0=B.I(e5.i(0,"isPublished"))
 return new B.dB(e4,s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5,a6,a8,a9,b0,b1,b2,b3,b4===!0,b5,b6,b7!==!1,b8,b9===!0,c0,c1===!0,c2===!0,c3,c4,c5,c6,c7,c8===!0,c9,d0,d1,d2!==!1,d3,d4,d5,d6,a7,d7,d8,d9,e0===!0)},
 dB:function dB(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,d0,d1,d2,d3,d4,d5,d6,d7,d8,d9,e0,e1){var _=this
 _.a=a
@@ -2649,13 +2649,13 @@ if(s==null)s="Tajawal"
 r=B.P(a2.i(0,"fontSize"))
 if(r==null)r=b
 if(r==null)r=22
-q=B.aq(a2.i(0,"colorValue"))
+q=B.ak(a2.i(0,"colorValue"))
 if(q==null)q=4294967295
 p=B.l(a2.i(0,"imagePath"))
-o=B.K(a2.i(0,"flipVertical"))
-n=B.K(a2.i(0,"flipHorizontal"))
-m=B.K(a2.i(0,"shadowEnabled"))
-l=B.aq(a2.i(0,"shadowColorValue"))
+o=B.I(a2.i(0,"flipVertical"))
+n=B.I(a2.i(0,"flipHorizontal"))
+m=B.I(a2.i(0,"shadowEnabled"))
+l=B.ak(a2.i(0,"shadowColorValue"))
 if(l==null)l=2566914048
 k=B.P(a2.i(0,"shadowBlur"))
 if(k==null)k=b
@@ -2713,163 +2713,162 @@ _.cy=a0},
 dW:function dW(a){this.a=a},
 dX:function dX(){},
 dY:function dY(a,b,c,d,e,f,g,h){var _=this
-_.f=a
-_.r=b
-_.w=c
-_.x=d
-_.y=e
-_.z=f
-_.Q=g
-_.as=h},
+_.r=a
+_.w=b
+_.y=c
+_.z=d
+_.Q=e
+_.as=f
+_.at=g
+_.ay=h},
 ax:function ax(a,b,c){this.a=a
 this.b=b
 this.c=c},
-f9(j4,j5,j6,j7,j8){var s=0,r=B.d5(t.N),q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,d0,d1,d2,d3,d4,d5,d6,d7,d8,d9,e0,e1,e2,e3,e4,e5,e6,e7,e8,e9,f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,h0,h1,h2,h3,h4,h5,h6,h7,h8,h9,i0,i1,i2,i3,i4,i5,i6,i7,i8,i9,j0,j1,j2,j3
-var $async$f9=B.d6(function(j9,k0){if(j9===1)return B.d2(k0,r)
-for(;;)switch(s){case 0:h9=j4.a
-i0=h9.length===0?"\u062f\u0639\u0648\u0629":h9
-i1=j4.y1
-i2=B.bl(i1)
-i3=j4.bI
-i4=B.bl(i3?j4.y2:i1)
-i5=B.bl(j4.bJ)
-i6=B.bl(j4.bK)
-i7=B.bl(j4.bL)
-i8=j4.w
-i9=A.a.l(i8==null?"":i8).length===0
-j0=!i9
-j1=j4.gaY().length!==0
-j2=j4.av
-j3=j2.length!==0
-if(j4.to){if(j4.x1.length===0){p=j4.x2
-p=(p==null?"":p).length!==0}else p=!0
-o=p&&j5.Q}else o=!1
-if(j4.ry){p=j4.rx
-n=A.a.l(p==null?"":p).length!==0&&j5.z}else n=!1
-if(j5.x){p=j4.r
-m=A.a.l(p==null?"":p).length!==0}else m=!1
+f9(j3,j4,j5,j6,j7){var s=0,r=B.d5(t.N),q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,d0,d1,d2,d3,d4,d5,d6,d7,d8,d9,e0,e1,e2,e3,e4,e5,e6,e7,e8,e9,f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,g0,g1,g2,g3,g4,g5,g6,g7,g8,g9,h0,h1,h2,h3,h4,h5,h6,h7,h8,h9,i0,i1,i2,i3,i4,i5,i6,i7,i8,i9,j0,j1,j2
+var $async$f9=B.d6(function(j8,j9){if(j8===1)return B.d2(j9,r)
+for(;;)switch(s){case 0:i4=j3.a
+i5=i4.length===0?"\u062f\u0639\u0648\u0629":i4
+i6=j3.y1
+i7=B.bl(i6)
+i8=j3.bI
+i9=B.bl(i8?j3.y2:i6)
+j0=B.bl(j3.bJ)
+j1=B.bl(j3.bK)
+j2=B.bl(j3.bL)
+if(j4.ay){p=j3.w
+o=A.a.l(p==null?"":p).length!==0}else o=!1
+n=j3.gaY().length!==0
+p=j3.av
+m=p.length!==0
+if(j3.to){if(j3.x1.length===0){l=j3.x2
+l=(l==null?"":l).length!==0}else l=!0
+k=l&&j4.as}else k=!1
+if(j3.ry){l=j3.rx
+j=A.a.l(l==null?"":l).length!==0&&j4.Q}else j=!1
+if(j4.y){l=j3.r
+i=A.a.l(l==null?"":l).length!==0}else i=!1
 s=3
-return B.bi(B.eW(j4),$async$f9)
-case 3:l=k0
-p=B.n(i0)
-k=t.s
-j=B.k([],k)
-i=j4.go
-if(i!=null)A.d.j(j,B.bu("EEEE d MMMM yyyy","ar").N(i))
-i=j4.fx
-h=A.a.l(i==null?"":i)
-if(h.length!==0)A.d.j(j,h)
-g=j.length===0?"\u062f\u0639\u0648\u0629 \u0645\u0646 \u0639\u0632\u0651\u0627\u0645\u0629":A.d.I(j," \xb7 ")
-i=j4.f
-f=i==null
-e=A.a.l(f?"":i)
-d=A.a.K(e,"https://")
-c=j4.aw
-b=A.a.l(c==null?"":c)
-k=B.k(['<meta property="og:type" content="website">','<meta property="og:site_name" content="\u0639\u0632\u0651\u0627\u0645\u0629">','<meta property="og:title" content="'+B.n(i0)+'">','<meta property="og:description" content="'+B.n(g)+'">','<meta name="description" content="'+B.n(g)+'">'],k)
-if(b.length!==0)k.push('<meta property="og:url" content="'+B.n("https://invite.azzamah.com/"+b)+'">')
-if(d)k.push('<meta property="og:image" content="'+B.n(e)+'">')
-k.push('<meta name="twitter:card" content="'+(d?"summary_large_image":"summary")+'">')
-k=A.d.I(k,"\n  ")
-c=B.kE(j4)
-a=B.ll(j4)
-a0=j4.ar
-a1=B.z(a0)
-a2=j4.ap
-a3=B.z(a2)
-a4=B.z(a0)
-a5=B.z(a0)
-a6=B.z(a2)
-a7=B.z(a0)
-a2=B.z(a2)
-a8=B.z(a0)
-a9=B.z(a0)
-b0=B.v(i1,0.06)
-b1=B.v(i1,0.18)
-b2=B.v(i3?j4.y2:i1,0.14)
-b3=B.z(a0)
-b4=B.v(i3?j4.y2:i1,0.85)
-b5=B.z(a0)
-b6=B.z(a0)
-b7=j4.aq
-b8=B.z(b7)
-b9=B.v(i3?j4.y2:i1,0.5)
-c0=B.v(i3?j4.y2:i1,0.5)
-c1=B.v(i3?j4.y2:i1,0.28)
-c2=B.v(i3?j4.y2:i1,0.5)
-c3=B.v(i3?j4.y2:i1,0.12)
-c4=B.v(i3?j4.y2:i1,0.55)
-c5=B.v(i3?j4.y2:i1,0.55)
-c6=B.v(i3?j4.y2:i1,0.55)
-c7=B.v(i3?j4.y2:i1,0.25)
-c8=B.v(i3?j4.y2:i1,0.18)
-c9=B.v(i3?j4.y2:i1,0.14)
-d0=B.v(i3?j4.y2:i1,0.4)
-d1=B.z(a0)
-d2=B.z(a0)
-d3=B.v(i1,0.08)
-d4=B.v(i1,0.25)
-d5=B.z(a0)
-d6=B.z(a0)
-d7=B.v(i3?j4.y2:i1,0.25)
-d8=B.v(i3?j4.y2:i1,0.25)
-d9=B.z(a0)
-e0=B.v(i3?j4.y2:i1,0.1)
-e1=B.z(a0)
-e2=B.z(a0)
-e3=B.z(a0)
-e4=B.v(i1,0.14)
-e5=B.v(i1,0.3)
-e6=B.z(a0)
-e7=B.v(i1,0.08)
-e8=B.v(i1,0.25)
-e9=B.z(a0)
-f0=B.z(a0)
-f1=B.z(a0)
-f2=B.z(a0)
-f3=B.v(i1,0.12)
-f4=B.z(a0)
-f5=B.v(i1,0.45)
-f6=B.v(i1,0.25)
-f7=B.v(i1,0.3)
-b7=B.z(b7)
-f8=B.v(i1,0.08)
-f9=B.v(i1,0.2)
-g0=B.z(a0)
-i1=B.v(i1,0.5)
-a0=B.z(a0)
-i3=j6?B.l0(j7):""
-if(m){g1=j4.r
-g1.toString
-g1='<div class="page-bg"><img src="'+B.n(g1)+'" alt="" decoding="async"></div>'}else g1=""
-g2=f||i.length===0?'<div class="cover-img" style="background:#EADFC8;"></div>':'<img class="cover-img" id="cover-img" src="'+B.n(i)+'" alt="'+B.n(h9)+'">'
-if(j0){i8.toString
-g3='<video class="cover-video" id="cover-video" playsinline preload="none" data-src="'+B.n(i8)+'"></video>'}else g3=""
-g4=j3?'<div class="overlay-layer" id="overlay-layer"></div>':""
-i8=j1?" has-more":""
-i=B.kq(j4,j5)
-f=j5.w?"":'  <div class="azzamah-footer">\n    <a href="https://azzamah.com" target="_blank" rel="noopener">\u0635\u0646\u0639 \u0628\u0648\u0627\u0633\u0637\u0629 \u0639\u0632\u0651\u0627\u0645\u0629</a>\n  </div>'
-g5=o?'<div class="falling-layer" id="falling-layer"></div>':""
-g6=B.kl(j4,j5)
-g7=B.km(j4,j5)
-if(n){g8=j4.rx
-g8.toString
-g8='<audio id="bg-audio" preload="none" loop src="'+B.n(g8)+'"></audio>'}else g8=""
-g9=B.kj(j4)
-h0=B.kr(j4)
-h1=j3?B.kZ(j2):"[]"
-j2=j1?"      // \u0633\u0643\u0631\u0648\u0644 \u0628\u0637\u064a\u0621 \u0644\u0622\u062e\u0631 \u0627\u0644\u0635\u0641\u062d\u0629 \u062a\u0645\u0627\u0645\u0627\u064b (\u0645\u0648 \u0642\u0641\u0632\u0629) - \u0627\u0644\u0633\u0631\u0639\u0629 \u062b\u0627\u0628\u062a\u0629 \u062a\u0642\u0631\u064a\u0628\u0627\u064b\n      // (\u0628\u0643\u0633\u0644/\u062b\u0627\u0646\u064a\u0629) \u0628\u063a\u0636 \u0627\u0644\u0646\u0638\u0631 \u0639\u0646 \u0637\u0648\u0644 \u0627\u0644\u062f\u0639\u0648\u0629\u060c \u0645\u0639 \u062d\u062f \u0623\u062f\u0646\u0649 \u0648\u0623\u0642\u0635\u0649 \u0644\u0644\u0645\u062f\u0629\n      // \u062d\u062a\u0649 \u0645\u0627 \u062a\u0635\u064a\u0631 \u0627\u0644\u062d\u0631\u0643\u0629 \u0633\u0631\u064a\u0639\u0629 \u062c\u062f\u0627\u064b \u0628\u062f\u0639\u0648\u0629 \u0642\u0635\u064a\u0631\u0629 \u0648\u0644\u0627 \u0637\u0648\u064a\u0644\u0629 \u062c\u062f\u0627\u064b \u0628\u062f\u0639\u0648\u0629\n      // \u0637\u0648\u064a\u0644\u0629. \u062a\u0646\u0644\u063a\u064a \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0644\u0648 \u0627\u0644\u0636\u064a\u0641 \u062a\u0641\u0627\u0639\u0644 \u064a\u062f\u0648\u064a\u0627\u064b (\u0633\u062d\u0628/\u0644\u0645\u0633/\u0633\u0647\u0645).\n      function __slowScrollToBottom() {\n        var startY = window.pageYOffset;\n        var targetY = document.documentElement.scrollHeight - window.innerHeight;\n        var distance = targetY - startY;\n        if (distance <= 4) return;\n\n        var PX_PER_SECOND = 22.5;\n        var duration = Math.max(8000, Math.min((distance / PX_PER_SECOND) * 1000, 40000));\n\n        var cancelled = false;\n        function cancel() { cancelled = true; }\n        ['wheel', 'touchstart', 'keydown'].forEach(function (evt) {\n          window.addEventListener(evt, cancel, { once: true, passive: true });\n        });\n\n        var startTime = null;\n        function step(ts) {\n          if (cancelled) return;\n          if (startTime === null) startTime = ts;\n          var progress = Math.min((ts - startTime) / duration, 1);\n          window.scrollTo(0, startY + distance * progress);\n          if (progress < 1) requestAnimationFrame(step);\n        }\n        requestAnimationFrame(step);\n      }\n      ":""
-if(j0)h2="        var video = document.getElementById('cover-video');\n        if (video) {\n          video.addEventListener('canplay', function () { video.classList.add('is-ready'); }, { once: true });\n          video.src = video.dataset.src;\n          video.load();\n          video.play().catch(function () {});\n          "+(j1?"          video.addEventListener('ended', function () {\n            setTimeout(__slowScrollToBottom, 3000);\n          }, { once: true });\n          ":"")+"\n        }\n        "
-else h2=""
-h3=n?"        var audio = document.getElementById('bg-audio');\n        if (audio) { audio.play().catch(function () {}); }\n        ":""
-h4=j3?"        __startOverlay();\n        ":""
-i9=j1&&i9?"        setTimeout(__slowScrollToBottom, 8000);\n        ":""
-h5=j3?"      var OVERLAY_DATA = "+h1+";\n      // \u0645\u0631\u062c\u0639 \u062a\u062d\u062c\u064a\u0645 \u0627\u0644\u062e\u0637 - \u064a\u0642\u0627\u0628\u0644 overlayFontReferenceWidth \u0628\u0645\u0644\u0641\n      // lib/models/overlay_element.dart \u0628\u0627\u0644\u0636\u0628\u0637 (480 = \u0646\u0641\u0633 \u0631\u0642\u0645\n      // .page { max-width } \u062a\u062d\u062a \u0628\u0627\u0644\u0636\u0628\u0637 - \u0644\u0627\u0632\u0645 \u064a\u062a\u063a\u064a\u0651\u0631\u0648\u0627 \u0633\u0648\u0627 \u0644\u0648 \u062a\u063a\u064a\u0651\u0631 \u0623\u064a\n      // \u0645\u0646\u0647\u0645). fontSize \u064a\u064f\u062e\u0632\u064e\u0651\u0646 \u0643\u0631\u0642\u0645 \u0628\u0643\u0633\u0644 \"\u0639\u0644\u0649 \u0627\u0641\u062a\u0631\u0627\u0636 \u0639\u0631\u0636 \u0625\u0637\u0627\u0631 480px\"\u060c\n      // \u0641\u0644\u0627\u0632\u0645 \u064a\u064f\u062d\u062c\u064e\u0651\u0645 \u0647\u0646\u0627 \u0646\u0633\u0628\u0629\u064b \u0644\u0639\u0631\u0636 .cover \u0627\u0644\u0641\u0639\u0644\u064a \u0639\u0646\u062f \u0627\u0644\u0632\u0627\u0626\u0631 (\u064a\u062e\u062a\u0644\u0641 \u0639\u0646\n      // \u0639\u0631\u0636 \u0644\u0648\u062d\u0629 \u0627\u0644\u062a\u0635\u0645\u064a\u0645 \u0628\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0625\u062f\u0627\u0631\u0629) - \u0648\u0625\u0644\u0627 \u0627\u0644\u062d\u0631\u0641 \u064a\u0628\u064a\u0646 \u0628\u062d\u062c\u0645 \u0645\u062e\u062a\u0644\u0641\n      // \u062a\u0645\u0627\u0645\u0627\u064b \u0639\u0646 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629 \u0648\u0642\u062a \u0627\u0644\u062a\u0635\u0645\u064a\u0645 \u0631\u063a\u0645 \u0625\u0646\u0647 \u0646\u0641\u0633 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0645\u062d\u0641\u0648\u0638 \u0628\u0627\u0644\u0636\u0628\u0637.\n      var OVERLAY_FONT_REF_WIDTH = 480;\n      var overlayLayer = document.getElementById('overlay-layer');\n      var overlayNodes = [];\n      function __applyOverlayFontSizes() {\n        var coverWidth = overlayLayer.clientWidth || window.innerWidth;\n        var fontScale = coverWidth / OVERLAY_FONT_REF_WIDTH;\n        overlayNodes.forEach(function (item) {\n          if (item.el.type === 'text' || item.el.type === 'letters') {\n            item.node.style.fontSize = (item.el.fontSize * fontScale) + 'px';\n            if (item.el.shadow) {\n              item.node.style.textShadow = '0 0 ' + (item.el.shadowBlur * fontScale) + 'px ' + item.el.shadowColor;\n            }\n          }\n        });\n      }\n      function __buildOverlay() {\n        // \u0643\u0644 \u0639\u0646\u0635\u0631 \u064a\u062a\u0645\u0648\u0636\u0639 \u0628\u0645\u0631\u0643\u0632\u0647 \u0628\u0627\u0644\u0636\u0628\u0637 \u0639\u0646\u062f (x, y) \u0643\u0646\u0633\u0628\u0629 \u062e\u0637\u0651\u064a\u0629 \u0645\u0646 -1..1\n        // \u0644\u0639\u0631\u0636/\u0627\u0631\u062a\u0641\u0627\u0639 \u0627\u0644\u0625\u0637\u0627\u0631 - \u0628\u063a\u0636 \u0627\u0644\u0646\u0638\u0631 \u0639\u0646 \u062d\u062c\u0645 \u0627\u0644\u0639\u0646\u0635\u0631 (\u0639\u0631\u0636\u0647 %w) - \u062b\u0645\n        // `translate(-50%, -50%)` \u0628\u0623\u0633\u0641\u0644 \u064a\u0639\u064a\u062f \u062a\u0648\u0633\u064a\u0637\u0647 \u062d\u0648\u0644 \u062a\u0644\u0643 \u0627\u0644\u0646\u0642\u0637\u0629. \u0647\u0630\u0627\n        // \u064a\u0637\u0627\u0628\u0642 \u062a\u0645\u0627\u0645\u0627\u064b \u0635\u064a\u063a\u0629 \u0627\u0644\u062a\u0645\u0648\u0636\u0639 \u0628\u0645\u062d\u0631\u0631 \u0641\u0644\u0627\u062a\u0631 (\u0634\u0648\u0641 overlay_elements_layer.dart\n        // \u0648\u062a\u0639\u0644\u064a\u0642 Positioned \u0647\u0646\u0627\u0643) - \u0644\u0627 \u062a\u0636\u0641 \u0623\u064a \u0645\u0639\u0627\u0645\u0644 \u062a\u0639\u0648\u064a\u0636\u064a (fudge factor)\n        // \u0647\u0646\u0627\u061b \u0644\u0648 \u0638\u0647\u0631 \u0623\u064a \u0641\u0631\u0642 \u0645\u0648\u0642\u0639 \u0628\u064a\u0646 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629 \u0648\u0627\u0644\u0645\u0646\u0634\u0648\u0631 \u0641\u0627\u0644\u0633\u0628\u0628 \u0628\u0645\u0643\u0627\u0646 \u062b\u0627\u0646\u064a\u060c\n        // \u0645\u0648 \u0628\u0647\u0630\u064a \u0627\u0644\u0635\u064a\u063a\u0629 (\u0643\u0627\u0646\u062a \u0645\u0636\u0628\u0648\u0637\u0629 \u0633\u0627\u0628\u0642\u0627\u064b \u0628\u0645\u0639\u0627\u0645\u0644 OVERLAY_X_SPREAD \u062a\u0642\u0631\u064a\u0628\u064a\n        // \u0627\u0646\u062d\u0630\u0641 \u0644\u0623\u0646\u0647 \u0643\u0627\u0646 \u064a\u0639\u0627\u0644\u062c \u0641\u0631\u0642\u0627\u064b \u0633\u0628\u0628\u0647 Align \u0628\u0641\u0644\u0627\u062a\u0631\u060c \u0648\u0627\u0644\u0641\u0631\u0642 \u0630\u0627\u0643 \u0627\u0646\u062d\u0644 \u0645\u0646\n        // \u062c\u0630\u0648\u0631\u0647 \u0628\u0641\u0644\u0627\u062a\u0631 \u0628\u062f\u0644 \u062a\u0639\u0648\u064a\u0636\u0647 \u0647\u0646\u0627).\n        OVERLAY_DATA.forEach(function (el) {\n          var node = document.createElement('div');\n          node.className = 'overlay-el';\n          node.style.left = ((el.x + 1) / 2 * 100) + '%';\n          node.style.top = ((el.y + 1) / 2 * 100) + '%';\n          node.style.width = (el.w * 100) + '%';\n          if (el.type === 'text' || el.type === 'letters') {\n            node.style.fontFamily = \"'\" + el.fontFamily + \"', 'Tajawal', sans-serif\";\n            node.style.fontWeight = '700';\n            node.style.color = el.color;\n            node.textContent = el.text;\n          } else if (el.image) {\n            var img = document.createElement('img');\n            img.src = el.image;\n            img.style.width = '100%';\n            img.style.display = 'block';\n            node.appendChild(img);\n          }\n          overlayLayer.appendChild(node);\n          overlayNodes.push({ el: el, node: node });\n        });\n        __applyOverlayFontSizes();\n        // \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u062d\u062c\u064a\u0645 \u0644\u0648 \u062a\u063a\u064a\u0651\u0631 \u0639\u0631\u0636 \u0627\u0644\u0634\u0627\u0634\u0629 (\u062a\u062f\u0648\u064a\u0631 \u0627\u0644\u062c\u0647\u0627\u0632\u060c \u062a\u063a\u064a\u064a\u0631 \u062d\u062c\u0645\n        // \u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u0645\u062a\u0635\u0641\u062d \u0639\u0644\u0649 \u0627\u0644\u062d\u0627\u0633\u0648\u0628...) - fontSize \u0627\u0644\u0645\u0637\u0644\u0642 \u064a\u062d\u062a\u0627\u062c \u064a\u062a\u062d\u062f\u0651\u062b\n        // \u0645\u0639 \u0643\u0644 \u062a\u063a\u064a\u064a\u0631 \u0639\u0631\u0636 \u062d\u0642\u064a\u0642\u064a\u060c \u0645\u0648 \u0645\u0631\u0629 \u0648\u062d\u062f\u0629 \u0628\u0633 \u0639\u0646\u062f \u0627\u0644\u062a\u062d\u0645\u064a\u0644.\n        window.addEventListener('resize', __applyOverlayFontSizes);\n      }\n      function __startOverlay() {\n        __buildOverlay();\n        var start = Date.now();\n        var maxTime = OVERLAY_DATA.reduce(function (m, el) { return Math.max(m, el.delay + el.duration); }, 0) + 0.3;\n        function frame() {\n          var elapsed = (Date.now() - start) / 1000;\n          overlayNodes.forEach(function (item) {\n            var local = elapsed - item.el.delay;\n            var node = item.node;\n            if (local < 0) { node.style.opacity = 0; return; }\n            var dur = item.el.duration <= 0 ? 1 : item.el.duration;\n            var progress = Math.min(1, local / dur);\n            var curved = 1 - Math.pow(1 - progress, 2);\n            var opacity = Math.min(1, curved * item.el.opacity);\n            var translate = 'translate(-50%, -50%)';\n            var scale = 1;\n            if (item.el.anim === 'slideUp') translate += ' translateY(' + ((1 - curved) * 40) + 'px)';\n            else if (item.el.anim === 'slideDown') translate += ' translateY(' + ((1 - curved) * -40) + 'px)';\n            else if (item.el.anim === 'scale') scale = 0.7 + curved * 0.3;\n            else if (item.el.anim === 'zoom') scale = 0.3 + curved * 0.7;\n            var scaleX = scale * (item.el.flipH ? -1 : 1);\n            var scaleY = scale * (item.el.flipV ? -1 : 1);\n            node.style.opacity = opacity;\n            node.style.transform = translate + ' rotate(' + item.el.rot + 'deg) scale(' + scaleX + ', ' + scaleY + ')';\n          });\n          if (elapsed <= maxTime) requestAnimationFrame(frame);\n        }\n        requestAnimationFrame(frame);\n      }\n      ":""
-h6=B.kk(j4,o)
-h7=B.ko(j4,j5,j6)
-if(j6)h8="<script>\n    (function () {\n      function send(msg) {\n        try {\n          if (window.AzPreview && window.AzPreview.postMessage) {\n            window.AzPreview.postMessage(msg);\n          } else if (window.parent && window.parent !== window) {\n            window.parent.postMessage({ azPreview: msg }, '*');\n          }\n        } catch (e) {}\n      }\n      var pending = false;\n      window.addEventListener('scroll', function () {\n        if (pending) return;\n        pending = true;\n        requestAnimationFrame(function () {\n          pending = false;\n          send('scroll:' + Math.round(window.pageYOffset || 0));\n        });\n      }, { passive: true });\n      var target = "+(isFinite(j8)&&j8>0?A.bo.c1(j8):0)+";\n      function restore() {\n        if (target > 0) window.scrollTo(0, target);\n        send('ready');\n      }\n      if (document.readyState === 'loading') {\n        document.addEventListener('DOMContentLoaded', restore);\n      } else {\n        restore();\n      }\n      // \u0627\u0644\u0635\u0648\u0631 \u062a\u0643\u0628\u0651\u0631 \u0627\u0644\u0635\u0641\u062d\u0629 \u0628\u0639\u062f \u0627\u0644\u062a\u062d\u0645\u064a\u0644: \u0644\u0648 \u0627\u0644\u0645\u0648\u0636\u0639 \u0627\u0646\u0642\u0635\u0651 \u0642\u0628\u0644\u0647\u0627 \u0646\u0643\u0645\u0651\u0644\u0647.\n      window.addEventListener('load', function () {\n        if (target > 0 && (window.pageYOffset || 0) < target - 4) window.scrollTo(0, target);\n      });\n    })();\n  </script>"
-else h8=""
-q='<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>'+p+"</title>\n  "+k+"\n  "+c+"\n  <style>\n    "+a+"\n    "+l+"\n    :root {\n      --accent: "+i2+";\n      --accent2: "+i4+";\n      --bg: "+i5+";\n      --text: "+i6+";\n      --muted: "+i7+";\n    }\n    * { box-sizing: border-box; margin: 0; padding: 0; }\n    html, body {\n      background: var(--bg);\n      font-family: "+a1+';\n      color: var(--text);\n    }\n    body { min-height: 100vh; overflow-x: hidden; }\n    .page { max-width: 480px; margin: 0 auto; position: relative; }\n\n    /* -------- \u0635\u0648\u0631\u0629 \u062e\u0644\u0641\u064a\u0629 \u0639\u0627\u0645\u0629 \u0644\u0644\u062f\u0639\u0648\u0629 (\u062a\u0645\u062a\u062f \u062e\u0644\u0641 \u0643\u0644 \u0627\u0644\u0645\u062d\u062a\u0648\u0649) -------- */\n    .page-bg { position: absolute; inset: 0; z-index: 0; }\n    .page-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }\n\n    /* -------- \u0627\u0644\u063a\u0644\u0627\u0641 -------- */\n    .cover {\n      position: relative;\n      width: 100%;\n      height: 100vh;\n      min-height: 480px;\n      overflow: hidden;\n      background: #EADFC8;\n    }\n    .cover-img, .cover-video {\n      position: absolute;\n      inset: 0;\n      width: 100%;\n      height: 100%;\n      object-fit: cover;\n      display: block;\n      transition: opacity .5s ease;\n    }\n    .cover-video { opacity: 0; pointer-events: none; }\n    .cover.revealed .cover-video.is-ready { opacity: 1; }\n    .cover.revealed .cover-video.is-ready + .cover-img { opacity: 0; }\n    .cover-tap-area { position: absolute; inset: 0; z-index: 2; cursor: pointer; background: transparent; border: none; padding: 0; }\n    .cover.revealed .cover-tap-area { cursor: default; }\n\n    .tap-hint {\n      position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%);\n      width: 44px; height: 44px; border-radius: 999px;\n      background: rgba(255,255,255,.28); display: flex; align-items: center; justify-content: center;\n      animation: tapPulse 1s ease-in-out infinite alternate; z-index: 3;\n    }\n    .tap-hint svg { width: 24px; height: 24px; color: #fff; }\n    @keyframes tapPulse { from { transform: translateX(-50%) scale(1); opacity: .75; } to { transform: translateX(-50%) scale(1.12); opacity: 1; } }\n    .cover.revealed .tap-hint { display: none; }\n\n    .scroll-hint {\n      position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%);\n      display: none; animation: scrollBounce 1.2s ease-in-out infinite alternate; z-index: 3;\n    }\n    .scroll-hint svg { width: 26px; height: 26px; color: rgba(255,255,255,.7); }\n    @keyframes scrollBounce { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(6px); } }\n    .cover.revealed.has-more .scroll-hint { display: block; }\n\n    .overlay-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }\n    .overlay-el { position: absolute; opacity: 0; text-align: center; white-space: pre-line; }\n\n    /* -------- \u0642\u0633\u0645 A (\u0648\u0623\u064a \u0642\u0633\u0645 \u0644\u0627\u062d\u0642 \u064a\u0633\u062a\u062e\u062f\u0645 \u0646\u0641\u0633 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0632\u062c\u0627\u062c\u064a\u0629) -------- */\n    .section-shell {\n      position: relative;\n      margin: 20px 16px;\n      padding: 24px;\n      border-radius: 24px;\n      background: rgba(255, 255, 255, 0.18);\n      border: 1px solid rgba(255, 255, 255, 0.25);\n      backdrop-filter: blur(12px);\n      -webkit-backdrop-filter: blur(12px);\n      text-align: center;\n      /* \u062d\u0631\u0643\u0629 "\u0627\u0646\u0628\u062b\u0627\u0642" \u0627\u0644\u0642\u0633\u0645 \u0639\u0646\u062f \u062f\u062e\u0648\u0644\u0647 \u0645\u0646\u0637\u0642\u0629 \u0627\u0644\u0631\u0624\u064a\u0629 \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u0633\u0643\u0631\u0648\u0644 (\u062a\u0644\u0627\u0634\u064a +\n         \u0627\u0646\u0632\u0644\u0627\u0642 \u0628\u0633\u064a\u0637 \u0644\u0644\u0623\u0639\u0644\u0649) - \u0645\u0637\u0627\u0628\u0642\u0629 \u0644\u0640 ScrollRevealSection \u0628\u0641\u0644\u0627\u062a\u0631. \u062a\u064f\u0637\u0628\u064e\u0651\u0642\n         \u0639\u0644\u0649 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0646\u0641\u0633\u0647\u0627 \u0641\u0642\u0637\u060c \u0623\u0645\u0627 \u0627\u0644\u062e\u0644\u0641\u064a\u0629 (section-bg-img/page-bg) \u0641\u062a\u0628\u0642\u0649\n         \u062b\u0627\u0628\u062a\u0629 \u0628\u062f\u0648\u0646 \u0623\u064a \u062d\u0631\u0643\u0629 \u062f\u0627\u064a\u0645\u0627\u064b - \u0646\u0641\u0633 \u0633\u0644\u0648\u0643 buildSectionWidget \u0628\u0641\u0644\u0627\u062a\u0631\n         \u0628\u0627\u0644\u0636\u0628\u0637 (\u0627\u0644\u062d\u0631\u0643\u0629 \u062a\u064f\u0644\u0641 \u062d\u0648\u0644 child \u0642\u0628\u0644 \u0645\u0627 \u064a\u0648\u0636\u0639 \u0641\u0648\u0642 \u0627\u0644\u062e\u0644\u0641\u064a\u0629). */\n      opacity: 0;\n      transform: translateY(24px);\n      transition: opacity .9s ease-out, transform .9s ease-out;\n    }\n    .section-shell.revealed { opacity: 1; transform: translateY(0); }\n    .section-shell > * + * { margin-top: 18px; }\n\n    /* -------- \u0635\u0648\u0631\u0629 \u062e\u0644\u0641\u064a\u0629 \u062e\u0627\u0635\u0629 \u0628\u0642\u0633\u0645 \u0648\u0627\u062d\u062f -------- */\n    .section-bg-wrapper {\n      position: relative;\n      min-height: 280px;\n      width: 100%;\n      display: flex;\n      flex-direction: column;\n      justify-content: center;\n    }\n    .section-bg-img { position: absolute; inset: 0; background: rgba(0,0,0,0.03); overflow: hidden; }\n    .section-bg-img img { width: 100%; height: 100%; object-fit: cover; display: block; }\n\n    .title-decorative { color: var(--accent); }\n    .title-plain {\n      font-family: '+a3+";\n      font-size: 24px;\n      font-weight: 700;\n      color: var(--accent);\n    }\n    .welcome-note {\n      font-family: "+a4+";\n      font-size: "+B.i(j4.z)+"px;\n      /* \u0623\u064f\u0632\u064a\u0644 font-style: italic \u0627\u0644\u0642\u062f\u064a\u0645 - \u0627\u0644\u062e\u0637 \u064a\u064f\u0639\u0631\u0636 \u0627\u0644\u0622\u0646 \u0628\u0634\u0643\u0644 \u0645\u0633\u062a\u0642\u064a\u0645\n         \u0627\u062d\u062a\u0631\u0627\u0641\u064a. \u0627\u0644\u0645\u062d\u0627\u0630\u0627\u0629 (\u064a\u0645\u064a\u0646/\u0648\u0633\u0637/\u064a\u0633\u0627\u0631/\u0636\u0628\u0637) \u062a\u064f\u062d\u0642\u0646 Inline \u062d\u0633\u0628\n         draft.welcomeNoteAlign - \u0634\u0648\u0641 _sectionAInner \u0628\u0627\u0644\u0623\u0633\u0641\u0644. */\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n      display: block;\n      width: 100%;\n    }\n    .host-intro {\n      font-family: "+a5+";\n      font-size: "+B.i(j4.as)+"px;\n      color: var(--text);\n      white-space: pre-line;\n    }\n    .family-names {\n      font-family: "+a6+";\n      font-size: "+B.i(j4.ax)+"px;\n      font-weight: 700;\n      color: var(--accent);\n    }\n    .family-names .amp { font-size: 16px; margin: 6px 0; display: block; }\n    .family-names .line2 { font-size: "+B.i(j4.ch)+"px; }\n    .attendance-note {\n      font-family: "+a7+";\n      font-size: "+B.i(j4.cx)+"px;\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n    }\n\n    /* -------- \u0642\u0633\u0645 B: \u0627\u0633\u0645/\u0623\u0633\u0645\u0627\u0621 \u0635\u0627\u062d\u0628 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629 -------- */\n    .closing-names {\n      font-family: "+a2+";\n      font-size: "+B.i(j4.db)+"px;\n      font-weight: 700;\n      color: var(--accent);\n    }\n    .extra-note {\n      font-family: "+a8+";\n      font-size: "+B.i(j4.dy)+"px;\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n    }\n\n    /* -------- \u0642\u0633\u0645 C: \u0627\u0644\u0645\u0648\u0639\u062f \u0648\u0627\u0644\u0642\u0627\u0639\u0629 -------- */\n    .venue-note {\n      font-family: "+a9+";\n      font-size: 14px;\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n    }\n    .event-info-card {\n      display: flex;\n      align-items: center;\n      gap: 12px;\n      width: 100%;\n      padding: 14px 16px;\n      border-radius: 14px;\n      background: "+b0+";\n      border: 1px solid "+b1+";\n      text-align: right;\n    }\n    .event-info-card .info-icon {\n      flex: none;\n      width: 42px;\n      height: 42px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      border-radius: 999px;\n      background: "+b2+";\n      color: var(--accent2);\n    }\n    .event-info-card .info-icon svg { width: 20px; height: 20px; }\n    .event-info-card .info-text { flex: 1; min-width: 0; }\n    .event-info-card .info-label {\n      font-family: "+b3+";\n      font-size: 11px;\n      font-weight: 600;\n      color: "+b4+";\n    }\n    .event-info-card .info-value {\n      font-family: "+b5+";\n      font-size: 14.5px;\n      font-weight: 600;\n      color: var(--text);\n      margin-top: 2px;\n    }\n    .map-button {\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 8px;\n      width: 100%;\n      margin-top: 10px;\n      padding: 10px 16px;\n      border-radius: 12px;\n      border: 1px solid var(--accent);\n      color: var(--accent);\n      font-family: "+b6+";\n      font-size: 14px;\n      font-weight: 600;\n      text-decoration: none;\n    }\n    .map-button svg { width: 18px; height: 18px; }\n    .add-to-calendar { margin-top: 10px; }\n\n    /* -------- \u0642\u0633\u0645 D: \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0642\u0633\u0645 + \u0628\u0631\u0646\u0627\u0645\u062c \u0627\u0644\u062d\u0641\u0644 + \u0642\u0648\u0627\u0639\u062f \u0648\u062a\u0639\u0644\u064a\u0645\u0627\u062a -------- */\n    .section-header-label {\n      font-family: "+b8+";\n      font-size: 13px;\n      font-weight: 600;\n      color: var(--accent2);\n      margin-bottom: 10px;\n    }\n    .section-shell > .section-header-label + * { margin-top: 0 !important; }\n    .section-shell > .timeline + .rules-list { margin-top: 24px; }\n\n    .timeline { width: 100%; }\n    .timeline-row { display: flex; align-items: flex-start; width: 100%; }\n    .timeline-side { flex: 1; min-width: 0; display: flex; }\n    .timeline-side.side-a { justify-content: flex-end; }\n    .timeline-side.side-b { justify-content: flex-start; }\n    .timeline-center {\n      flex: none;\n      width: 46px;\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      align-self: stretch;\n    }\n    .timeline-dot {\n      flex: none;\n      width: 30px;\n      height: 30px;\n      margin-top: 3px;\n      border-radius: 999px;\n      background: var(--accent2);\n      color: #fff;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      opacity: 0;\n      transform: scale(.4);\n      transition: opacity .5s ease-out, transform .5s ease-out;\n      box-shadow: 0 0 14px "+b9+";\n    }\n    .timeline-dot.revealed { opacity: 1; transform: scale(1); }\n    .timeline-dot.pulse { animation: tlDotPulse .5s ease-out; }\n    @keyframes tlDotPulse { 0% { box-shadow: 0 0 14px "+c0+"; } 45% { box-shadow: 0 0 0 10px "+c1+"; } 100% { box-shadow: 0 0 14px "+c2+"; } }\n    .timeline-dot svg { width: 15px; height: 15px; }\n    .timeline-dot .dot-plain {\n      width: 7px;\n      height: 7px;\n      border-radius: 999px;\n      background: #fff;\n      display: block;\n    }\n    /* \u0627\u0644\u062e\u0637 \u0627\u0644\u0632\u0645\u0646\u064a: \u064a\u064f\u0631\u0633\u0645 \u062a\u062f\u0631\u064a\u062c\u064a\u0627\u064b \u0645\u0646 \u0627\u0644\u0623\u0639\u0644\u0649 \u0644\u0644\u0623\u0633\u0641\u0644 (\u0637\u0648\u0644 0 -> 100%) \u0645\u0639\n       \u062a\u0648\u0647\u062c/\u0644\u0645\u0639\u0627\u0646 \u0645\u062a\u062d\u0631\u0643 \u0645\u0633\u062a\u0645\u0631 \u0628\u0639\u062f \u0627\u0643\u062a\u0645\u0627\u0644 \u0627\u0644\u0631\u0633\u0645 - \u0645\u0637\u0627\u0628\u0642 \u0644\u0640 _GlowingLine\n       \u0628\u0641\u0644\u0627\u062a\u0631 (draw-in + shimmer). */\n    .timeline-line-wrap {\n      flex: 1;\n      min-height: 30px;\n      width: 3px;\n      margin: 4px 0;\n      position: relative;\n      border-radius: 2px;\n      overflow: hidden;\n    }\n    .timeline-line-bg {\n      position: absolute; inset: 0; border-radius: 2px;\n      background: "+c3+";\n    }\n    .timeline-line-fill {\n      position: absolute; left: 0; top: 0; width: 100%; height: 0%;\n      border-radius: 2px;\n      background: linear-gradient("+c4+", rgba(255,255,255,.95), "+c5+");\n      background-size: 100% 260%;\n      box-shadow: 0 0 8px "+c6+";\n      transition: height 1s cubic-bezier(.33,1,.68,1);\n    }\n    .timeline-line-fill.revealed { height: 100%; animation: tlLineShimmer 1.8s linear infinite; }\n    @keyframes tlLineShimmer { from { background-position: 0 -160%; } to { background-position: 0 160%; } }\n    .timeline-card {\n      --tl-dir: 1;\n      max-width: 220px;\n      margin-bottom: 30px;\n      padding: 12px 14px;\n      border-radius: 18px;\n      background: rgba(255, 255, 255, 0.35);\n      border: 1px solid "+c7+";\n      box-shadow: 0 6px 16px "+c8+";\n      opacity: 0;\n      transform: scale(.78) translateX(calc(var(--tl-dir) * 26px));\n      transition: opacity .8s ease-out, transform .8s cubic-bezier(.22,.9,.32,1.18);\n    }\n    .timeline-card.revealed { opacity: 1; transform: scale(1) translateX(0); }\n    .timeline-row:last-child .timeline-card { margin-bottom: 0; }\n    .timeline-card.align-start { text-align: right; }\n    .timeline-card.align-end { text-align: left; }\n    .time-badge {\n      display: inline-block;\n      padding: 5px 12px;\n      border-radius: 30px;\n      background: "+c9+";\n      border: 1px solid "+d0+u.p+d1+";\n      font-size: 12.5px;\n      font-weight: 700;\n    }\n    .timeline-label {\n      margin-top: 6px;\n      font-family: "+d2+";\n      font-size: 14.5px;\n      font-weight: 500;\n      line-height: 1.4;\n      color: var(--text);\n    }\n\n    .rules-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }\n    .rule-item {\n      display: flex;\n      align-items: flex-start;\n      gap: 10px;\n      width: 100%;\n      padding: 12px 16px;\n      border-radius: 14px;\n      background: "+d3+";\n      border: 1px solid "+d4+";\n      text-align: right;\n    }\n    .rule-item .rule-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent2); }\n    .rule-item .rule-text {\n      flex: 1;\n      min-width: 0;\n      font-family: "+d5+";\n      font-size: 14px;\n      line-height: 1.5;\n      color: var(--text);\n    }\n\n    /* -------- \u0642\u0633\u0645 E: \u0646\u0635 + \u0639\u0631\u0636 \u0634\u0631\u0627\u0626\u062d \u0635\u0648\u0631 -------- */\n    .slideshow-caption {\n      font-family: "+d6+";\n      font-size: 15px;\n      font-weight: 600;\n      color: var(--accent);\n    }\n    .slideshow-frame {\n      position: relative;\n      width: 100%;\n      aspect-ratio: 4 / 3;\n      border-radius: 16px;\n      overflow: hidden;\n    }\n    .slideshow-img {\n      position: absolute;\n      inset: 0;\n      width: 100%;\n      height: 100%;\n      object-fit: cover;\n      opacity: 0;\n      transition: opacity .7s ease;\n    }\n    .slideshow-img.active { opacity: 1; }\n    .slideshow-dots { display: flex; justify-content: center; gap: 3px; margin-top: 10px; }\n    .slideshow-dot {\n      width: 6px; height: 6px; border-radius: 3px;\n      background: "+d7+";\n      transition: width .3s ease, background .3s ease;\n    }\n    .slideshow-dot.active { width: 18px; background: var(--accent2); }\n\n    /* -------- \u0642\u0633\u0645 F: \u0645\u0639\u0631\u0636 \u0627\u0644\u0635\u0648\u0631 + \u0627\u0644\u0639\u062f\u0627\u062f \u0627\u0644\u062a\u0646\u0627\u0632\u0644\u064a -------- */\n    .gallery-grid {\n      display: grid;\n      grid-template-columns: repeat(2, 1fr);\n      gap: 8px;\n      width: 100%;\n    }\n    .gallery-grid img {\n      width: 100%;\n      aspect-ratio: 1 / 1;\n      object-fit: cover;\n      border-radius: 12px;\n      display: block;\n    }\n    .section-shell > .gallery-grid + .countdown { margin-top: 28px; }\n    /* \u0637\u0631\u064a\u0642\u062a\u0627 \u0627\u0644\u0639\u0631\u0636 \u0627\u0644\u0623\u062e\u0631\u064a\u0627\u0646 (\u0644\u0645\u0627 \u064a\u062e\u062a\u0627\u0631\u0647\u0627 \u0635\u0627\u062d\u0628 \u0627\u0644\u062f\u0639\u0648\u0629): \u0633\u0644\u0627\u064a\u062f\u0631 \u0635\u0648\u0631\u0629 \u0648\u062d\u062f\u0629\n       \u0643\u0644 \u0645\u0631\u0629\u060c \u0623\u0648 \u0635\u0641 \u0623\u0641\u0642\u064a \u064a\u062a\u0645\u0631\u0631. */\n    .gallery-slider, .gallery-row {\n      display: flex;\n      gap: 8px;\n      width: 100%;\n      overflow-x: auto;\n      scroll-snap-type: x mandatory;\n      -webkit-overflow-scrolling: touch;\n      scrollbar-width: none;\n    }\n    .gallery-slider::-webkit-scrollbar, .gallery-row::-webkit-scrollbar { display: none; }\n    .gallery-slider img, .gallery-row img {\n      aspect-ratio: 1 / 1;\n      object-fit: cover;\n      border-radius: 12px;\n      display: block;\n      scroll-snap-align: center;\n    }\n    .gallery-slider img { flex: 0 0 100%; width: 100%; }\n    .gallery-row img { flex: 0 0 62%; width: 62%; }\n    .gallery-dots { display: flex; justify-content: center; gap: 3px; margin-top: 10px; }\n    .gallery-dot {\n      width: 6px; height: 6px; border-radius: 3px;\n      background: "+d8+";\n      transition: width .3s ease, background .3s ease;\n    }\n    .gallery-dot.active { width: 18px; background: var(--accent2); }\n    .section-shell > .gallery-wrap + .countdown { margin-top: 28px; }\n\n    .countdown { width: 100%; text-align: center; }\n    .countdown-title {\n      font-family: "+d9+";\n      font-size: 16px;\n      font-weight: 600;\n      color: var(--text);\n      margin-bottom: 18px;\n    }\n    .countdown-units { display: flex; justify-content: space-evenly; gap: 8px; }\n    .countdown-unit { display: flex; flex-direction: column; align-items: center; gap: 6px; }\n    .countdown-unit .value-box {\n      width: 56px;\n      height: 70px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      border-radius: 14px;\n      background: "+e0+u.p+e1+";\n      font-size: 20px;\n      font-weight: 700;\n    }\n    .countdown-unit .unit-label { font-size: 11px; color: var(--muted); }\n    /* \u0628\u062f\u064a\u0644 \u062b\u0627\u0628\u062a \u0644\u0644\u0639\u062f\u0627\u062f \u0627\u0644\u062d\u064a (\u0628\u0646\u062f 7) - \u0646\u0641\u0633 \u0628\u0637\u0627\u0642\u0627\u062a \u0627\u0644\u0648\u062d\u062f\u0627\u062a \u0644\u0643\u0646 \u0628\u0639\u0631\u0636 \u0645\u0631\u0646\n       \u064a\u062a\u0651\u0633\u0639 \u0644\u0644\u0646\u0635 (\u062a\u0627\u0631\u064a\u062e/\u0648\u0642\u062a) \u0628\u062f\u0644 \u0631\u0642\u0645\u064a\u0646 \u0641\u0642\u0637. */\n    .countdown-unit .value-box.wide { width: auto; min-width: 56px; padding: 0 10px; white-space: nowrap; }\n\n    /* -------- \u0642\u0633\u0645 \u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062d\u0636\u0648\u0631 (RSVP) -------- */\n    /* \u0645\u0644\u0627\u062d\u0638\u0629: \u0623\u064f\u0632\u064a\u0644 \u0645\u0624\u062e\u0631\u0627\u064b \u0625\u062c\u0628\u0627\u0631 \u0627\u0644\u0642\u0633\u0645 \u0639\u0644\u0649 \u0627\u0631\u062a\u0641\u0627\u0639 \u0627\u0644\u0634\u0627\u0634\u0629 \u0643\u0627\u0645\u0644\u0629\n       (min-height: 100vh) \u0644\u0623\u0646\u0647 \u0643\u0627\u0646 \u064a\u062e\u0644\u064a \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0642\u0633\u0645 \u0641\u0627\u0636\u064a\u0629 \u0648\u0645\u0628\u0627\u0644\u063a \u0641\u064a\u0647\u0627 -\n       \u0628\u0637\u0627\u0642\u0629 RSVP \u0628\u0641\u0644\u0627\u062a\u0631 \u0645\u0642\u0627\u0633\u0647\u0627 \u062d\u0633\u0628 \u0645\u062d\u062a\u0648\u0627\u0647\u0627 \u0641\u0642\u0637 (\u0628\u062f\u0648\u0646 \u0623\u064a \u0641\u0631\u0636 \u0627\u0631\u062a\u0641\u0627\u0639)\u060c\n       \u0641\u0635\u0627\u0631 \u0627\u0644\u0642\u0633\u0645 \u0647\u0646\u0627 \u0646\u0641\u0633 \u0627\u0644\u0634\u064a - \u064a\u062a\u0628\u0639 \u0646\u0641\u0633 \u0628\u0637\u0627\u0642\u0629 .section-shell \u0627\u0644\u0639\u0627\u062f\u064a\u0629. */\n    /* \u0639\u0646\u0648\u0627\u0646 RSVP - \u0646\u0635 \u0639\u0627\u062f\u064a \u0628\u0644\u0648\u0646 accent \u0628\u062f\u0648\u0646 \u0623\u064a \u062a\u0623\u062b\u064a\u0631 \u0644\u0645\u0639\u0627\u0646 (\u062a\u0645\u062a\n       \u0625\u0632\u0627\u0644\u0629 \u0627\u0644\u0644\u0645\u0639\u0627\u0646 \u0627\u0644\u0645\u062a\u062f\u0631\u0651\u062c rsvpShimmer \u0628\u0646\u0627\u0621\u064b \u0639\u0644\u0649 \u0637\u0644\u0628 \u0635\u0631\u064a\u062d\u061b \u062d\u062c\u0645 \u0627\u0644\u062e\u0637\n       \u064a\u0628\u0642\u0649 \u0645\u0643\u0628\u0651\u0631 \u0634\u0648\u064a \u0639\u0646 \u0628\u0627\u0642\u064a \u0639\u0646\u0627\u0648\u064a\u0646 \u0627\u0644\u0623\u0642\u0633\u0627\u0645). */\n    #rsvp .section-header-label {\n      display: inline-block;\n      font-size: 16px;\n      color: var(--accent);\n    }\n\n    /* \u0627\u0644\u0643\u0634\u0641 \u0627\u0644\u062a\u062f\u0631\u064a\u062c\u064a \u0644\u062d\u0642\u0648\u0644 \u0646\u0645\u0648\u0630\u062c RSVP \u0648\u0627\u062d\u062f\u0627\u064b \u062a\u0644\u0648 \u0627\u0644\u0622\u062e\u0631 \u0628\u0639\u062f \u0627\u062e\u062a\u064a\u0627\u0631\n       \u0627\u0644\u062d\u0636\u0648\u0631/\u0627\u0644\u0627\u0639\u062a\u0630\u0627\u0631 - \u0645\u0637\u0627\u0628\u0642 \u0644\u062a\u062a\u0627\u0628\u0639 \u0627\u0644\u0638\u0647\u0648\u0631 \u0628\u0641\u0644\u0627\u062a\u0631 (\u0627\u0633\u0645 -> \u0647\u0627\u062a\u0641 -> \u0639\u062f\u062f\n       \u0627\u0644\u062d\u0636\u0648\u0631 -> \u0632\u0631 \u0627\u0644\u0625\u0631\u0633\u0627\u0644). */\n    .rsvp-reveal { opacity: 0; transform: translateY(14px); transition: opacity .38s ease-out, transform .38s ease-out; }\n    .rsvp-reveal.reveal-in { opacity: 1; transform: translateY(0); }\n\n    /* \u0646\u0628\u0636 \u062a\u0646\u0641\u0651\u0633 \u0647\u0627\u062f\u0626 \u0644\u0632\u0631 \u0627\u0644\u0625\u0631\u0633\u0627\u0644 \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631 - \u0645\u0637\u0627\u0628\u0642 \u0644\u062d\u0631\u0643\u0629 \u0627\u0644\u0632\u0631\n       \u0628\u0641\u0644\u0627\u062a\u0631 (breathing scale). \u064a\u062a\u0648\u0642\u0641 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u0625\u0631\u0633\u0627\u0644 (disabled)\n       \u0623\u0648 \u0628\u0639\u062f \u0646\u062c\u0627\u062d \u0627\u0644\u0639\u0645\u0644\u064a\u0629. */\n    .rsvp-submit { animation: rsvpBreathe 1.6s ease-in-out infinite; }\n    .rsvp-submit:disabled { animation: none; }\n    @keyframes rsvpBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }\n\n    /* \u0638\u0647\u0648\u0631 \u0623\u064a\u0642\u0648\u0646\u0629 \u0627\u0644\u0646\u062c\u0627\u062d \u0628\u0627\u0631\u062a\u062f\u0627\u062f \u062e\u0641\u064a\u0641 (elastic) - \u0645\u0637\u0627\u0628\u0642 \u0644\u062d\u0631\u0643\u0629 \u0623\u064a\u0642\u0648\u0646\u0629\n       _RsvpSuccessView \u0628\u0641\u0644\u0627\u062a\u0631. */\n    .rsvp-success.play svg, .rsvp-saved.play .rsvp-saved-icon svg {\n      animation: rsvpIconPop .5s cubic-bezier(.34,1.56,.64,1) 1;\n    }\n    @keyframes rsvpIconPop { from { transform: scale(0); } 60% { transform: scale(1.12); } to { transform: scale(1); } }\n\n    /* \u0643\u0648\u0646\u0641\u064a\u062a\u064a \u0639\u0646\u062f \u0646\u062c\u0627\u062d \u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062d\u0636\u0648\u0631 - \u0645\u0637\u0627\u0628\u0642 \u062d\u0631\u0641\u064a\u0627\u064b \u0644\u0640 _RsvpSuccessView\n       \u0628\u0641\u0644\u0627\u062a\u0631: \u0646\u0641\u0633 \u0627\u0644\u0623\u0644\u0648\u0627\u0646 \u0627\u0644\u0623\u0631\u0628\u0639\u0629 (accent/\u0630\u0647\u0628\u064a/\u0623\u0628\u064a\u0636/accent \u0634\u0641\u0627\u0641)\u060c \u0646\u0641\u0633\n       \u0639\u062f\u062f \u0627\u0644\u0642\u0637\u0639 (20)\u060c \u0648\u0646\u0641\u0633 \u0645\u0633\u0627\u0631 \u0627\u0644\u0627\u0646\u0641\u062c\u0627\u0631 \u0627\u0644\u0641\u064a\u0632\u064a\u0627\u0626\u064a (\u0632\u0627\u0648\u064a\u0629 \u0627\u0646\u0637\u0644\u0627\u0642 \u0644\u0644\u0623\u0639\u0644\u0649\n       + \u062a\u0633\u0627\u0631\u0639 \u062c\u0627\u0630\u0628\u064a\u0629 \u0644\u0644\u0623\u0633\u0641\u0644 \u062a\u062f\u0631\u064a\u062c\u064a\u0627\u064b via \u0627\u0644\u0645\u0631\u062d\u0644\u0629 \u0627\u0644\u0648\u0633\u0637\u0649 apex). */\n    .rsvp-confetti { position: relative; width: 100%; height: 0; overflow: visible; }\n    .confetti-piece {\n      position: absolute; top: 0; left: 50%; width: 7px; height: 4px;\n      opacity: 0; animation: confettiBurst 1.1s ease-out forwards;\n    }\n    @keyframes confettiBurst {\n      0% { opacity: 1; transform: translate(-50%, 0) rotate(0deg); }\n      45% { opacity: 1; transform: translate(var(--mx, 0), var(--my, -40px)) rotate(calc(var(--cr, 200deg) * 0.45)); }\n      100% { opacity: 0; transform: translate(var(--cx, 0), var(--cy, 90px)) rotate(var(--cr, 200deg)); }\n    }\n\n    .rsvp-note {\n      font-family: "+e2+";\n      font-size: 14px;\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n    }\n    .rsvp-choices { display: flex; gap: 10px; width: 100%; justify-content: center; }\n    .rsvp-choice {\n      flex: 1;\n      max-width: 140px;\n      padding: 14px 8px;\n      border-radius: 18px;\n      border: 1px solid rgba(255,255,255,.5);\n      background: rgba(255,255,255,.35);\n      color: var(--accent);\n      font-family: "+e3+";\n      font-size: 13px;\n      font-weight: 700;\n      cursor: pointer;\n      display: flex; flex-direction: column; align-items: center; gap: 6px;\n    }\n    .rsvp-choice svg { width: 24px; height: 24px; }\n    .rsvp-choice.active {\n      background: "+e4+';\n      border-color: var(--accent);\n    }\n    .rsvp-choice[data-value="no"].active { color: #757575; border-color: #9e9e9e; }\n    .rsvp-form { display: none; flex-direction: column; gap: 12px; width: 100%; text-align: right; }\n    .rsvp-field {\n      width: 100%;\n      padding: 12px 14px;\n      border-radius: 12px;\n      border: 1px solid '+e5+";\n      background: rgba(255, 255, 255, 0.5);\n      font-family: "+e6+";\n      font-size: 14px;\n      color: var(--text);\n    }\n    .rsvp-field:focus { outline: none; border-color: var(--accent); }\n    textarea.rsvp-field { resize: none; min-height: 72px; line-height: 1.6; }\n    .rsvp-guest-stepper {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      gap: 10px;\n      padding: 12px 14px;\n      border-radius: 12px;\n      background: "+e7+";\n      border: 1px solid "+e8+";\n    }\n    .rsvp-guest-stepper .stepper-label {\n      font-family: "+e9+";\n      font-size: 12.5px;\n      font-weight: 600;\n      color: var(--muted);\n    }\n    .rsvp-guest-stepper .stepper-row { display: flex; align-items: center; gap: 16px; }\n    .rsvp-guest-stepper button {\n      width: 44px;\n      height: 44px;\n      border-radius: 999px;\n      border: none;\n      background: var(--accent);\n      color: #fff;\n      font-size: 22px;\n      line-height: 1;\n      cursor: pointer;\n    }\n    .rsvp-guest-count { font-weight: 800; font-size: 18px; color: var(--accent); min-width: 24px; text-align: center; }\n    .rsvp-submit {\n      width: 100%;\n      padding: 13px;\n      border-radius: 14px;\n      border: none;\n      background: var(--accent);\n      color: #fff;\n      font-family: "+f0+";\n      font-size: 15px;\n      font-weight: 700;\n      cursor: pointer;\n    }\n    .rsvp-submit:disabled { opacity: 0.6; cursor: default; }\n    .rsvp-error {\n      display: none;\n      font-family: "+f1+";\n      font-size: 13px;\n      color: #C0392B;\n      text-align: center;\n    }\n    .rsvp-success, .rsvp-saved {\n      display: none;\n      flex-direction: column;\n      align-items: center;\n      gap: 10px;\n      text-align: center;\n      width: 100%;\n    }\n    .rsvp-success svg, .rsvp-saved .rsvp-saved-icon svg { width: 38px; height: 38px; color: var(--accent); }\n    .rsvp-success div, .rsvp-saved div {\n      font-family: "+f2+";\n      font-size: 14.5px;\n      color: var(--text);\n    }\n    .rsvp-saved-header { display: flex; align-items: center; gap: 10px; width: 100%; text-align: right; }\n    .rsvp-saved-header .rsvp-saved-icon {\n      flex: none; width: 44px; height: 44px; border-radius: 999px;\n      background: "+f3+";\n      display: flex; align-items: center; justify-content: center;\n    }\n    .rsvp-saved-title { font-weight: 700; color: var(--accent); font-size: 14.5px; }\n    .rsvp-saved-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: right; font-size: 13.5px; }\n    .rsvp-saved-row .rsvp-saved-label { color: var(--muted); font-weight: 600; font-size: 13px; }\n    .rsvp-saved-row span:last-child { font-weight: 700; color: var(--text); }\n    .rsvp-saved-edit {\n      margin-top: 4px;\n      background: none;\n      border: 1px solid var(--accent);\n      border-radius: 10px;\n      padding: 8px 14px;\n      color: var(--accent);\n      font-family: "+f4+";\n      font-size: 13px;\n      cursor: pointer;\n    }\n\n    /* -------- \u0627\u0644\u0623\u0632\u0631\u0627\u0631 \u0627\u0644\u0639\u0627\u0626\u0645\u0629 (\u0627\u0644\u0647\u062f\u0627\u064a\u0627 + \u0648\u0627\u062a\u0633\u0627\u0628) -------- */\n    .fab-container {\n      position: fixed;\n      left: 14px;\n      bottom: 18px;\n      display: flex;\n      flex-direction: column;\n      gap: 12px;\n      z-index: 40;\n    }\n    .fab {\n      width: 48px;\n      height: 48px;\n      border-radius: 999px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      border: 1.5px solid rgba(255, 255, 255, 0.55);\n      cursor: pointer;\n      text-decoration: none;\n    }\n    .fab svg { width: 22px; height: 22px; color: #fff; }\n    .fab-whatsapp { background: #25D366; box-shadow: 0 4px 14px rgba(37, 211, 102, 0.45); }\n    .fab-gifts { background: var(--accent); box-shadow: 0 4px 14px "+f5+"; }\n    .fab-pdf { background: #6B6B6B; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }\n\n    /* -------- \u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u0647\u062f\u0627\u064a\u0627 -------- */\n    .gifts-overlay {\n      position: fixed;\n      inset: 0;\n      background: rgba(0, 0, 0, 0.4);\n      display: none;\n      align-items: flex-end;\n      justify-content: center;\n      z-index: 50;\n    }\n    .gifts-overlay.open { display: flex; }\n    .gifts-sheet {\n      width: 100%;\n      max-width: 480px;\n      background: rgba(255, 255, 255, 0.55);\n      backdrop-filter: blur(16px);\n      -webkit-backdrop-filter: blur(16px);\n      border-radius: 26px 26px 0 0;\n      padding: 14px 22px 22px;\n      border: 1px solid "+f6+";\n    }\n    .gifts-handle {\n      width: 40px;\n      height: 4px;\n      background: "+f7+";\n      border-radius: 4px;\n      margin: 0 auto 16px;\n    }\n    .gifts-title {\n      display: flex;\n      align-items: center;\n      gap: 8px;\n      color: var(--accent);\n      font-family: "+b7+";\n      font-weight: 700;\n      font-size: 15px;\n    }\n    .gifts-title svg { width: 20px; height: 20px; }\n    .gifts-text {\n      margin-top: 14px;\n      padding: 14px;\n      border-radius: 14px;\n      background: "+f8+";\n      border: 1px solid "+f9+";\n      font-family: "+g0+";\n      font-size: 14px;\n      line-height: 1.6;\n      white-space: pre-line;\n      text-align: center;\n      color: var(--text);\n    }\n    .gifts-copy {\n      margin-top: 14px;\n      width: 100%;\n      padding: 11px;\n      border-radius: 12px;\n      border: 1px solid "+i1+";\n      background: transparent;\n      color: var(--accent);\n      font-family: "+a0+';\n      font-weight: 600;\n      font-size: 14px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      gap: 8px;\n      cursor: pointer;\n    }\n    .gifts-copy svg { width: 17px; height: 17px; }\n\n    /* -------- \u062a\u0630\u064a\u064a\u0644 "\u0635\u0646\u0639 \u0628\u0648\u0627\u0633\u0637\u0629 \u0639\u0632\u0651\u0627\u0645\u0629" -------- */\n    .azzamah-footer { position: relative; display: flex; justify-content: center; margin: 6px 0 16px; z-index: 1; }\n    .azzamah-footer a {\n      display: inline-flex;\n      align-items: center;\n      padding: 6px 14px;\n      border-radius: 20px;\n      background: rgba(255,255,255,.45);\n      border: 1px solid rgba(255,255,255,.5);\n      backdrop-filter: blur(8px);\n      -webkit-backdrop-filter: blur(8px);\n      font-size: 11px;\n      color: rgba(0,0,0,.6);\n      letter-spacing: .3px;\n      text-decoration: none;\n    }\n\n    /* -------- \u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0627\u0644\u0625\u062c\u0628\u0627\u0631\u064a\u0629 \u0644\u0644\u0628\u0627\u0642\u0629 \u0627\u0644\u0645\u062c\u0627\u0646\u064a\u0629 (\u0628\u0646\u062f 9): \u062a\u064f\u0644\u062d\u064e\u0642 \u0628\u0634\u0627\u0631\u0629\n       "azzamah-footer" \u0628\u0627\u0644\u0623\u0633\u0641\u0644 \u0646\u0641\u0633\u0647\u0627 (\u062a\u0638\u0647\u0631/\u062a\u062e\u062a\u0641\u064a \u062d\u0633\u0628 \u0627\u0644\u0628\u0627\u0642\u0629 \u0639\u0628\u0631 limits\n       \u0628\u0645\u0643\u0627\u0646 \u0627\u0644\u062d\u0642\u0646 \u0628\u0627\u0644\u0623\u0633\u0641\u0644) - **\u0645\u0648** \u0646\u0645\u0637 \u0645\u062a\u0643\u0631\u0631 \u064a\u063a\u0637\u064a \u0627\u0644\u0635\u0641\u062d\u0629 \u0643\u0627\u0645\u0644\u0629 \u0643\u0645\u0627 \u0643\u0627\u0646\n       \u0645\u0637\u0628\u0651\u0642\u0627\u064b \u0633\u0627\u0628\u0642\u0627\u064b \u0628\u0627\u0644\u062e\u0637\u0623\u061b \u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0627\u0644\u0645\u0642\u0635\u0648\u062f\u0629 \u0623\u0635\u0644\u0627\u064b \u0643\u0627\u0646\u062a \u0627\u0644\u0634\u0627\u0631\u0629 \u0627\u0644\u0648\u0627\u062d\u062f\u0629\n       \u0647\u0630\u064a \u0641\u0642\u0637. -------- */\n\n    /* -------- \u062a\u0623\u062b\u064a\u0631 \u0627\u0644\u062a\u0633\u0627\u0642\u0637 -------- */\n    .falling-layer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }\n    .falling-particle {\n      position: absolute;\n      top: -10%;\n      will-change: transform, opacity;\n      animation-name: fallDown, fallSway;\n      animation-timing-function: linear, ease-in-out;\n      animation-iteration-count: infinite, infinite;\n    }\n    .falling-particle img { display: block; }\n    @keyframes fallDown {\n      0% { transform: translateY(-10vh); opacity: 0; }\n      6% { opacity: 1; }\n      85% { opacity: 1; }\n      100% { transform: translateY(110vh); opacity: 0; }\n    }\n    @keyframes fallSway {\n      0%, 100% { margin-left: 0; }\n      25% { margin-left: 14px; }\n      50% { margin-left: 0; }\n      75% { margin-left: -14px; }\n    }\n\n    /* -------- \u062a\u0646\u0633\u064a\u0642 \u0627\u0644\u0637\u0628\u0627\u0639\u0629 (\u0632\u0631 PDF): \u064a\u0641\u0631\u0636 \u0638\u0647\u0648\u0631 \u0643\u0644 \u0634\u064a \u0643\u0627\u0645\u0644 \u0628\u062f\u0648\u0646 \u0627\u0646\u062a\u0638\u0627\u0631\n       \u062d\u0631\u0643\u0627\u062a \u0627\u0644\u0633\u0643\u0631\u0648\u0644\u060c \u0648\u064a\u062e\u0641\u064a \u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0627\u0644\u062a\u0641\u0627\u0639\u0644\u064a\u0629 \u0627\u0644\u0644\u064a \u0645\u0627 \u0644\u0647\u0627 \u0645\u0639\u0646\u0649 \u0628\u0648\u0631\u0642\u0629\n       \u0645\u0637\u0628\u0648\u0639\u0629 (\u0623\u0632\u0631\u0627\u0631 \u0639\u0627\u0626\u0645\u0629\u060c \u062a\u0644\u0645\u064a\u062d\u0627\u062a\u060c \u062a\u0633\u0627\u0642\u0637\u060c \u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u0647\u062f\u0627\u064a\u0627). -------- */\n    @media print {\n      /* \u0627\u0644\u0634\u0627\u0631\u0629 \u0627\u0644\u0625\u062c\u0628\u0627\u0631\u064a\u0629 (azzamah-footer) \u0639\u0645\u062f\u0627\u064b \u063a\u064a\u0631 \u0645\u0630\u0643\u0648\u0631\u0629 \u0647\u0646\u0627 \u0628\u0623\u064a \u0642\u0627\u0639\u062f\u0629\n         \u0625\u062e\u0641\u0627\u0621 - \u064a\u062c\u0628 \u0623\u0646 \u062a\u0628\u0642\u0649 \u0638\u0627\u0647\u0631\u0629 \u0628\u0627\u0644\u0645\u0637\u0628\u0648\u0639/PDF \u0628\u0627\u0644\u0636\u0628\u0637 \u0645\u062a\u0644 \u0627\u0644\u0634\u0627\u0634\u0629 (\u0646\u0641\u0633\n         \u0633\u0628\u0628 \u0627\u0644\u062b\u063a\u0631\u0629 \u0627\u0644\u0645\u064f\u0635\u0644\u064e\u062d\u0629 \u0633\u0627\u0628\u0642\u0627\u064b \u0628\u0627\u0644\u0645\u0631\u062d\u0644\u0629 6: \u0623\u064a \u0637\u0628\u0627\u0639\u0629 \u0645\u062a\u0635\u0641\u062d \u0645\u0628\u0627\u0634\u0631\u0629\n         \u064a\u062c\u0628 \u0645\u0627 \u062a\u0633\u0645\u062d \u0628\u062a\u062d\u0627\u064a\u0644 \u0639\u0644\u0649 \u0639\u0644\u0627\u0645\u0629 \u0627\u0644\u0628\u0627\u0642\u0629 \u0627\u0644\u0645\u062c\u0627\u0646\u064a\u0629). */\n      .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer,\n      .cover-tap-area, .rsvp-submit { animation: none !important; }\n      .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer { display: none !important; }\n      .cover { height: auto !important; min-height: 0 !important; page-break-after: always; }\n      .section-shell, .timeline-dot, .timeline-line-fill, .timeline-card,\n      .rsvp-reveal, .slideshow-img, .overlay-el {\n        opacity: 1 !important;\n        transform: none !important;\n        height: auto !important;\n        animation: none !important;\n        transition: none !important;\n        display: revert !important;\n      }\n      .timeline-line-fill { height: 100% !important; }\n      .rsvp-form { display: none !important; }\n      body, html { background: #fff !important; }\n    }\n  </style>\n  '+i3+'\n</head>\n<body>\n  <div class="page">\n    '+g1+"\n    "+('  <div class="cover'+i8+'" id="cover">\n    '+g3+"\n    "+g2+"\n    "+g4+'\n    <button type="button" class="cover-tap-area" id="cover-tap" aria-label="\u062a\u0634\u063a\u064a\u0644"></button>\n    <div class="tap-hint" id="tap-hint"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg></div>\n    <div class="scroll-hint" id="scroll-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>\n  </div>')+"\n    "+i+"\n    "+f+"\n  </div>\n  "+g5+"\n  "+g6+"\n  "+g7+"\n  "+g8+"\n  "+g9+"\n  "+h0+"\n  "+("  <script>\n    (function () {\n      var cover = document.getElementById('cover');\n      var tapBtn = document.getElementById('cover-tap');\n      if (!cover || !tapBtn) return;\n      var revealed = false;\n\n      "+j2+"\n\n      tapBtn.addEventListener('click', function () {\n        if (revealed) return;\n        revealed = true;\n        cover.classList.add('revealed');\n\n        "+h2+"\n\n        "+h3+"\n\n        "+h4+"\n\n        "+i9+"\n      });\n\n      "+h5+"\n    })();\n  </script>")+"\n  "+h6+"\n    <script>\n    (function () {\n      if (!('IntersectionObserver' in window)) {\n        document.querySelectorAll('.timeline-dot, .timeline-line-fill, .timeline-card').forEach(function (el) {\n          el.classList.add('revealed');\n        });\n        document.querySelectorAll('.section-shell').forEach(function (el) { el.classList.add('revealed'); });\n        return;\n      }\n\n      // \u0627\u0646\u0628\u062b\u0627\u0642 \u0643\u0644 \u0628\u0637\u0627\u0642\u0629 \u0642\u0633\u0645 (\u0628\u0645\u0627 \u0641\u064a\u0647\u0627 RSVP) \u0639\u0646\u062f \u062f\u062e\u0648\u0644\u0647\u0627 \u0645\u0646\u0637\u0642\u0629 \u0627\u0644\u0631\u0624\u064a\u0629 \u0623\u062b\u0646\u0627\u0621\n      // \u0627\u0644\u0633\u0643\u0631\u0648\u0644 - \u064a\u0634\u062a\u063a\u0644 \u0645\u0631\u0629 \u0648\u062d\u062f\u0629 \u0628\u0633 \u0644\u0643\u0644 \u0642\u0633\u0645\u060c \u0648\u0627\u0644\u062e\u0644\u0641\u064a\u0629 (\u0644\u0648 \u0645\u0648\u062c\u0648\u062f\u0629) \u0628\u0631\u0651\u0627\n      // \u0647\u0630\u0627 \u0627\u0644\u0640 observer \u0641\u0645\u0627 \u062a\u062a\u0623\u062b\u0631 \u0625\u0637\u0644\u0627\u0642\u0627\u064b - \u0645\u0637\u0627\u0628\u0642 \u0644\u0640 buildSectionWidget.\n      var shellObserver = new IntersectionObserver(function (entries, obs) {\n        entries.forEach(function (entry) {\n          if (entry.isIntersecting) {\n            entry.target.classList.add('revealed');\n            obs.unobserve(entry.target);\n          }\n        });\n      }, { threshold: 0.15 });\n      document.querySelectorAll('.section-shell').forEach(function (el) { shellObserver.observe(el); });\n\n      function playTimeline(root) {\n        var dots = Array.prototype.slice.call(root.querySelectorAll('.timeline-dot'));\n        var lines = Array.prototype.slice.call(root.querySelectorAll('.timeline-line-fill'));\n        var cards = Array.prototype.slice.call(root.querySelectorAll('.timeline-card'));\n        var cardsByRow = Array.prototype.slice.call(root.querySelectorAll('.timeline-row')).map(function (row) {\n          return row.querySelector('.timeline-card');\n        });\n        var n = dots.length;\n        function revealStation(i) {\n          if (dots[i]) { dots[i].classList.add('revealed'); dots[i].classList.add('pulse'); }\n          if (cardsByRow[i]) cardsByRow[i].classList.add('revealed');\n        }\n        function go(i) {\n          if (i > 0 && lines[i - 1]) {\n            lines[i - 1].classList.add('revealed');\n            setTimeout(function () {\n              revealStation(i);\n              if (i < n - 1) setTimeout(function () { go(i + 1); }, 480);\n            }, 1000);\n          } else {\n            revealStation(0);\n            if (n > 1) setTimeout(function () { go(1); }, 480);\n          }\n        }\n        if (n > 0) go(0);\n      }\n\n      var timelineObserver = new IntersectionObserver(function (entries, obs) {\n        entries.forEach(function (entry) {\n          if (entry.isIntersecting) {\n            playTimeline(entry.target);\n            obs.unobserve(entry.target);\n          }\n        });\n      }, { threshold: 0.15 });\n      document.querySelectorAll('[data-animate=\"timeline\"]').forEach(function (el) { timelineObserver.observe(el); });\n    })();\n  </script>\n  "+h7+"\n  "+h8+"\n</body>\n</html>\n"
+return B.bi(B.eW(j3),$async$f9)
+case 3:h=j9
+l=B.n(i5)
+g=t.s
+f=B.k([],g)
+e=j3.go
+if(e!=null)A.d.j(f,B.bu("EEEE d MMMM yyyy","ar").N(e))
+e=j3.fx
+d=A.a.l(e==null?"":e)
+if(d.length!==0)A.d.j(f,d)
+c=f.length===0?"\u062f\u0639\u0648\u0629 \u0645\u0646 \u0639\u0632\u0651\u0627\u0645\u0629":A.d.I(f," \xb7 ")
+e=j3.f
+b=e==null
+a=A.a.l(b?"":e)
+a0=A.a.K(a,"https://")
+a1=j3.aw
+a2=A.a.l(a1==null?"":a1)
+g=B.k(['<meta property="og:type" content="website">','<meta property="og:site_name" content="\u0639\u0632\u0651\u0627\u0645\u0629">','<meta property="og:title" content="'+B.n(i5)+'">','<meta property="og:description" content="'+B.n(c)+'">','<meta name="description" content="'+B.n(c)+'">'],g)
+if(a2.length!==0)g.push('<meta property="og:url" content="'+B.n("https://invite.azzamah.com/"+a2)+'">')
+if(a0)g.push('<meta property="og:image" content="'+B.n(a)+'">')
+g.push('<meta name="twitter:card" content="'+(a0?"summary_large_image":"summary")+'">')
+g=A.d.I(g,"\n  ")
+a1=B.kE(j3)
+a3=B.ll(j3)
+a4=j3.ar
+a5=B.z(a4)
+a6=j3.ap
+a7=B.z(a6)
+a8=B.z(a4)
+a9=B.z(a4)
+b0=B.z(a6)
+b1=B.z(a4)
+a6=B.z(a6)
+b2=B.z(a4)
+b3=B.z(a4)
+b4=B.v(i6,0.06)
+b5=B.v(i6,0.18)
+b6=B.v(i8?j3.y2:i6,0.14)
+b7=B.z(a4)
+b8=B.v(i8?j3.y2:i6,0.85)
+b9=B.z(a4)
+c0=B.z(a4)
+c1=j3.aq
+c2=B.z(c1)
+c3=B.v(i8?j3.y2:i6,0.5)
+c4=B.v(i8?j3.y2:i6,0.5)
+c5=B.v(i8?j3.y2:i6,0.28)
+c6=B.v(i8?j3.y2:i6,0.5)
+c7=B.v(i8?j3.y2:i6,0.12)
+c8=B.v(i8?j3.y2:i6,0.55)
+c9=B.v(i8?j3.y2:i6,0.55)
+d0=B.v(i8?j3.y2:i6,0.55)
+d1=B.v(i8?j3.y2:i6,0.25)
+d2=B.v(i8?j3.y2:i6,0.18)
+d3=B.v(i8?j3.y2:i6,0.14)
+d4=B.v(i8?j3.y2:i6,0.4)
+d5=B.z(a4)
+d6=B.z(a4)
+d7=B.v(i6,0.08)
+d8=B.v(i6,0.25)
+d9=B.z(a4)
+e0=B.z(a4)
+e1=B.v(i8?j3.y2:i6,0.25)
+e2=B.v(i8?j3.y2:i6,0.25)
+e3=B.z(a4)
+e4=B.v(i8?j3.y2:i6,0.1)
+e5=B.z(a4)
+e6=B.z(a4)
+e7=B.z(a4)
+e8=B.v(i6,0.14)
+e9=B.v(i6,0.3)
+f0=B.z(a4)
+f1=B.v(i6,0.08)
+f2=B.v(i6,0.25)
+f3=B.z(a4)
+f4=B.z(a4)
+f5=B.z(a4)
+f6=B.z(a4)
+f7=B.v(i6,0.12)
+f8=B.z(a4)
+f9=B.v(i6,0.45)
+g0=B.v(i6,0.25)
+g1=B.v(i6,0.3)
+c1=B.z(c1)
+g2=B.v(i6,0.08)
+g3=B.v(i6,0.2)
+g4=B.z(a4)
+i6=B.v(i6,0.5)
+a4=B.z(a4)
+i8=j5?B.l0(j6):""
+if(i){g5=j3.r
+g5.toString
+g5='<div class="page-bg"><img src="'+B.n(g5)+'" alt="" decoding="async"></div>'}else g5=""
+g6=b||e.length===0?'<div class="cover-img" style="background:#EADFC8;"></div>':'<img class="cover-img" id="cover-img" src="'+B.n(e)+'" alt="'+B.n(i4)+'">'
+if(o){e=j3.w
+e.toString
+g7='<video class="cover-video" id="cover-video" playsinline preload="none" data-src="'+B.n(e)+'"></video>'}else g7=""
+g8=m?'<div class="overlay-layer" id="overlay-layer"></div>':""
+e=n?" has-more":""
+b=B.kq(j3,j4)
+g9=k?'<div class="falling-layer" id="falling-layer"></div>':""
+h0=B.kl(j3,j4)
+h1=B.km(j3,j4)
+if(j){h2=j3.rx
+h2.toString
+h2='<audio id="bg-audio" preload="none" loop src="'+B.n(h2)+'"></audio>'}else h2=""
+h3=B.kj(j3)
+h4=B.kr(j3)
+h5=m?B.kZ(p):"[]"
+p=n?"      // \u0633\u0643\u0631\u0648\u0644 \u0628\u0637\u064a\u0621 \u0644\u0622\u062e\u0631 \u0627\u0644\u0635\u0641\u062d\u0629 \u062a\u0645\u0627\u0645\u0627\u064b (\u0645\u0648 \u0642\u0641\u0632\u0629) - \u0627\u0644\u0633\u0631\u0639\u0629 \u062b\u0627\u0628\u062a\u0629 \u062a\u0642\u0631\u064a\u0628\u0627\u064b\n      // (\u0628\u0643\u0633\u0644/\u062b\u0627\u0646\u064a\u0629) \u0628\u063a\u0636 \u0627\u0644\u0646\u0638\u0631 \u0639\u0646 \u0637\u0648\u0644 \u0627\u0644\u062f\u0639\u0648\u0629\u060c \u0645\u0639 \u062d\u062f \u0623\u062f\u0646\u0649 \u0648\u0623\u0642\u0635\u0649 \u0644\u0644\u0645\u062f\u0629\n      // \u062d\u062a\u0649 \u0645\u0627 \u062a\u0635\u064a\u0631 \u0627\u0644\u062d\u0631\u0643\u0629 \u0633\u0631\u064a\u0639\u0629 \u062c\u062f\u0627\u064b \u0628\u062f\u0639\u0648\u0629 \u0642\u0635\u064a\u0631\u0629 \u0648\u0644\u0627 \u0637\u0648\u064a\u0644\u0629 \u062c\u062f\u0627\u064b \u0628\u062f\u0639\u0648\u0629\n      // \u0637\u0648\u064a\u0644\u0629. \u062a\u0646\u0644\u063a\u064a \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0644\u0648 \u0627\u0644\u0636\u064a\u0641 \u062a\u0641\u0627\u0639\u0644 \u064a\u062f\u0648\u064a\u0627\u064b (\u0633\u062d\u0628/\u0644\u0645\u0633/\u0633\u0647\u0645).\n      function __slowScrollToBottom() {\n        var startY = window.pageYOffset;\n        var targetY = document.documentElement.scrollHeight - window.innerHeight;\n        var distance = targetY - startY;\n        if (distance <= 4) return;\n\n        var PX_PER_SECOND = 22.5;\n        var duration = Math.max(8000, Math.min((distance / PX_PER_SECOND) * 1000, 40000));\n\n        var cancelled = false;\n        function cancel() { cancelled = true; }\n        ['wheel', 'touchstart', 'keydown'].forEach(function (evt) {\n          window.addEventListener(evt, cancel, { once: true, passive: true });\n        });\n\n        var startTime = null;\n        function step(ts) {\n          if (cancelled) return;\n          if (startTime === null) startTime = ts;\n          var progress = Math.min((ts - startTime) / duration, 1);\n          window.scrollTo(0, startY + distance * progress);\n          if (progress < 1) requestAnimationFrame(step);\n        }\n        requestAnimationFrame(step);\n      }\n      ":""
+if(o)h6="        var video = document.getElementById('cover-video');\n        if (video) {\n          video.addEventListener('canplay', function () { video.classList.add('is-ready'); }, { once: true });\n          video.src = video.dataset.src;\n          video.load();\n          video.play().catch(function () {});\n          "+(n?"          video.addEventListener('ended', function () {\n            setTimeout(__slowScrollToBottom, 3000);\n          }, { once: true });\n          ":"")+"\n        }\n        "
+else h6=""
+h7=j?"        var audio = document.getElementById('bg-audio');\n        if (audio) { audio.play().catch(function () {}); }\n        ":""
+h8=m?"        __startOverlay();\n        ":""
+h9=n&&!o?"        setTimeout(__slowScrollToBottom, 8000);\n        ":""
+i0=m?"      var OVERLAY_DATA = "+h5+";\n      // \u0645\u0631\u062c\u0639 \u062a\u062d\u062c\u064a\u0645 \u0627\u0644\u062e\u0637 - \u064a\u0642\u0627\u0628\u0644 overlayFontReferenceWidth \u0628\u0645\u0644\u0641\n      // lib/models/overlay_element.dart \u0628\u0627\u0644\u0636\u0628\u0637 (480 = \u0646\u0641\u0633 \u0631\u0642\u0645\n      // .page { max-width } \u062a\u062d\u062a \u0628\u0627\u0644\u0636\u0628\u0637 - \u0644\u0627\u0632\u0645 \u064a\u062a\u063a\u064a\u0651\u0631\u0648\u0627 \u0633\u0648\u0627 \u0644\u0648 \u062a\u063a\u064a\u0651\u0631 \u0623\u064a\n      // \u0645\u0646\u0647\u0645). fontSize \u064a\u064f\u062e\u0632\u064e\u0651\u0646 \u0643\u0631\u0642\u0645 \u0628\u0643\u0633\u0644 \"\u0639\u0644\u0649 \u0627\u0641\u062a\u0631\u0627\u0636 \u0639\u0631\u0636 \u0625\u0637\u0627\u0631 480px\"\u060c\n      // \u0641\u0644\u0627\u0632\u0645 \u064a\u064f\u062d\u062c\u064e\u0651\u0645 \u0647\u0646\u0627 \u0646\u0633\u0628\u0629\u064b \u0644\u0639\u0631\u0636 .cover \u0627\u0644\u0641\u0639\u0644\u064a \u0639\u0646\u062f \u0627\u0644\u0632\u0627\u0626\u0631 (\u064a\u062e\u062a\u0644\u0641 \u0639\u0646\n      // \u0639\u0631\u0636 \u0644\u0648\u062d\u0629 \u0627\u0644\u062a\u0635\u0645\u064a\u0645 \u0628\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0625\u062f\u0627\u0631\u0629) - \u0648\u0625\u0644\u0627 \u0627\u0644\u062d\u0631\u0641 \u064a\u0628\u064a\u0646 \u0628\u062d\u062c\u0645 \u0645\u062e\u062a\u0644\u0641\n      // \u062a\u0645\u0627\u0645\u0627\u064b \u0639\u0646 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629 \u0648\u0642\u062a \u0627\u0644\u062a\u0635\u0645\u064a\u0645 \u0631\u063a\u0645 \u0625\u0646\u0647 \u0646\u0641\u0633 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0645\u062d\u0641\u0648\u0638 \u0628\u0627\u0644\u0636\u0628\u0637.\n      var OVERLAY_FONT_REF_WIDTH = 480;\n      var overlayLayer = document.getElementById('overlay-layer');\n      var overlayNodes = [];\n      function __applyOverlayFontSizes() {\n        var coverWidth = overlayLayer.clientWidth || window.innerWidth;\n        var fontScale = coverWidth / OVERLAY_FONT_REF_WIDTH;\n        overlayNodes.forEach(function (item) {\n          if (item.el.type === 'text' || item.el.type === 'letters') {\n            item.node.style.fontSize = (item.el.fontSize * fontScale) + 'px';\n            if (item.el.shadow) {\n              item.node.style.textShadow = '0 0 ' + (item.el.shadowBlur * fontScale) + 'px ' + item.el.shadowColor;\n            }\n          }\n        });\n      }\n      function __buildOverlay() {\n        // \u0643\u0644 \u0639\u0646\u0635\u0631 \u064a\u062a\u0645\u0648\u0636\u0639 \u0628\u0645\u0631\u0643\u0632\u0647 \u0628\u0627\u0644\u0636\u0628\u0637 \u0639\u0646\u062f (x, y) \u0643\u0646\u0633\u0628\u0629 \u062e\u0637\u0651\u064a\u0629 \u0645\u0646 -1..1\n        // \u0644\u0639\u0631\u0636/\u0627\u0631\u062a\u0641\u0627\u0639 \u0627\u0644\u0625\u0637\u0627\u0631 - \u0628\u063a\u0636 \u0627\u0644\u0646\u0638\u0631 \u0639\u0646 \u062d\u062c\u0645 \u0627\u0644\u0639\u0646\u0635\u0631 (\u0639\u0631\u0636\u0647 %w) - \u062b\u0645\n        // `translate(-50%, -50%)` \u0628\u0623\u0633\u0641\u0644 \u064a\u0639\u064a\u062f \u062a\u0648\u0633\u064a\u0637\u0647 \u062d\u0648\u0644 \u062a\u0644\u0643 \u0627\u0644\u0646\u0642\u0637\u0629. \u0647\u0630\u0627\n        // \u064a\u0637\u0627\u0628\u0642 \u062a\u0645\u0627\u0645\u0627\u064b \u0635\u064a\u063a\u0629 \u0627\u0644\u062a\u0645\u0648\u0636\u0639 \u0628\u0645\u062d\u0631\u0631 \u0641\u0644\u0627\u062a\u0631 (\u0634\u0648\u0641 overlay_elements_layer.dart\n        // \u0648\u062a\u0639\u0644\u064a\u0642 Positioned \u0647\u0646\u0627\u0643) - \u0644\u0627 \u062a\u0636\u0641 \u0623\u064a \u0645\u0639\u0627\u0645\u0644 \u062a\u0639\u0648\u064a\u0636\u064a (fudge factor)\n        // \u0647\u0646\u0627\u061b \u0644\u0648 \u0638\u0647\u0631 \u0623\u064a \u0641\u0631\u0642 \u0645\u0648\u0642\u0639 \u0628\u064a\u0646 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629 \u0648\u0627\u0644\u0645\u0646\u0634\u0648\u0631 \u0641\u0627\u0644\u0633\u0628\u0628 \u0628\u0645\u0643\u0627\u0646 \u062b\u0627\u0646\u064a\u060c\n        // \u0645\u0648 \u0628\u0647\u0630\u064a \u0627\u0644\u0635\u064a\u063a\u0629 (\u0643\u0627\u0646\u062a \u0645\u0636\u0628\u0648\u0637\u0629 \u0633\u0627\u0628\u0642\u0627\u064b \u0628\u0645\u0639\u0627\u0645\u0644 OVERLAY_X_SPREAD \u062a\u0642\u0631\u064a\u0628\u064a\n        // \u0627\u0646\u062d\u0630\u0641 \u0644\u0623\u0646\u0647 \u0643\u0627\u0646 \u064a\u0639\u0627\u0644\u062c \u0641\u0631\u0642\u0627\u064b \u0633\u0628\u0628\u0647 Align \u0628\u0641\u0644\u0627\u062a\u0631\u060c \u0648\u0627\u0644\u0641\u0631\u0642 \u0630\u0627\u0643 \u0627\u0646\u062d\u0644 \u0645\u0646\n        // \u062c\u0630\u0648\u0631\u0647 \u0628\u0641\u0644\u0627\u062a\u0631 \u0628\u062f\u0644 \u062a\u0639\u0648\u064a\u0636\u0647 \u0647\u0646\u0627).\n        OVERLAY_DATA.forEach(function (el) {\n          var node = document.createElement('div');\n          node.className = 'overlay-el';\n          node.style.left = ((el.x + 1) / 2 * 100) + '%';\n          node.style.top = ((el.y + 1) / 2 * 100) + '%';\n          node.style.width = (el.w * 100) + '%';\n          if (el.type === 'text' || el.type === 'letters') {\n            node.style.fontFamily = \"'\" + el.fontFamily + \"', 'Tajawal', sans-serif\";\n            node.style.fontWeight = '700';\n            node.style.color = el.color;\n            node.textContent = el.text;\n          } else if (el.image) {\n            var img = document.createElement('img');\n            img.src = el.image;\n            img.style.width = '100%';\n            img.style.display = 'block';\n            node.appendChild(img);\n          }\n          overlayLayer.appendChild(node);\n          overlayNodes.push({ el: el, node: node });\n        });\n        __applyOverlayFontSizes();\n        // \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u062d\u062c\u064a\u0645 \u0644\u0648 \u062a\u063a\u064a\u0651\u0631 \u0639\u0631\u0636 \u0627\u0644\u0634\u0627\u0634\u0629 (\u062a\u062f\u0648\u064a\u0631 \u0627\u0644\u062c\u0647\u0627\u0632\u060c \u062a\u063a\u064a\u064a\u0631 \u062d\u062c\u0645\n        // \u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u0645\u062a\u0635\u0641\u062d \u0639\u0644\u0649 \u0627\u0644\u062d\u0627\u0633\u0648\u0628...) - fontSize \u0627\u0644\u0645\u0637\u0644\u0642 \u064a\u062d\u062a\u0627\u062c \u064a\u062a\u062d\u062f\u0651\u062b\n        // \u0645\u0639 \u0643\u0644 \u062a\u063a\u064a\u064a\u0631 \u0639\u0631\u0636 \u062d\u0642\u064a\u0642\u064a\u060c \u0645\u0648 \u0645\u0631\u0629 \u0648\u062d\u062f\u0629 \u0628\u0633 \u0639\u0646\u062f \u0627\u0644\u062a\u062d\u0645\u064a\u0644.\n        window.addEventListener('resize', __applyOverlayFontSizes);\n      }\n      function __startOverlay() {\n        __buildOverlay();\n        var start = Date.now();\n        var maxTime = OVERLAY_DATA.reduce(function (m, el) { return Math.max(m, el.delay + el.duration); }, 0) + 0.3;\n        function frame() {\n          var elapsed = (Date.now() - start) / 1000;\n          overlayNodes.forEach(function (item) {\n            var local = elapsed - item.el.delay;\n            var node = item.node;\n            if (local < 0) { node.style.opacity = 0; return; }\n            var dur = item.el.duration <= 0 ? 1 : item.el.duration;\n            var progress = Math.min(1, local / dur);\n            var curved = 1 - Math.pow(1 - progress, 2);\n            var opacity = Math.min(1, curved * item.el.opacity);\n            var translate = 'translate(-50%, -50%)';\n            var scale = 1;\n            if (item.el.anim === 'slideUp') translate += ' translateY(' + ((1 - curved) * 40) + 'px)';\n            else if (item.el.anim === 'slideDown') translate += ' translateY(' + ((1 - curved) * -40) + 'px)';\n            else if (item.el.anim === 'scale') scale = 0.7 + curved * 0.3;\n            else if (item.el.anim === 'zoom') scale = 0.3 + curved * 0.7;\n            var scaleX = scale * (item.el.flipH ? -1 : 1);\n            var scaleY = scale * (item.el.flipV ? -1 : 1);\n            node.style.opacity = opacity;\n            node.style.transform = translate + ' rotate(' + item.el.rot + 'deg) scale(' + scaleX + ', ' + scaleY + ')';\n          });\n          if (elapsed <= maxTime) requestAnimationFrame(frame);\n        }\n        requestAnimationFrame(frame);\n      }\n      ":""
+i1=B.kk(j3,k)
+i2=B.ko(j3,j4,j5)
+if(j5)i3="<script>\n    (function () {\n      function send(msg) {\n        try {\n          if (window.AzPreview && window.AzPreview.postMessage) {\n            window.AzPreview.postMessage(msg);\n          } else if (window.parent && window.parent !== window) {\n            window.parent.postMessage({ azPreview: msg }, '*');\n          }\n        } catch (e) {}\n      }\n      var pending = false;\n      window.addEventListener('scroll', function () {\n        if (pending) return;\n        pending = true;\n        requestAnimationFrame(function () {\n          pending = false;\n          send('scroll:' + Math.round(window.pageYOffset || 0));\n        });\n      }, { passive: true });\n      var target = "+(isFinite(j7)&&j7>0?A.bo.c1(j7):0)+";\n      function restore() {\n        if (target > 0) window.scrollTo(0, target);\n        send('ready');\n      }\n      if (document.readyState === 'loading') {\n        document.addEventListener('DOMContentLoaded', restore);\n      } else {\n        restore();\n      }\n      // \u0627\u0644\u0635\u0648\u0631 \u062a\u0643\u0628\u0651\u0631 \u0627\u0644\u0635\u0641\u062d\u0629 \u0628\u0639\u062f \u0627\u0644\u062a\u062d\u0645\u064a\u0644: \u0644\u0648 \u0627\u0644\u0645\u0648\u0636\u0639 \u0627\u0646\u0642\u0635\u0651 \u0642\u0628\u0644\u0647\u0627 \u0646\u0643\u0645\u0651\u0644\u0647.\n      window.addEventListener('load', function () {\n        if (target > 0 && (window.pageYOffset || 0) < target - 4) window.scrollTo(0, target);\n      });\n    })();\n  </script>"
+else i3=""
+q='<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>'+l+"</title>\n  "+g+"\n  "+a1+"\n  <style>\n    "+a3+"\n    "+h+"\n    :root {\n      --accent: "+i7+";\n      --accent2: "+i9+";\n      --bg: "+j0+";\n      --text: "+j1+";\n      --muted: "+j2+";\n    }\n    * { box-sizing: border-box; margin: 0; padding: 0; }\n    html, body {\n      background: var(--bg);\n      font-family: "+a5+';\n      color: var(--text);\n    }\n    body { min-height: 100vh; overflow-x: hidden; }\n    .page { max-width: 480px; margin: 0 auto; position: relative; }\n\n    /* -------- \u0635\u0648\u0631\u0629 \u062e\u0644\u0641\u064a\u0629 \u0639\u0627\u0645\u0629 \u0644\u0644\u062f\u0639\u0648\u0629 (\u062a\u0645\u062a\u062f \u062e\u0644\u0641 \u0643\u0644 \u0627\u0644\u0645\u062d\u062a\u0648\u0649) -------- */\n    .page-bg { position: absolute; inset: 0; z-index: 0; }\n    .page-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }\n\n    /* -------- \u0627\u0644\u063a\u0644\u0627\u0641 -------- */\n    .cover {\n      position: relative;\n      width: 100%;\n      height: 100vh;\n      min-height: 480px;\n      overflow: hidden;\n      background: #EADFC8;\n    }\n    .cover-img, .cover-video {\n      position: absolute;\n      inset: 0;\n      width: 100%;\n      height: 100%;\n      object-fit: cover;\n      display: block;\n      transition: opacity .5s ease;\n    }\n    .cover-video { opacity: 0; pointer-events: none; }\n    .cover.revealed .cover-video.is-ready { opacity: 1; }\n    .cover.revealed .cover-video.is-ready + .cover-img { opacity: 0; }\n    .cover-tap-area { position: absolute; inset: 0; z-index: 2; cursor: pointer; background: transparent; border: none; padding: 0; }\n    .cover.revealed .cover-tap-area { cursor: default; }\n\n    .tap-hint {\n      position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%);\n      width: 44px; height: 44px; border-radius: 999px;\n      background: rgba(255,255,255,.28); display: flex; align-items: center; justify-content: center;\n      animation: tapPulse 1s ease-in-out infinite alternate; z-index: 3;\n    }\n    .tap-hint svg { width: 24px; height: 24px; color: #fff; }\n    @keyframes tapPulse { from { transform: translateX(-50%) scale(1); opacity: .75; } to { transform: translateX(-50%) scale(1.12); opacity: 1; } }\n    .cover.revealed .tap-hint { display: none; }\n\n    .scroll-hint {\n      position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%);\n      display: none; animation: scrollBounce 1.2s ease-in-out infinite alternate; z-index: 3;\n    }\n    .scroll-hint svg { width: 26px; height: 26px; color: rgba(255,255,255,.7); }\n    @keyframes scrollBounce { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(6px); } }\n    .cover.revealed.has-more .scroll-hint { display: block; }\n\n    .overlay-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }\n    .overlay-el { position: absolute; opacity: 0; text-align: center; white-space: pre-line; }\n\n    /* -------- \u0642\u0633\u0645 A (\u0648\u0623\u064a \u0642\u0633\u0645 \u0644\u0627\u062d\u0642 \u064a\u0633\u062a\u062e\u062f\u0645 \u0646\u0641\u0633 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0632\u062c\u0627\u062c\u064a\u0629) -------- */\n    .section-shell {\n      position: relative;\n      margin: 20px 16px;\n      padding: 24px;\n      border-radius: 24px;\n      background: rgba(255, 255, 255, 0.18);\n      border: 1px solid rgba(255, 255, 255, 0.25);\n      backdrop-filter: blur(12px);\n      -webkit-backdrop-filter: blur(12px);\n      text-align: center;\n      /* \u062d\u0631\u0643\u0629 "\u0627\u0646\u0628\u062b\u0627\u0642" \u0627\u0644\u0642\u0633\u0645 \u0639\u0646\u062f \u062f\u062e\u0648\u0644\u0647 \u0645\u0646\u0637\u0642\u0629 \u0627\u0644\u0631\u0624\u064a\u0629 \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u0633\u0643\u0631\u0648\u0644 (\u062a\u0644\u0627\u0634\u064a +\n         \u0627\u0646\u0632\u0644\u0627\u0642 \u0628\u0633\u064a\u0637 \u0644\u0644\u0623\u0639\u0644\u0649) - \u0645\u0637\u0627\u0628\u0642\u0629 \u0644\u0640 ScrollRevealSection \u0628\u0641\u0644\u0627\u062a\u0631. \u062a\u064f\u0637\u0628\u064e\u0651\u0642\n         \u0639\u0644\u0649 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0646\u0641\u0633\u0647\u0627 \u0641\u0642\u0637\u060c \u0623\u0645\u0627 \u0627\u0644\u062e\u0644\u0641\u064a\u0629 (section-bg-img/page-bg) \u0641\u062a\u0628\u0642\u0649\n         \u062b\u0627\u0628\u062a\u0629 \u0628\u062f\u0648\u0646 \u0623\u064a \u062d\u0631\u0643\u0629 \u062f\u0627\u064a\u0645\u0627\u064b - \u0646\u0641\u0633 \u0633\u0644\u0648\u0643 buildSectionWidget \u0628\u0641\u0644\u0627\u062a\u0631\n         \u0628\u0627\u0644\u0636\u0628\u0637 (\u0627\u0644\u062d\u0631\u0643\u0629 \u062a\u064f\u0644\u0641 \u062d\u0648\u0644 child \u0642\u0628\u0644 \u0645\u0627 \u064a\u0648\u0636\u0639 \u0641\u0648\u0642 \u0627\u0644\u062e\u0644\u0641\u064a\u0629). */\n      opacity: 0;\n      transform: translateY(24px);\n      transition: opacity .9s ease-out, transform .9s ease-out;\n    }\n    .section-shell.revealed { opacity: 1; transform: translateY(0); }\n    .section-shell > * + * { margin-top: 18px; }\n\n    /* -------- \u0635\u0648\u0631\u0629 \u062e\u0644\u0641\u064a\u0629 \u062e\u0627\u0635\u0629 \u0628\u0642\u0633\u0645 \u0648\u0627\u062d\u062f -------- */\n    .section-bg-wrapper {\n      position: relative;\n      min-height: 280px;\n      width: 100%;\n      display: flex;\n      flex-direction: column;\n      justify-content: center;\n    }\n    .section-bg-img { position: absolute; inset: 0; background: rgba(0,0,0,0.03); overflow: hidden; }\n    .section-bg-img img { width: 100%; height: 100%; object-fit: cover; display: block; }\n\n    .title-decorative { color: var(--accent); }\n    .title-plain {\n      font-family: '+a7+";\n      font-size: 24px;\n      font-weight: 700;\n      color: var(--accent);\n    }\n    .welcome-note {\n      font-family: "+a8+";\n      font-size: "+B.i(j3.z)+"px;\n      /* \u0623\u064f\u0632\u064a\u0644 font-style: italic \u0627\u0644\u0642\u062f\u064a\u0645 - \u0627\u0644\u062e\u0637 \u064a\u064f\u0639\u0631\u0636 \u0627\u0644\u0622\u0646 \u0628\u0634\u0643\u0644 \u0645\u0633\u062a\u0642\u064a\u0645\n         \u0627\u062d\u062a\u0631\u0627\u0641\u064a. \u0627\u0644\u0645\u062d\u0627\u0630\u0627\u0629 (\u064a\u0645\u064a\u0646/\u0648\u0633\u0637/\u064a\u0633\u0627\u0631/\u0636\u0628\u0637) \u062a\u064f\u062d\u0642\u0646 Inline \u062d\u0633\u0628\n         draft.welcomeNoteAlign - \u0634\u0648\u0641 _sectionAInner \u0628\u0627\u0644\u0623\u0633\u0641\u0644. */\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n      display: block;\n      width: 100%;\n    }\n    .host-intro {\n      font-family: "+a9+";\n      font-size: "+B.i(j3.as)+"px;\n      color: var(--text);\n      white-space: pre-line;\n    }\n    .family-names {\n      font-family: "+b0+";\n      font-size: "+B.i(j3.ax)+"px;\n      font-weight: 700;\n      color: var(--accent);\n    }\n    .family-names .amp { font-size: 16px; margin: 6px 0; display: block; }\n    .family-names .line2 { font-size: "+B.i(j3.ch)+"px; }\n    .attendance-note {\n      font-family: "+b1+";\n      font-size: "+B.i(j3.cx)+"px;\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n    }\n\n    /* -------- \u0642\u0633\u0645 B: \u0627\u0633\u0645/\u0623\u0633\u0645\u0627\u0621 \u0635\u0627\u062d\u0628 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629 -------- */\n    .closing-names {\n      font-family: "+a6+";\n      font-size: "+B.i(j3.db)+"px;\n      font-weight: 700;\n      color: var(--accent);\n    }\n    .extra-note {\n      font-family: "+b2+";\n      font-size: "+B.i(j3.dy)+"px;\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n    }\n\n    /* -------- \u0642\u0633\u0645 C: \u0627\u0644\u0645\u0648\u0639\u062f \u0648\u0627\u0644\u0642\u0627\u0639\u0629 -------- */\n    .venue-note {\n      font-family: "+b3+";\n      font-size: 14px;\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n    }\n    .event-info-card {\n      display: flex;\n      align-items: center;\n      gap: 12px;\n      width: 100%;\n      padding: 14px 16px;\n      border-radius: 14px;\n      background: "+b4+";\n      border: 1px solid "+b5+";\n      text-align: right;\n    }\n    .event-info-card .info-icon {\n      flex: none;\n      width: 42px;\n      height: 42px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      border-radius: 999px;\n      background: "+b6+";\n      color: var(--accent2);\n    }\n    .event-info-card .info-icon svg { width: 20px; height: 20px; }\n    .event-info-card .info-text { flex: 1; min-width: 0; }\n    .event-info-card .info-label {\n      font-family: "+b7+";\n      font-size: 11px;\n      font-weight: 600;\n      color: "+b8+";\n    }\n    .event-info-card .info-value {\n      font-family: "+b9+";\n      font-size: 14.5px;\n      font-weight: 600;\n      color: var(--text);\n      margin-top: 2px;\n    }\n    .map-button {\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 8px;\n      width: 100%;\n      margin-top: 10px;\n      padding: 10px 16px;\n      border-radius: 12px;\n      border: 1px solid var(--accent);\n      color: var(--accent);\n      font-family: "+c0+";\n      font-size: 14px;\n      font-weight: 600;\n      text-decoration: none;\n    }\n    .map-button svg { width: 18px; height: 18px; }\n    .add-to-calendar { margin-top: 10px; }\n\n    /* -------- \u0642\u0633\u0645 D: \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0642\u0633\u0645 + \u0628\u0631\u0646\u0627\u0645\u062c \u0627\u0644\u062d\u0641\u0644 + \u0642\u0648\u0627\u0639\u062f \u0648\u062a\u0639\u0644\u064a\u0645\u0627\u062a -------- */\n    .section-header-label {\n      font-family: "+c2+";\n      font-size: 13px;\n      font-weight: 600;\n      color: var(--accent2);\n      margin-bottom: 10px;\n    }\n    .section-shell > .section-header-label + * { margin-top: 0 !important; }\n    .section-shell > .timeline + .rules-list { margin-top: 24px; }\n\n    .timeline { width: 100%; }\n    .timeline-row { display: flex; align-items: flex-start; width: 100%; }\n    .timeline-side { flex: 1; min-width: 0; display: flex; }\n    .timeline-side.side-a { justify-content: flex-end; }\n    .timeline-side.side-b { justify-content: flex-start; }\n    .timeline-center {\n      flex: none;\n      width: 46px;\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      align-self: stretch;\n    }\n    .timeline-dot {\n      flex: none;\n      width: 30px;\n      height: 30px;\n      margin-top: 3px;\n      border-radius: 999px;\n      background: var(--accent2);\n      color: #fff;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      opacity: 0;\n      transform: scale(.4);\n      transition: opacity .5s ease-out, transform .5s ease-out;\n      box-shadow: 0 0 14px "+c3+";\n    }\n    .timeline-dot.revealed { opacity: 1; transform: scale(1); }\n    .timeline-dot.pulse { animation: tlDotPulse .5s ease-out; }\n    @keyframes tlDotPulse { 0% { box-shadow: 0 0 14px "+c4+"; } 45% { box-shadow: 0 0 0 10px "+c5+"; } 100% { box-shadow: 0 0 14px "+c6+"; } }\n    .timeline-dot svg { width: 15px; height: 15px; }\n    .timeline-dot .dot-plain {\n      width: 7px;\n      height: 7px;\n      border-radius: 999px;\n      background: #fff;\n      display: block;\n    }\n    /* \u0627\u0644\u062e\u0637 \u0627\u0644\u0632\u0645\u0646\u064a: \u064a\u064f\u0631\u0633\u0645 \u062a\u062f\u0631\u064a\u062c\u064a\u0627\u064b \u0645\u0646 \u0627\u0644\u0623\u0639\u0644\u0649 \u0644\u0644\u0623\u0633\u0641\u0644 (\u0637\u0648\u0644 0 -> 100%) \u0645\u0639\n       \u062a\u0648\u0647\u062c/\u0644\u0645\u0639\u0627\u0646 \u0645\u062a\u062d\u0631\u0643 \u0645\u0633\u062a\u0645\u0631 \u0628\u0639\u062f \u0627\u0643\u062a\u0645\u0627\u0644 \u0627\u0644\u0631\u0633\u0645 - \u0645\u0637\u0627\u0628\u0642 \u0644\u0640 _GlowingLine\n       \u0628\u0641\u0644\u0627\u062a\u0631 (draw-in + shimmer). */\n    .timeline-line-wrap {\n      flex: 1;\n      min-height: 30px;\n      width: 3px;\n      margin: 4px 0;\n      position: relative;\n      border-radius: 2px;\n      overflow: hidden;\n    }\n    .timeline-line-bg {\n      position: absolute; inset: 0; border-radius: 2px;\n      background: "+c7+";\n    }\n    .timeline-line-fill {\n      position: absolute; left: 0; top: 0; width: 100%; height: 0%;\n      border-radius: 2px;\n      background: linear-gradient("+c8+", rgba(255,255,255,.95), "+c9+");\n      background-size: 100% 260%;\n      box-shadow: 0 0 8px "+d0+";\n      transition: height 1s cubic-bezier(.33,1,.68,1);\n    }\n    .timeline-line-fill.revealed { height: 100%; animation: tlLineShimmer 1.8s linear infinite; }\n    @keyframes tlLineShimmer { from { background-position: 0 -160%; } to { background-position: 0 160%; } }\n    .timeline-card {\n      --tl-dir: 1;\n      max-width: 220px;\n      margin-bottom: 30px;\n      padding: 12px 14px;\n      border-radius: 18px;\n      background: rgba(255, 255, 255, 0.35);\n      border: 1px solid "+d1+";\n      box-shadow: 0 6px 16px "+d2+";\n      opacity: 0;\n      transform: scale(.78) translateX(calc(var(--tl-dir) * 26px));\n      transition: opacity .8s ease-out, transform .8s cubic-bezier(.22,.9,.32,1.18);\n    }\n    .timeline-card.revealed { opacity: 1; transform: scale(1) translateX(0); }\n    .timeline-row:last-child .timeline-card { margin-bottom: 0; }\n    .timeline-card.align-start { text-align: right; }\n    .timeline-card.align-end { text-align: left; }\n    .time-badge {\n      display: inline-block;\n      padding: 5px 12px;\n      border-radius: 30px;\n      background: "+d3+";\n      border: 1px solid "+d4+u.p+d5+";\n      font-size: 12.5px;\n      font-weight: 700;\n    }\n    .timeline-label {\n      margin-top: 6px;\n      font-family: "+d6+";\n      font-size: 14.5px;\n      font-weight: 500;\n      line-height: 1.4;\n      color: var(--text);\n    }\n\n    .rules-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }\n    .rule-item {\n      display: flex;\n      align-items: flex-start;\n      gap: 10px;\n      width: 100%;\n      padding: 12px 16px;\n      border-radius: 14px;\n      background: "+d7+";\n      border: 1px solid "+d8+";\n      text-align: right;\n    }\n    .rule-item .rule-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent2); }\n    .rule-item .rule-text {\n      flex: 1;\n      min-width: 0;\n      font-family: "+d9+";\n      font-size: 14px;\n      line-height: 1.5;\n      color: var(--text);\n    }\n\n    /* -------- \u0642\u0633\u0645 E: \u0646\u0635 + \u0639\u0631\u0636 \u0634\u0631\u0627\u0626\u062d \u0635\u0648\u0631 -------- */\n    .slideshow-caption {\n      font-family: "+e0+";\n      font-size: 15px;\n      font-weight: 600;\n      color: var(--accent);\n    }\n    .slideshow-frame {\n      position: relative;\n      width: 100%;\n      aspect-ratio: 4 / 3;\n      border-radius: 16px;\n      overflow: hidden;\n    }\n    .slideshow-img {\n      position: absolute;\n      inset: 0;\n      width: 100%;\n      height: 100%;\n      object-fit: cover;\n      opacity: 0;\n      transition: opacity .7s ease;\n    }\n    .slideshow-img.active { opacity: 1; }\n    .slideshow-dots { display: flex; justify-content: center; gap: 3px; margin-top: 10px; }\n    .slideshow-dot {\n      width: 6px; height: 6px; border-radius: 3px;\n      background: "+e1+";\n      transition: width .3s ease, background .3s ease;\n    }\n    .slideshow-dot.active { width: 18px; background: var(--accent2); }\n\n    /* -------- \u0642\u0633\u0645 F: \u0645\u0639\u0631\u0636 \u0627\u0644\u0635\u0648\u0631 + \u0627\u0644\u0639\u062f\u0627\u062f \u0627\u0644\u062a\u0646\u0627\u0632\u0644\u064a -------- */\n    .gallery-grid {\n      display: grid;\n      grid-template-columns: repeat(2, 1fr);\n      gap: 8px;\n      width: 100%;\n    }\n    .gallery-grid img {\n      width: 100%;\n      aspect-ratio: 1 / 1;\n      object-fit: cover;\n      border-radius: 12px;\n      display: block;\n    }\n    .section-shell > .gallery-grid + .countdown { margin-top: 28px; }\n    /* \u0637\u0631\u064a\u0642\u062a\u0627 \u0627\u0644\u0639\u0631\u0636 \u0627\u0644\u0623\u062e\u0631\u064a\u0627\u0646 (\u0644\u0645\u0627 \u064a\u062e\u062a\u0627\u0631\u0647\u0627 \u0635\u0627\u062d\u0628 \u0627\u0644\u062f\u0639\u0648\u0629): \u0633\u0644\u0627\u064a\u062f\u0631 \u0635\u0648\u0631\u0629 \u0648\u062d\u062f\u0629\n       \u0643\u0644 \u0645\u0631\u0629\u060c \u0623\u0648 \u0635\u0641 \u0623\u0641\u0642\u064a \u064a\u062a\u0645\u0631\u0631. */\n    .gallery-slider, .gallery-row {\n      display: flex;\n      gap: 8px;\n      width: 100%;\n      overflow-x: auto;\n      scroll-snap-type: x mandatory;\n      -webkit-overflow-scrolling: touch;\n      scrollbar-width: none;\n    }\n    .gallery-slider::-webkit-scrollbar, .gallery-row::-webkit-scrollbar { display: none; }\n    .gallery-slider img, .gallery-row img {\n      aspect-ratio: 1 / 1;\n      object-fit: cover;\n      border-radius: 12px;\n      display: block;\n      scroll-snap-align: center;\n    }\n    .gallery-slider img { flex: 0 0 100%; width: 100%; }\n    .gallery-row img { flex: 0 0 62%; width: 62%; }\n    .gallery-dots { display: flex; justify-content: center; gap: 3px; margin-top: 10px; }\n    .gallery-dot {\n      width: 6px; height: 6px; border-radius: 3px;\n      background: "+e2+";\n      transition: width .3s ease, background .3s ease;\n    }\n    .gallery-dot.active { width: 18px; background: var(--accent2); }\n    .section-shell > .gallery-wrap + .countdown { margin-top: 28px; }\n\n    .countdown { width: 100%; text-align: center; }\n    .countdown-title {\n      font-family: "+e3+";\n      font-size: 16px;\n      font-weight: 600;\n      color: var(--text);\n      margin-bottom: 18px;\n    }\n    .countdown-units { display: flex; justify-content: space-evenly; gap: 8px; }\n    .countdown-unit { display: flex; flex-direction: column; align-items: center; gap: 6px; }\n    .countdown-unit .value-box {\n      width: 56px;\n      height: 70px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      border-radius: 14px;\n      background: "+e4+u.p+e5+";\n      font-size: 20px;\n      font-weight: 700;\n    }\n    .countdown-unit .unit-label { font-size: 11px; color: var(--muted); }\n    /* \u0628\u062f\u064a\u0644 \u062b\u0627\u0628\u062a \u0644\u0644\u0639\u062f\u0627\u062f \u0627\u0644\u062d\u064a (\u0628\u0646\u062f 7) - \u0646\u0641\u0633 \u0628\u0637\u0627\u0642\u0627\u062a \u0627\u0644\u0648\u062d\u062f\u0627\u062a \u0644\u0643\u0646 \u0628\u0639\u0631\u0636 \u0645\u0631\u0646\n       \u064a\u062a\u0651\u0633\u0639 \u0644\u0644\u0646\u0635 (\u062a\u0627\u0631\u064a\u062e/\u0648\u0642\u062a) \u0628\u062f\u0644 \u0631\u0642\u0645\u064a\u0646 \u0641\u0642\u0637. */\n    .countdown-unit .value-box.wide { width: auto; min-width: 56px; padding: 0 10px; white-space: nowrap; }\n\n    /* -------- \u0642\u0633\u0645 \u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062d\u0636\u0648\u0631 (RSVP) -------- */\n    /* \u0645\u0644\u0627\u062d\u0638\u0629: \u0623\u064f\u0632\u064a\u0644 \u0645\u0624\u062e\u0631\u0627\u064b \u0625\u062c\u0628\u0627\u0631 \u0627\u0644\u0642\u0633\u0645 \u0639\u0644\u0649 \u0627\u0631\u062a\u0641\u0627\u0639 \u0627\u0644\u0634\u0627\u0634\u0629 \u0643\u0627\u0645\u0644\u0629\n       (min-height: 100vh) \u0644\u0623\u0646\u0647 \u0643\u0627\u0646 \u064a\u062e\u0644\u064a \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0642\u0633\u0645 \u0641\u0627\u0636\u064a\u0629 \u0648\u0645\u0628\u0627\u0644\u063a \u0641\u064a\u0647\u0627 -\n       \u0628\u0637\u0627\u0642\u0629 RSVP \u0628\u0641\u0644\u0627\u062a\u0631 \u0645\u0642\u0627\u0633\u0647\u0627 \u062d\u0633\u0628 \u0645\u062d\u062a\u0648\u0627\u0647\u0627 \u0641\u0642\u0637 (\u0628\u062f\u0648\u0646 \u0623\u064a \u0641\u0631\u0636 \u0627\u0631\u062a\u0641\u0627\u0639)\u060c\n       \u0641\u0635\u0627\u0631 \u0627\u0644\u0642\u0633\u0645 \u0647\u0646\u0627 \u0646\u0641\u0633 \u0627\u0644\u0634\u064a - \u064a\u062a\u0628\u0639 \u0646\u0641\u0633 \u0628\u0637\u0627\u0642\u0629 .section-shell \u0627\u0644\u0639\u0627\u062f\u064a\u0629. */\n    /* \u0639\u0646\u0648\u0627\u0646 RSVP - \u0646\u0635 \u0639\u0627\u062f\u064a \u0628\u0644\u0648\u0646 accent \u0628\u062f\u0648\u0646 \u0623\u064a \u062a\u0623\u062b\u064a\u0631 \u0644\u0645\u0639\u0627\u0646 (\u062a\u0645\u062a\n       \u0625\u0632\u0627\u0644\u0629 \u0627\u0644\u0644\u0645\u0639\u0627\u0646 \u0627\u0644\u0645\u062a\u062f\u0631\u0651\u062c rsvpShimmer \u0628\u0646\u0627\u0621\u064b \u0639\u0644\u0649 \u0637\u0644\u0628 \u0635\u0631\u064a\u062d\u061b \u062d\u062c\u0645 \u0627\u0644\u062e\u0637\n       \u064a\u0628\u0642\u0649 \u0645\u0643\u0628\u0651\u0631 \u0634\u0648\u064a \u0639\u0646 \u0628\u0627\u0642\u064a \u0639\u0646\u0627\u0648\u064a\u0646 \u0627\u0644\u0623\u0642\u0633\u0627\u0645). */\n    #rsvp .section-header-label {\n      display: inline-block;\n      font-size: 16px;\n      color: var(--accent);\n    }\n\n    /* \u0627\u0644\u0643\u0634\u0641 \u0627\u0644\u062a\u062f\u0631\u064a\u062c\u064a \u0644\u062d\u0642\u0648\u0644 \u0646\u0645\u0648\u0630\u062c RSVP \u0648\u0627\u062d\u062f\u0627\u064b \u062a\u0644\u0648 \u0627\u0644\u0622\u062e\u0631 \u0628\u0639\u062f \u0627\u062e\u062a\u064a\u0627\u0631\n       \u0627\u0644\u062d\u0636\u0648\u0631/\u0627\u0644\u0627\u0639\u062a\u0630\u0627\u0631 - \u0645\u0637\u0627\u0628\u0642 \u0644\u062a\u062a\u0627\u0628\u0639 \u0627\u0644\u0638\u0647\u0648\u0631 \u0628\u0641\u0644\u0627\u062a\u0631 (\u0627\u0633\u0645 -> \u0647\u0627\u062a\u0641 -> \u0639\u062f\u062f\n       \u0627\u0644\u062d\u0636\u0648\u0631 -> \u0632\u0631 \u0627\u0644\u0625\u0631\u0633\u0627\u0644). */\n    .rsvp-reveal { opacity: 0; transform: translateY(14px); transition: opacity .38s ease-out, transform .38s ease-out; }\n    .rsvp-reveal.reveal-in { opacity: 1; transform: translateY(0); }\n\n    /* \u0646\u0628\u0636 \u062a\u0646\u0641\u0651\u0633 \u0647\u0627\u062f\u0626 \u0644\u0632\u0631 \u0627\u0644\u0625\u0631\u0633\u0627\u0644 \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631 - \u0645\u0637\u0627\u0628\u0642 \u0644\u062d\u0631\u0643\u0629 \u0627\u0644\u0632\u0631\n       \u0628\u0641\u0644\u0627\u062a\u0631 (breathing scale). \u064a\u062a\u0648\u0642\u0641 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u0625\u0631\u0633\u0627\u0644 (disabled)\n       \u0623\u0648 \u0628\u0639\u062f \u0646\u062c\u0627\u062d \u0627\u0644\u0639\u0645\u0644\u064a\u0629. */\n    .rsvp-submit { animation: rsvpBreathe 1.6s ease-in-out infinite; }\n    .rsvp-submit:disabled { animation: none; }\n    @keyframes rsvpBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }\n\n    /* \u0638\u0647\u0648\u0631 \u0623\u064a\u0642\u0648\u0646\u0629 \u0627\u0644\u0646\u062c\u0627\u062d \u0628\u0627\u0631\u062a\u062f\u0627\u062f \u062e\u0641\u064a\u0641 (elastic) - \u0645\u0637\u0627\u0628\u0642 \u0644\u062d\u0631\u0643\u0629 \u0623\u064a\u0642\u0648\u0646\u0629\n       _RsvpSuccessView \u0628\u0641\u0644\u0627\u062a\u0631. */\n    .rsvp-success.play svg, .rsvp-saved.play .rsvp-saved-icon svg {\n      animation: rsvpIconPop .5s cubic-bezier(.34,1.56,.64,1) 1;\n    }\n    @keyframes rsvpIconPop { from { transform: scale(0); } 60% { transform: scale(1.12); } to { transform: scale(1); } }\n\n    /* \u0643\u0648\u0646\u0641\u064a\u062a\u064a \u0639\u0646\u062f \u0646\u062c\u0627\u062d \u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062d\u0636\u0648\u0631 - \u0645\u0637\u0627\u0628\u0642 \u062d\u0631\u0641\u064a\u0627\u064b \u0644\u0640 _RsvpSuccessView\n       \u0628\u0641\u0644\u0627\u062a\u0631: \u0646\u0641\u0633 \u0627\u0644\u0623\u0644\u0648\u0627\u0646 \u0627\u0644\u0623\u0631\u0628\u0639\u0629 (accent/\u0630\u0647\u0628\u064a/\u0623\u0628\u064a\u0636/accent \u0634\u0641\u0627\u0641)\u060c \u0646\u0641\u0633\n       \u0639\u062f\u062f \u0627\u0644\u0642\u0637\u0639 (20)\u060c \u0648\u0646\u0641\u0633 \u0645\u0633\u0627\u0631 \u0627\u0644\u0627\u0646\u0641\u062c\u0627\u0631 \u0627\u0644\u0641\u064a\u0632\u064a\u0627\u0626\u064a (\u0632\u0627\u0648\u064a\u0629 \u0627\u0646\u0637\u0644\u0627\u0642 \u0644\u0644\u0623\u0639\u0644\u0649\n       + \u062a\u0633\u0627\u0631\u0639 \u062c\u0627\u0630\u0628\u064a\u0629 \u0644\u0644\u0623\u0633\u0641\u0644 \u062a\u062f\u0631\u064a\u062c\u064a\u0627\u064b via \u0627\u0644\u0645\u0631\u062d\u0644\u0629 \u0627\u0644\u0648\u0633\u0637\u0649 apex). */\n    .rsvp-confetti { position: relative; width: 100%; height: 0; overflow: visible; }\n    .confetti-piece {\n      position: absolute; top: 0; left: 50%; width: 7px; height: 4px;\n      opacity: 0; animation: confettiBurst 1.1s ease-out forwards;\n    }\n    @keyframes confettiBurst {\n      0% { opacity: 1; transform: translate(-50%, 0) rotate(0deg); }\n      45% { opacity: 1; transform: translate(var(--mx, 0), var(--my, -40px)) rotate(calc(var(--cr, 200deg) * 0.45)); }\n      100% { opacity: 0; transform: translate(var(--cx, 0), var(--cy, 90px)) rotate(var(--cr, 200deg)); }\n    }\n\n    .rsvp-note {\n      font-family: "+e6+";\n      font-size: 14px;\n      line-height: 1.6;\n      color: var(--text);\n      white-space: pre-line;\n    }\n    .rsvp-choices { display: flex; gap: 10px; width: 100%; justify-content: center; }\n    .rsvp-choice {\n      flex: 1;\n      max-width: 140px;\n      padding: 14px 8px;\n      border-radius: 18px;\n      border: 1px solid rgba(255,255,255,.5);\n      background: rgba(255,255,255,.35);\n      color: var(--accent);\n      font-family: "+e7+";\n      font-size: 13px;\n      font-weight: 700;\n      cursor: pointer;\n      display: flex; flex-direction: column; align-items: center; gap: 6px;\n    }\n    .rsvp-choice svg { width: 24px; height: 24px; }\n    .rsvp-choice.active {\n      background: "+e8+';\n      border-color: var(--accent);\n    }\n    .rsvp-choice[data-value="no"].active { color: #757575; border-color: #9e9e9e; }\n    .rsvp-form { display: none; flex-direction: column; gap: 12px; width: 100%; text-align: right; }\n    .rsvp-field {\n      width: 100%;\n      padding: 12px 14px;\n      border-radius: 12px;\n      border: 1px solid '+e9+";\n      background: rgba(255, 255, 255, 0.5);\n      font-family: "+f0+";\n      font-size: 14px;\n      color: var(--text);\n    }\n    .rsvp-field:focus { outline: none; border-color: var(--accent); }\n    textarea.rsvp-field { resize: none; min-height: 72px; line-height: 1.6; }\n    .rsvp-guest-stepper {\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      gap: 10px;\n      padding: 12px 14px;\n      border-radius: 12px;\n      background: "+f1+";\n      border: 1px solid "+f2+";\n    }\n    .rsvp-guest-stepper .stepper-label {\n      font-family: "+f3+";\n      font-size: 12.5px;\n      font-weight: 600;\n      color: var(--muted);\n    }\n    .rsvp-guest-stepper .stepper-row { display: flex; align-items: center; gap: 16px; }\n    .rsvp-guest-stepper button {\n      width: 44px;\n      height: 44px;\n      border-radius: 999px;\n      border: none;\n      background: var(--accent);\n      color: #fff;\n      font-size: 22px;\n      line-height: 1;\n      cursor: pointer;\n    }\n    .rsvp-guest-count { font-weight: 800; font-size: 18px; color: var(--accent); min-width: 24px; text-align: center; }\n    .rsvp-submit {\n      width: 100%;\n      padding: 13px;\n      border-radius: 14px;\n      border: none;\n      background: var(--accent);\n      color: #fff;\n      font-family: "+f4+";\n      font-size: 15px;\n      font-weight: 700;\n      cursor: pointer;\n    }\n    .rsvp-submit:disabled { opacity: 0.6; cursor: default; }\n    .rsvp-error {\n      display: none;\n      font-family: "+f5+";\n      font-size: 13px;\n      color: #C0392B;\n      text-align: center;\n    }\n    .rsvp-success, .rsvp-saved {\n      display: none;\n      flex-direction: column;\n      align-items: center;\n      gap: 10px;\n      text-align: center;\n      width: 100%;\n    }\n    .rsvp-success svg, .rsvp-saved .rsvp-saved-icon svg { width: 38px; height: 38px; color: var(--accent); }\n    .rsvp-success div, .rsvp-saved div {\n      font-family: "+f6+";\n      font-size: 14.5px;\n      color: var(--text);\n    }\n    .rsvp-saved-header { display: flex; align-items: center; gap: 10px; width: 100%; text-align: right; }\n    .rsvp-saved-header .rsvp-saved-icon {\n      flex: none; width: 44px; height: 44px; border-radius: 999px;\n      background: "+f7+";\n      display: flex; align-items: center; justify-content: center;\n    }\n    .rsvp-saved-title { font-weight: 700; color: var(--accent); font-size: 14.5px; }\n    .rsvp-saved-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: right; font-size: 13.5px; }\n    .rsvp-saved-row .rsvp-saved-label { color: var(--muted); font-weight: 600; font-size: 13px; }\n    .rsvp-saved-row span:last-child { font-weight: 700; color: var(--text); }\n    .rsvp-saved-edit {\n      margin-top: 4px;\n      background: none;\n      border: 1px solid var(--accent);\n      border-radius: 10px;\n      padding: 8px 14px;\n      color: var(--accent);\n      font-family: "+f8+";\n      font-size: 13px;\n      cursor: pointer;\n    }\n\n    /* -------- \u0627\u0644\u0623\u0632\u0631\u0627\u0631 \u0627\u0644\u0639\u0627\u0626\u0645\u0629 (\u0627\u0644\u0647\u062f\u0627\u064a\u0627 + \u0648\u0627\u062a\u0633\u0627\u0628) -------- */\n    .fab-container {\n      position: fixed;\n      left: 14px;\n      bottom: 18px;\n      display: flex;\n      flex-direction: column;\n      gap: 12px;\n      z-index: 40;\n    }\n    .fab {\n      width: 48px;\n      height: 48px;\n      border-radius: 999px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      border: 1.5px solid rgba(255, 255, 255, 0.55);\n      cursor: pointer;\n      text-decoration: none;\n    }\n    .fab svg { width: 22px; height: 22px; color: #fff; }\n    .fab-whatsapp { background: #25D366; box-shadow: 0 4px 14px rgba(37, 211, 102, 0.45); }\n    .fab-gifts { background: var(--accent); box-shadow: 0 4px 14px "+f9+"; }\n    .fab-pdf { background: #6B6B6B; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }\n\n    /* -------- \u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u0647\u062f\u0627\u064a\u0627 -------- */\n    .gifts-overlay {\n      position: fixed;\n      inset: 0;\n      background: rgba(0, 0, 0, 0.4);\n      display: none;\n      align-items: flex-end;\n      justify-content: center;\n      z-index: 50;\n    }\n    .gifts-overlay.open { display: flex; }\n    .gifts-sheet {\n      width: 100%;\n      max-width: 480px;\n      background: rgba(255, 255, 255, 0.55);\n      backdrop-filter: blur(16px);\n      -webkit-backdrop-filter: blur(16px);\n      border-radius: 26px 26px 0 0;\n      padding: 14px 22px 22px;\n      border: 1px solid "+g0+";\n    }\n    .gifts-handle {\n      width: 40px;\n      height: 4px;\n      background: "+g1+";\n      border-radius: 4px;\n      margin: 0 auto 16px;\n    }\n    .gifts-title {\n      display: flex;\n      align-items: center;\n      gap: 8px;\n      color: var(--accent);\n      font-family: "+c1+";\n      font-weight: 700;\n      font-size: 15px;\n    }\n    .gifts-title svg { width: 20px; height: 20px; }\n    .gifts-text {\n      margin-top: 14px;\n      padding: 14px;\n      border-radius: 14px;\n      background: "+g2+";\n      border: 1px solid "+g3+";\n      font-family: "+g4+";\n      font-size: 14px;\n      line-height: 1.6;\n      white-space: pre-line;\n      text-align: center;\n      color: var(--text);\n    }\n    .gifts-copy {\n      margin-top: 14px;\n      width: 100%;\n      padding: 11px;\n      border-radius: 12px;\n      border: 1px solid "+i6+";\n      background: transparent;\n      color: var(--accent);\n      font-family: "+a4+';\n      font-weight: 600;\n      font-size: 14px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      gap: 8px;\n      cursor: pointer;\n    }\n    .gifts-copy svg { width: 17px; height: 17px; }\n\n    /* -------- \u062a\u0630\u064a\u064a\u0644 "\u0635\u0646\u0639 \u0628\u0648\u0627\u0633\u0637\u0629 \u0639\u0632\u0651\u0627\u0645\u0629" -------- */\n    .azzamah-footer { position: relative; display: flex; justify-content: center; margin: 6px 0 16px; z-index: 1; }\n    .azzamah-footer a {\n      display: inline-flex;\n      align-items: center;\n      padding: 6px 14px;\n      border-radius: 20px;\n      background: rgba(255,255,255,.45);\n      border: 1px solid rgba(255,255,255,.5);\n      backdrop-filter: blur(8px);\n      -webkit-backdrop-filter: blur(8px);\n      font-size: 11px;\n      color: rgba(0,0,0,.6);\n      letter-spacing: .3px;\n      text-decoration: none;\n    }\n\n    /* -------- \u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0627\u0644\u0625\u062c\u0628\u0627\u0631\u064a\u0629 \u0644\u0644\u0628\u0627\u0642\u0629 \u0627\u0644\u0645\u062c\u0627\u0646\u064a\u0629 (\u0628\u0646\u062f 9): \u062a\u064f\u0644\u062d\u064e\u0642 \u0628\u0634\u0627\u0631\u0629\n       "azzamah-footer" \u0628\u0627\u0644\u0623\u0633\u0641\u0644 \u0646\u0641\u0633\u0647\u0627 (\u062a\u0638\u0647\u0631/\u062a\u062e\u062a\u0641\u064a \u062d\u0633\u0628 \u0627\u0644\u0628\u0627\u0642\u0629 \u0639\u0628\u0631 limits\n       \u0628\u0645\u0643\u0627\u0646 \u0627\u0644\u062d\u0642\u0646 \u0628\u0627\u0644\u0623\u0633\u0641\u0644) - **\u0645\u0648** \u0646\u0645\u0637 \u0645\u062a\u0643\u0631\u0631 \u064a\u063a\u0637\u064a \u0627\u0644\u0635\u0641\u062d\u0629 \u0643\u0627\u0645\u0644\u0629 \u0643\u0645\u0627 \u0643\u0627\u0646\n       \u0645\u0637\u0628\u0651\u0642\u0627\u064b \u0633\u0627\u0628\u0642\u0627\u064b \u0628\u0627\u0644\u062e\u0637\u0623\u061b \u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0627\u0644\u0645\u0642\u0635\u0648\u062f\u0629 \u0623\u0635\u0644\u0627\u064b \u0643\u0627\u0646\u062a \u0627\u0644\u0634\u0627\u0631\u0629 \u0627\u0644\u0648\u0627\u062d\u062f\u0629\n       \u0647\u0630\u064a \u0641\u0642\u0637. -------- */\n\n    /* -------- \u062a\u0623\u062b\u064a\u0631 \u0627\u0644\u062a\u0633\u0627\u0642\u0637 -------- */\n    .falling-layer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 30; }\n    .falling-particle {\n      position: absolute;\n      top: -10%;\n      will-change: transform, opacity;\n      animation-name: fallDown, fallSway;\n      animation-timing-function: linear, ease-in-out;\n      animation-iteration-count: infinite, infinite;\n    }\n    .falling-particle img { display: block; }\n    @keyframes fallDown {\n      0% { transform: translateY(-10vh); opacity: 0; }\n      6% { opacity: 1; }\n      85% { opacity: 1; }\n      100% { transform: translateY(110vh); opacity: 0; }\n    }\n    @keyframes fallSway {\n      0%, 100% { margin-left: 0; }\n      25% { margin-left: 14px; }\n      50% { margin-left: 0; }\n      75% { margin-left: -14px; }\n    }\n\n    /* -------- \u062a\u0646\u0633\u064a\u0642 \u0627\u0644\u0637\u0628\u0627\u0639\u0629 (\u0632\u0631 PDF): \u064a\u0641\u0631\u0636 \u0638\u0647\u0648\u0631 \u0643\u0644 \u0634\u064a \u0643\u0627\u0645\u0644 \u0628\u062f\u0648\u0646 \u0627\u0646\u062a\u0638\u0627\u0631\n       \u062d\u0631\u0643\u0627\u062a \u0627\u0644\u0633\u0643\u0631\u0648\u0644\u060c \u0648\u064a\u062e\u0641\u064a \u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0627\u0644\u062a\u0641\u0627\u0639\u0644\u064a\u0629 \u0627\u0644\u0644\u064a \u0645\u0627 \u0644\u0647\u0627 \u0645\u0639\u0646\u0649 \u0628\u0648\u0631\u0642\u0629\n       \u0645\u0637\u0628\u0648\u0639\u0629 (\u0623\u0632\u0631\u0627\u0631 \u0639\u0627\u0626\u0645\u0629\u060c \u062a\u0644\u0645\u064a\u062d\u0627\u062a\u060c \u062a\u0633\u0627\u0642\u0637\u060c \u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u0647\u062f\u0627\u064a\u0627). -------- */\n    @media print {\n      /* \u0627\u0644\u0634\u0627\u0631\u0629 \u0627\u0644\u0625\u062c\u0628\u0627\u0631\u064a\u0629 (azzamah-footer) \u0639\u0645\u062f\u0627\u064b \u063a\u064a\u0631 \u0645\u0630\u0643\u0648\u0631\u0629 \u0647\u0646\u0627 \u0628\u0623\u064a \u0642\u0627\u0639\u062f\u0629\n         \u0625\u062e\u0641\u0627\u0621 - \u064a\u062c\u0628 \u0623\u0646 \u062a\u0628\u0642\u0649 \u0638\u0627\u0647\u0631\u0629 \u0628\u0627\u0644\u0645\u0637\u0628\u0648\u0639/PDF \u0628\u0627\u0644\u0636\u0628\u0637 \u0645\u062a\u0644 \u0627\u0644\u0634\u0627\u0634\u0629 (\u0646\u0641\u0633\n         \u0633\u0628\u0628 \u0627\u0644\u062b\u063a\u0631\u0629 \u0627\u0644\u0645\u064f\u0635\u0644\u064e\u062d\u0629 \u0633\u0627\u0628\u0642\u0627\u064b \u0628\u0627\u0644\u0645\u0631\u062d\u0644\u0629 6: \u0623\u064a \u0637\u0628\u0627\u0639\u0629 \u0645\u062a\u0635\u0641\u062d \u0645\u0628\u0627\u0634\u0631\u0629\n         \u064a\u062c\u0628 \u0645\u0627 \u062a\u0633\u0645\u062d \u0628\u062a\u062d\u0627\u064a\u0644 \u0639\u0644\u0649 \u0639\u0644\u0627\u0645\u0629 \u0627\u0644\u0628\u0627\u0642\u0629 \u0627\u0644\u0645\u062c\u0627\u0646\u064a\u0629). */\n      .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer,\n      .cover-tap-area, .rsvp-submit { animation: none !important; }\n      .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer { display: none !important; }\n      .cover { height: auto !important; min-height: 0 !important; page-break-after: always; }\n      .section-shell, .timeline-dot, .timeline-line-fill, .timeline-card,\n      .rsvp-reveal, .slideshow-img, .overlay-el {\n        opacity: 1 !important;\n        transform: none !important;\n        height: auto !important;\n        animation: none !important;\n        transition: none !important;\n        display: revert !important;\n      }\n      .timeline-line-fill { height: 100% !important; }\n      .rsvp-form { display: none !important; }\n      body, html { background: #fff !important; }\n    }\n  </style>\n  '+i8+'\n</head>\n<body>\n  <div class="page">\n    '+g5+"\n    "+('  <div class="cover'+e+'" id="cover">\n    '+g7+"\n    "+g6+"\n    "+g8+'\n    <button type="button" class="cover-tap-area" id="cover-tap" aria-label="\u062a\u0634\u063a\u064a\u0644"></button>\n    <div class="tap-hint" id="tap-hint"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg></div>\n    <div class="scroll-hint" id="scroll-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>\n  </div>')+"\n    "+b+'\n      <div class="azzamah-footer">\n    <a href="https://azzamah.com" target="_blank" rel="noopener">\u0635\u0646\u0639 \u0628\u0648\u0627\u0633\u0637\u0629 \u0639\u0632\u0651\u0627\u0645\u0629</a>\n  </div>\n  </div>\n  '+g9+"\n  "+h0+"\n  "+h1+"\n  "+h2+"\n  "+h3+"\n  "+h4+"\n  "+("  <script>\n    (function () {\n      var cover = document.getElementById('cover');\n      var tapBtn = document.getElementById('cover-tap');\n      if (!cover || !tapBtn) return;\n      var revealed = false;\n\n      "+p+"\n\n      tapBtn.addEventListener('click', function () {\n        if (revealed) return;\n        revealed = true;\n        cover.classList.add('revealed');\n\n        "+h6+"\n\n        "+h7+"\n\n        "+h8+"\n\n        "+h9+"\n      });\n\n      "+i0+"\n    })();\n  </script>")+"\n  "+i1+"\n    <script>\n    (function () {\n      if (!('IntersectionObserver' in window)) {\n        document.querySelectorAll('.timeline-dot, .timeline-line-fill, .timeline-card').forEach(function (el) {\n          el.classList.add('revealed');\n        });\n        document.querySelectorAll('.section-shell').forEach(function (el) { el.classList.add('revealed'); });\n        return;\n      }\n\n      // \u0627\u0646\u0628\u062b\u0627\u0642 \u0643\u0644 \u0628\u0637\u0627\u0642\u0629 \u0642\u0633\u0645 (\u0628\u0645\u0627 \u0641\u064a\u0647\u0627 RSVP) \u0639\u0646\u062f \u062f\u062e\u0648\u0644\u0647\u0627 \u0645\u0646\u0637\u0642\u0629 \u0627\u0644\u0631\u0624\u064a\u0629 \u0623\u062b\u0646\u0627\u0621\n      // \u0627\u0644\u0633\u0643\u0631\u0648\u0644 - \u064a\u0634\u062a\u063a\u0644 \u0645\u0631\u0629 \u0648\u062d\u062f\u0629 \u0628\u0633 \u0644\u0643\u0644 \u0642\u0633\u0645\u060c \u0648\u0627\u0644\u062e\u0644\u0641\u064a\u0629 (\u0644\u0648 \u0645\u0648\u062c\u0648\u062f\u0629) \u0628\u0631\u0651\u0627\n      // \u0647\u0630\u0627 \u0627\u0644\u0640 observer \u0641\u0645\u0627 \u062a\u062a\u0623\u062b\u0631 \u0625\u0637\u0644\u0627\u0642\u0627\u064b - \u0645\u0637\u0627\u0628\u0642 \u0644\u0640 buildSectionWidget.\n      var shellObserver = new IntersectionObserver(function (entries, obs) {\n        entries.forEach(function (entry) {\n          if (entry.isIntersecting) {\n            entry.target.classList.add('revealed');\n            obs.unobserve(entry.target);\n          }\n        });\n      }, { threshold: 0.15 });\n      document.querySelectorAll('.section-shell').forEach(function (el) { shellObserver.observe(el); });\n\n      function playTimeline(root) {\n        var dots = Array.prototype.slice.call(root.querySelectorAll('.timeline-dot'));\n        var lines = Array.prototype.slice.call(root.querySelectorAll('.timeline-line-fill'));\n        var cards = Array.prototype.slice.call(root.querySelectorAll('.timeline-card'));\n        var cardsByRow = Array.prototype.slice.call(root.querySelectorAll('.timeline-row')).map(function (row) {\n          return row.querySelector('.timeline-card');\n        });\n        var n = dots.length;\n        function revealStation(i) {\n          if (dots[i]) { dots[i].classList.add('revealed'); dots[i].classList.add('pulse'); }\n          if (cardsByRow[i]) cardsByRow[i].classList.add('revealed');\n        }\n        function go(i) {\n          if (i > 0 && lines[i - 1]) {\n            lines[i - 1].classList.add('revealed');\n            setTimeout(function () {\n              revealStation(i);\n              if (i < n - 1) setTimeout(function () { go(i + 1); }, 480);\n            }, 1000);\n          } else {\n            revealStation(0);\n            if (n > 1) setTimeout(function () { go(1); }, 480);\n          }\n        }\n        if (n > 0) go(0);\n      }\n\n      var timelineObserver = new IntersectionObserver(function (entries, obs) {\n        entries.forEach(function (entry) {\n          if (entry.isIntersecting) {\n            playTimeline(entry.target);\n            obs.unobserve(entry.target);\n          }\n        });\n      }, { threshold: 0.15 });\n      document.querySelectorAll('[data-animate=\"timeline\"]').forEach(function (el) { timelineObserver.observe(el); });\n    })();\n  </script>\n  "+i2+"\n  "+i3+"\n</body>\n</html>\n"
 s=1
 break
 case 1:return B.d3(q,r)}})
@@ -2930,7 +2929,7 @@ break
 default:j=""}if(j.length===0)return""
 g='<div class="section-shell"'+(e!=null?' id="'+e+'"':"")+">"+j+"</div>"
 f=b.bM.i(0,a.b)
-if(f==null||f.length===0||!c.x)return g
+if(f==null||f.length===0||!c.y)return g
 return'<div class="section-bg-wrapper"><div class="section-bg-img"><img src="'+B.n(f)+'" loading="lazy" decoding="async" alt=""></div>'+g+"</div>"},
 l8(a){var s,r=a.cy
 if(A.a.l(r).length===0)return""
@@ -3026,7 +3025,7 @@ A.d.j(f,'    <div class="timeline-row">\n      <div class="timeline-side side-a"
 kp(a){var s=B.C(a)
 return'<div class="rules-list">'+new B.G(a,s.h("e(1)").a(new B.eP()),s.h("G<1,e>")).F(0)+"</div>"},
 lb(a,b){var s,r,q,p,o,n,m,l,k
-if(!b.r)return""
+if(!b.w)return""
 s=a.k3
 if(s.length===0)return""
 r=t.s
@@ -3049,7 +3048,7 @@ if(r>1){k=J.h6(r,t.N)
 for(n=0;n<r;++n)k[n]='<span class="slideshow-dot'+(n===0?" active":"")+'"></span>'
 l+='<div class="slideshow-dots">'+A.d.F(k)+"</div>"}A.d.j(q,l+"</div>")
 return A.d.F(q)},
-lc(a,b){var s,r,q,p,o,n,m,l,k,j,i=b.f,h=a.k4,g=J.iJ(i==null?h:B.jt(h,0,B.f7(i,"count",t.S),B.C(h).c))
+lc(a,b){var s,r,q,p,o,n,m,l,k,j,i=b.r,h=a.k4,g=J.iJ(i==null?h:B.jt(h,0,B.f7(i,"count",t.S),B.C(h).c))
 h=a.go
 s=h==null
 if(g.length===0&&s)return""
@@ -3065,12 +3064,12 @@ q=g.length
 if(q>1){n=J.h6(q,t.N)
 for(m=0;m<q;++m)n[m]='<span class="gallery-dot'+(m===0?" active":"")+'"></span>'
 o+='<div class="gallery-dots">'+A.d.F(n)+'</div><script>(function(){var w=document.currentScript.parentNode;var s=w.querySelector(".gallery-slider");var d=w.querySelectorAll(".gallery-dot");if(!s||!d.length)return;s.addEventListener("scroll",function(){var i=Math.round(Math.abs(s.scrollLeft)/((s.clientWidth+8)||1));for(var k=0;k<d.length;k++)d[k].classList.toggle("active",k===i);},{passive:true});})();</script>'}A.d.j(r,o+"</div>")
-break}}if(!s){if(b.as)h='  <div class="countdown">\n    <div class="countdown-title">\u0627\u0644\u0648\u0642\u062a \u0627\u0644\u0645\u062a\u0628\u0642\u064a \u062d\u062a\u0649 \u0646\u0644\u062a\u0642\u064a</div>\n    <div class="countdown-units">\n      <div class="countdown-unit"><div class="value-box" id="cd-days">\u2014</div><div class="unit-label">\u064a\u0648\u0645</div></div>\n      <div class="countdown-unit"><div class="value-box" id="cd-hours">\u2014</div><div class="unit-label">\u0633\u0627\u0639\u0629</div></div>\n      <div class="countdown-unit"><div class="value-box" id="cd-minutes">\u2014</div><div class="unit-label">\u062f\u0642\u064a\u0642\u0629</div></div>\n      <div class="countdown-unit"><div class="value-box" id="cd-seconds">\u2014</div><div class="unit-label">\u062b\u0627\u0646\u064a\u0629</div></div>\n    </div>\n  </div>'
+break}}if(!s){if(b.at)h='  <div class="countdown">\n    <div class="countdown-title">\u0627\u0644\u0648\u0642\u062a \u0627\u0644\u0645\u062a\u0628\u0642\u064a \u062d\u062a\u0649 \u0646\u0644\u062a\u0642\u064a</div>\n    <div class="countdown-units">\n      <div class="countdown-unit"><div class="value-box" id="cd-days">\u2014</div><div class="unit-label">\u064a\u0648\u0645</div></div>\n      <div class="countdown-unit"><div class="value-box" id="cd-hours">\u2014</div><div class="unit-label">\u0633\u0627\u0639\u0629</div></div>\n      <div class="countdown-unit"><div class="value-box" id="cd-minutes">\u2014</div><div class="unit-label">\u062f\u0642\u064a\u0642\u0629</div></div>\n      <div class="countdown-unit"><div class="value-box" id="cd-seconds">\u2014</div><div class="unit-label">\u062b\u0627\u0646\u064a\u0629</div></div>\n    </div>\n  </div>'
 else{l=B.bu("EEEE d MMMM","ar").N(h)
 k=B.bu("yyyy","ar").N(h)
 j=B.bu("hh:mm a","ar").N(h)
 h='  <div class="countdown">\n    <div class="countdown-title">\u0645\u0648\u0639\u062f \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629</div>\n    <div class="countdown-units">\n      <div class="countdown-unit"><div class="value-box wide">'+B.n(l)+'</div><div class="unit-label">\u0627\u0644\u062a\u0627\u0631\u064a\u062e</div></div>\n      <div class="countdown-unit"><div class="value-box">'+B.n(k)+'</div><div class="unit-label">\u0627\u0644\u0633\u0646\u0629</div></div>\n      <div class="countdown-unit"><div class="value-box wide">'+B.n(j)+'</div><div class="unit-label">\u0627\u0644\u0648\u0642\u062a</div></div>\n    </div>\n  </div>'}A.d.j(r,h)}return A.d.F(r)},
-kl(a,b){var s,r=a.p3,q=A.a.l(r==null?"":r).length===0,p=a.p2,o=A.a.l(p==null?"":p).length!==0&&b.y,n=a.b_&&b.x
+kl(a,b){var s,r=a.p3,q=A.a.l(r==null?"":r).length===0,p=a.p2,o=A.a.l(p==null?"":p).length!==0&&b.z,n=a.b_&&b.y
 if(q&&!o&&!n)return""
 s=B.k([],t.s)
 if(!q){r.toString
@@ -3079,7 +3078,7 @@ A.d.j(s,'<a class="fab fab-whatsapp" href="https://wa.me/'+B.w(r,q,"")+'" target
 if(n)A.d.j(s,'<button type="button" class="fab fab-pdf" onclick="__printPdf()" title="\u062d\u0641\u0638 \u0643\u0640 PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15v-3h1.3a1 1 0 1 1 0 2H9m4-2v3m0-3h1.2a.8.8 0 0 1 .8.8v1.4a.8.8 0 0 1-.8.8H13m4-3h1.5M17 15v-3"/></svg></button>')
 return'<div class="fab-container">'+A.d.F(s)+"</div>"},
 km(a,b){var s
-if(b.y){s=a.p2
+if(b.z){s=a.p2
 s=A.a.l(s==null?"":s).length===0}else s=!0
 if(s)return""
 s=a.p2
@@ -3102,7 +3101,7 @@ return"  <script>\n    window.addEventListener('load', function () {\n      var 
 ko(a,b,c){var s,r,q,p,o,n,m=a.au,l=B.C(m),k=new B.S(m,l.h("q(1)").a(new B.eO()),l.h("S<1>")),j=!k.gv(0).p()||k.gb0(0).b
 m=a.p2
 m=A.a.l(m==null?"":m).length===0
-s=a.b_&&b.x
+s=a.b_&&b.y
 if(!j&&m&&!s)return""
 r=s?"      window.__printPdf = function () { window.print(); };\n":""
 if(j){l=B.aI("https://sayhaiiirpecqioxhcke.supabase.co")
@@ -3256,7 +3255,7 @@ _.CW=r
 _.fy=s},
 bu(a,b){var s=B.m1(b,B.lx(),null)
 s.toString
-s=new B.am(new B.dn(),s)
+s=new B.an(new B.dn(),s)
 s.ak(a)
 return s},
 iS(a){return $.dc().J(a)},
@@ -3266,7 +3265,7 @@ if(a==="''")return"'"
 else{s=A.a.m(a,1,a.length-1)
 r=$.iw()
 return B.w(s,r,"'")}},
-am:function am(a,b){var _=this
+an:function an(a,b){var _=this
 _.a=a
 _.c=b
 _.x=_.w=_.f=_.e=_.d=null},
@@ -3392,7 +3391,7 @@ jn(a,b){return"https://media.azzamah.com/"+a+"/"+b},
 i7(a){var s
 if($.dc() instanceof B.bb){$.ky=B.lw()
 $.da=$.d7=null}if($.fo() instanceof B.bb)$.lv=B.lu()
-s=new B.J($.E,t.d4)
+s=new B.K($.E,t.d4)
 s.a8(null)
 return s},
 lw(){var s=null
@@ -3682,9 +3681,9 @@ B.cq.prototype={
 k(a){return"LateInitializationError: "+this.a}}
 B.e4.prototype={}
 B.bw.prototype={}
-B.I.prototype={
+B.J.prototype={
 gv(a){var s=this
-return new B.aO(s,s.gn(s),B.M(s).h("aO<I.E>"))},
+return new B.aO(s,s.gn(s),B.M(s).h("aO<J.E>"))},
 I(a,b){var s,r,q,p=this,o=p.gn(p)
 if(b.length!==0){if(o===0)return""
 s=B.i(p.H(0,0))
@@ -3773,7 +3772,7 @@ k(a){return B.fv(this)},
 b8(a,b,c,d){var s=B.bF(c,d)
 this.P(0,new B.dj(this,B.M(this).u(c).u(d).h("aE<1,2>(3,4)").a(b),s))
 return s},
-$iao:1}
+$iap:1}
 B.dj.prototype={
 $2(a,b){var s=B.M(this.a),r=this.b.$2(s.c.a(a),s.y[1].a(b))
 this.c.D(0,r.a,r.b)},
@@ -3828,7 +3827,7 @@ if(r!=null)return r
 r=this.a
 s=r!==null&&typeof r==="object"?r.stack:null
 return this.b=s==null?"":s},
-$iap:1}
+$iaq:1}
 B.aB.prototype={
 k(a){var s=this.constructor,r=s==null?null:s.name
 return"Closure '"+B.ih(r==null?"unknown":r)+"'"},
@@ -4200,20 +4199,20 @@ else p=l.ah(l,t.x.a(q),m,o,n)
 try{o=r.$ti.h("2/").a(p)
 return o}catch(s){if(t.b7.b(B.bq(s))){if((r.c&1)!==0)throw B.h(B.ar("The error handler of Future.then must return a value of the returned future's type","onError"))
 throw B.h(B.ar("The error handler of Future.catchError must return a value of the future's type","onError"))}else throw s}}}
-B.J.prototype={
+B.K.prototype={
 a5(a,b,c){var s,r,q,p=this.$ti
 p.u(c).h("1/(2)").a(a)
 s=$.E
 if(s===A.ah){if(b!=null&&!t.Q.b(b)&&!t.x.b(b))throw B.h(B.dg(b,"onError",u.c))}else{r=p.c
 a=s.aQ(s,c.h("@<0/>").u(r).h("1(2)").a(a),c.h("0/"),r)
-if(b!=null)b=B.l2(b,s)}q=new B.J(s,c.h("J<0>"))
+if(b!=null)b=B.l2(b,s)}q=new B.K(s,c.h("K<0>"))
 r=b==null?1:3
 this.a7(new B.aR(q,r,a,b,p.h("@<1>").u(c).h("aR<1,2>")))
 return q},
 c2(a,b){return this.a5(a,null,b)},
 aT(a,b,c){var s,r=this.$ti
 r.u(c).h("1/(2)").a(a)
-s=new B.J($.E,c.h("J<0>"))
+s=new B.K($.E,c.h("K<0>"))
 this.a7(new B.aR(s,19,a,b,r.h("@<1>").u(c).h("aR<1,2>")))
 return s},
 by(a){this.a=this.a&1|16
@@ -4301,10 +4300,10 @@ if(p==null)p=B.dh(q)
 n=k.a
 n.c=new B.aa(q,p)
 q=n}q.b=!0
-return}if(j instanceof B.J&&(j.a&24)!==0){if((j.a&16)!==0){q=k.a
+return}if(j instanceof B.K&&(j.a&24)!==0){if((j.a&16)!==0){q=k.a
 q.c=t.n.a(j.c)
-q.b=!0}return}if(j instanceof B.J){m=k.b.a
-l=new B.J(m.b,m.$ti)
+q.b=!0}return}if(j instanceof B.K){m=k.b.a
+l=new B.K(m.b,m.$ti)
 j.a5(new B.es(l,m),new B.et(l),t.H)
 q=k.a
 q.c=l
@@ -4493,7 +4492,7 @@ J(a){return this.gS().t(0,a)},
 gn(a){var s=this.gS()
 return s.gn(s)},
 k(a){return B.fv(this)},
-$iao:1}
+$iap:1}
 B.dR.prototype={
 $2(a,b){var s,r=this.a
 if(!r.a)this.b.a+=", "
@@ -4811,14 +4810,14 @@ gC(a){return B.lF(this)},
 toString(){return this.k(this)}}
 B.d_.prototype={
 k(a){return""},
-$iap:1}
+$iaq:1}
 B.a0.prototype={
 gn(a){return this.a.length},
 k(a){var s=this.a
 return s.charCodeAt(0)==0?s:s},
 $ijr:1}
 B.e9.prototype={
-$2(a,b){throw B.h(B.an("Illegal IPv6 address, "+a,this.a,b))},
+$2(a,b){throw B.h(B.ao("Illegal IPv6 address, "+a,this.a,b))},
 $S:15}
 B.d0.prototype={
 gai(){var s,r,q,p,o=this,n=o.w
@@ -5089,14 +5088,14 @@ $1(a){return t.c.a(a).b},
 $S:44}
 B.bv.prototype={
 k(a){return this.a}}
-B.am.prototype={
+B.an.prototype={
 N(a){var s,r,q,p=this,o=p.e
 if(o==null){if(p.d==null){p.ak("yMMMMd")
 p.ak("jms")}o=p.d
 o.toString
 o=p.aN(o)
 s=B.C(o).h("bO<1>")
-o=B.a4(new B.bO(o,s),s.h("I.E"))
+o=B.a4(new B.bO(o,s),s.h("J.E"))
 p.e=o}s=o.length
 r=0
 q=""
@@ -5281,30 +5280,32 @@ case 3:c=t.b
 o=B.j7(c.a(A.bR.aX(p.a,null)))
 c=c.a(A.bR.aX(p.b,null))
 B.l(c.i(0,"tier"))
-B.aq(c.i(0,"max_rsvp"))
-B.aq(c.i(0,"max_qr_tickets"))
-B.aq(c.i(0,"max_program_items"))
-B.aq(c.i(0,"max_rules_lines"))
-n=B.aq(c.i(0,"max_gallery_images"))
-m=B.K(c.i(0,"allow_slideshow"))
-l=B.K(c.i(0,"allow_watermark_removal"))
-k=B.K(c.i(0,"allow_pdf"))
-j=B.K(c.i(0,"allow_gifts"))
-i=B.K(c.i(0,"allow_music"))
-h=B.K(c.i(0,"allow_particles"))
-g=B.K(c.i(0,"allow_live_countdown"))
-B.K(c.i(0,"allow_guard_gate"))
-c=p.c
-f=c==null
+B.ak(c.i(0,"max_rsvp"))
+B.ak(c.i(0,"max_guests"))
+B.ak(c.i(0,"max_qr_tickets"))
+B.ak(c.i(0,"max_program_items"))
+B.ak(c.i(0,"max_rules_lines"))
+n=B.ak(c.i(0,"max_gallery_images"))
+m=B.I(c.i(0,"allow_slideshow"))
+B.I(c.i(0,"allow_watermark_removal"))
+l=B.I(c.i(0,"allow_pdf"))
+k=B.I(c.i(0,"allow_gifts"))
+j=B.I(c.i(0,"allow_music"))
+i=B.I(c.i(0,"allow_particles"))
+h=B.I(c.i(0,"allow_live_countdown"))
+B.I(c.i(0,"allow_guard_gate"))
+c=B.I(c.i(0,"allow_video"))
+g=p.c
+f=g==null
 if(f)e=null
-else{e=B.K(c.preview)
+else{e=B.I(g.preview)
 if(e==null)e=null}if(f)d=null
-else{d=B.hO(c.scrollY)
+else{d=B.hO(g.scrollY)
 if(d==null)d=null}if(d==null)d=0
-if(f)c=null
-else{c=B.K(c.instant)
-if(c==null)c=null}s=4
-return B.bi(B.f9(o,new B.dY(n,m===!0,l===!0,k===!0,j===!0,i===!0,h===!0,g===!0),e===!0,c===!0,d),$async$$0)
+if(f)g=null
+else{g=B.I(g.instant)
+if(g==null)g=null}s=4
+return B.bi(B.f9(o,new B.dY(n,m===!0,l===!0,k===!0,j===!0,i===!0,h===!0,c!==!1),e===!0,g===!0,d),$async$$0)
 case 4:q=b
 s=1
 break
@@ -5329,7 +5330,7 @@ r(B,"lP","lS",1)
 p(B,"fU",2,null,["$3","$2"],["hU",function(a,b){return B.hU(a,b,null)}],54,0)
 r(B,"fV","ld",36)})();(function inheritance(){var s=hunkHelpers.mixin,r=hunkHelpers.inherit,q=hunkHelpers.inheritMany
 r(B.m,null)
-q(B.m,[B.fs,J.r,B.bP,J.aK,B.A,B.e4,B.j,B.aO,B.bU,B.bA,B.bx,B.W,B.cH,B.bt,B.aB,B.e6,B.dT,B.by,B.c1,B.V,B.dP,B.bE,B.bD,B.bW,B.cO,B.cG,B.cZ,B.aj,B.cT,B.ex,B.ev,B.cP,B.aa,B.cR,B.aR,B.J,B.cQ,B.cX,B.eb,B.ba,B.cW,B.aT,B.y,B.af,B.ch,B.eh,B.eF,B.T,B.ei,B.cz,B.bQ,B.ej,B.at,B.aE,B.R,B.d_,B.a0,B.d0,B.dS,B.dB,B.L,B.av,B.dY,B.ax,B.f,B.Z,B.bv,B.am,B.aG,B.bb,B.dQ])
+q(B.m,[B.fs,J.r,B.bP,J.aK,B.A,B.e4,B.j,B.aO,B.bU,B.bA,B.bx,B.W,B.cH,B.bt,B.aB,B.e6,B.dT,B.by,B.c1,B.V,B.dP,B.bE,B.bD,B.bW,B.cO,B.cG,B.cZ,B.aj,B.cT,B.ex,B.ev,B.cP,B.aa,B.cR,B.aR,B.K,B.cQ,B.cX,B.eb,B.ba,B.cW,B.aT,B.y,B.af,B.ch,B.eh,B.eF,B.T,B.ei,B.cz,B.bQ,B.ej,B.at,B.aE,B.R,B.d_,B.a0,B.d0,B.dS,B.dB,B.L,B.av,B.dY,B.ax,B.f,B.Z,B.bv,B.an,B.aG,B.bb,B.dQ])
 q(J.r,[J.cm,J.bC,J.D,J.b4,J.b5,J.b3,J.aC])
 q(J.D,[J.aD,J.t,B.b8,B.bI])
 q(J.aD,[J.cB,J.aQ,J.ac])
@@ -5338,8 +5339,8 @@ r(J.dN,J.t)
 q(J.b3,[J.bB,J.cn])
 q(B.A,[B.cq,B.ay,B.co,B.cK,B.cE,B.cS,B.cd,B.ae,B.bT,B.cJ,B.bR,B.cg])
 q(B.j,[B.bw,B.S,B.bz,B.cN,B.cY])
-q(B.bw,[B.I,B.aN])
-q(B.I,[B.bS,B.G,B.bO,B.cV])
+q(B.bw,[B.J,B.aN])
+q(B.J,[B.bS,B.G,B.bO,B.cV])
 q(B.aB,[B.cf,B.ce,B.cI,B.fb,B.fd,B.ee,B.ed,B.eL,B.es,B.dq,B.dr,B.eA,B.dw,B.fh,B.fi,B.dt,B.dz,B.dL,B.dJ,B.dK,B.dC,B.dD,B.dE,B.dF,B.dG,B.dH,B.e2,B.dU,B.dW,B.f0,B.eK,B.eJ,B.eH,B.eI,B.f2,B.f3,B.eP,B.f4,B.f_,B.eN,B.eO,B.eS,B.eT,B.eU,B.eX,B.eY,B.dv,B.dn,B.fk,B.fl,B.fm,B.ff])
 q(B.cf,[B.dj,B.fc,B.eM,B.f5,B.et,B.dR,B.eD,B.e9,B.eC,B.eB,B.dy,B.dx,B.dM,B.dI,B.dk,B.dl,B.dm])
 r(B.c,B.bt)
@@ -5370,12 +5371,12 @@ s(B.bX,B.y)
 s(B.bY,B.W)
 s(B.bZ,B.y)
 s(B.c_,B.W)})()
-var v={G:typeof self!="undefined"?self:globalThis,typeUniverse:{eC:new Map(),tR:{},eT:{},tPV:{},sEA:[]},mangledGlobalNames:{d:"int",x:"double",a1:"num",e:"String",q:"bool",R:"Null",o:"List",m:"Object",ao:"Map",B:"JSObject"},mangledNames:{},types:["~()","e(e)","e(@)","q(L)","~(~())","~(@)","q(e)","e(av)","R(@)","R()","~(e,@)","d(e?)","au<e>()","R(ac,ac)","@(@,e)","0&(e,d?)","R(~())","~(e,e?)","@(@)","m?(m?)","m(m,ap)","q(a2)","a2()","q(ah)","ah()","R(@,ap)","d(L,L)","L(@)","ax(@)","~(d,@)","av(@)","aE<e,e>(@,@)","q(H)","H()","q(a5)","a5()","~(e)","ai()","e(d)","e(T)","q(ax)","R(m,ap)","~(m?,m?)","@(e)","o<e>(Z)","T(d,d,d,d,d,d,d,q)","bf(e,am)","be(e,am)","bd(e,am)","q(~)","d(@,@)","0&()","q(e?)","e(e?)","B(e,e[B?])","q(ai)"],interceptorsByTag:null,leafTags:null,arrayRti:Symbol("$ti")}
-B.jX(v.typeUniverse,JSON.parse('{"ac":"aD","cB":"aD","aQ":"aD","m8":"b8","cm":{"r":[],"q":[],"u":[]},"bC":{"r":[],"u":[]},"D":{"r":[],"B":[]},"aD":{"D":[],"r":[],"B":[]},"b4":{"r":[]},"b5":{"r":[]},"t":{"o":["1"],"D":[],"r":[],"B":[],"j":["1"]},"cl":{"bP":[]},"dN":{"t":["1"],"o":["1"],"D":[],"r":[],"B":[],"j":["1"]},"aK":{"U":["1"]},"b3":{"x":[],"a1":[],"r":[],"ag":["a1"]},"bB":{"x":[],"d":[],"a1":[],"r":[],"ag":["a1"],"u":[]},"cn":{"x":[],"a1":[],"r":[],"ag":["a1"],"u":[]},"aC":{"e":[],"r":[],"ag":["e"],"cA":[],"u":[]},"cq":{"A":[]},"bw":{"j":["1"]},"I":{"j":["1"]},"bS":{"I":["1"],"j":["1"],"I.E":"1","j.E":"1"},"aO":{"U":["1"]},"G":{"I":["2"],"j":["2"],"I.E":"2","j.E":"2"},"S":{"j":["1"],"j.E":"1"},"bU":{"U":["1"]},"bz":{"j":["2"],"j.E":"2"},"bA":{"U":["2"]},"bx":{"U":["1"]},"bO":{"I":["1"],"j":["1"],"I.E":"1","j.E":"1"},"bt":{"ao":["1","2"]},"c":{"bt":["1","2"],"ao":["1","2"]},"bK":{"ay":[],"A":[]},"co":{"A":[]},"cK":{"A":[]},"c1":{"ap":[]},"aB":{"aL":[]},"ce":{"aL":[]},"cf":{"aL":[]},"cI":{"aL":[]},"cF":{"aL":[]},"b2":{"aL":[]},"cE":{"A":[]},"aM":{"V":["1","2"],"hc":["1","2"],"ao":["1","2"],"V.K":"1","V.V":"2"},"aN":{"j":["1"],"j.E":"1"},"bE":{"U":["1"]},"bD":{"fz":[],"cA":[]},"bW":{"bN":[],"b6":[]},"cN":{"j":["bN"],"j.E":"bN"},"cO":{"U":["bN"]},"cG":{"b6":[]},"cY":{"j":["b6"],"j.E":"b6"},"cZ":{"U":["b6"]},"b7":{"D":[],"r":[],"B":[],"u":[]},"b8":{"D":[],"r":[],"B":[],"u":[]},"bI":{"D":[],"r":[],"B":[]},"cr":{"D":[],"r":[],"B":[],"u":[]},"Q":{"a3":["1"],"D":[],"r":[],"B":[]},"bG":{"y":["x"],"Q":["x"],"o":["x"],"a3":["x"],"D":[],"r":[],"B":[],"j":["x"],"W":["x"]},"bH":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"]},"cs":{"y":["x"],"Q":["x"],"o":["x"],"a3":["x"],"D":[],"r":[],"B":[],"j":["x"],"W":["x"],"u":[],"y.E":"x"},"ct":{"y":["x"],"Q":["x"],"o":["x"],"a3":["x"],"D":[],"r":[],"B":[],"j":["x"],"W":["x"],"u":[],"y.E":"x"},"cu":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cv":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cw":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cx":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cy":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"bJ":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"aP":{"e8":[],"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cS":{"A":[]},"c2":{"ay":[],"A":[]},"aa":{"A":[]},"bV":{"cR":["1"]},"J":{"au":["1"]},"aS":{"ba":["1"],"he":["1"],"j":["1"]},"aT":{"U":["1"]},"V":{"ao":["1","2"]},"ba":{"j":["1"]},"c0":{"ba":["1"],"j":["1"]},"cU":{"V":["e","@"],"ao":["e","@"],"V.K":"e","V.V":"@"},"cV":{"I":["e"],"j":["e"],"I.E":"e","j.E":"e"},"bs":{"af":["o<d>","e"],"af.S":"o<d>"},"cj":{"af":["e","o<d>"]},"cp":{"af":["m?","e"],"af.S":"m?"},"cM":{"af":["e","o<d>"],"af.S":"e"},"T":{"ag":["T"]},"x":{"a1":[],"ag":["a1"]},"d":{"a1":[],"ag":["a1"]},"o":{"j":["1"]},"a1":{"ag":["a1"]},"fz":{"cA":[]},"bN":{"b6":[]},"e":{"ag":["e"],"cA":[]},"cd":{"A":[]},"ay":{"A":[]},"ae":{"A":[]},"bM":{"A":[]},"ck":{"A":[]},"bT":{"A":[]},"cJ":{"A":[]},"bR":{"A":[]},"cg":{"A":[]},"cz":{"A":[]},"bQ":{"A":[]},"d_":{"ap":[]},"a0":{"jr":[]},"bd":{"aG":[]},"bf":{"aG":[]},"be":{"aG":[]},"j6":{"o":["d"],"j":["d"]},"e8":{"o":["d"],"j":["d"]},"jy":{"o":["d"],"j":["d"]},"j4":{"o":["d"],"j":["d"]},"jw":{"o":["d"],"j":["d"]},"j5":{"o":["d"],"j":["d"]},"jx":{"o":["d"],"j":["d"]},"j_":{"o":["x"],"j":["x"]},"j0":{"o":["x"],"j":["x"]}}'))
+var v={G:typeof self!="undefined"?self:globalThis,typeUniverse:{eC:new Map(),tR:{},eT:{},tPV:{},sEA:[]},mangledGlobalNames:{d:"int",x:"double",a1:"num",e:"String",q:"bool",R:"Null",o:"List",m:"Object",ap:"Map",B:"JSObject"},mangledNames:{},types:["~()","e(e)","e(@)","q(L)","~(~())","~(@)","q(e)","e(av)","R(@)","R()","~(e,@)","d(e?)","au<e>()","R(ac,ac)","@(@,e)","0&(e,d?)","R(~())","~(e,e?)","@(@)","m?(m?)","m(m,aq)","q(a2)","a2()","q(ah)","ah()","R(@,aq)","d(L,L)","L(@)","ax(@)","~(d,@)","av(@)","aE<e,e>(@,@)","q(H)","H()","q(a5)","a5()","~(e)","ai()","e(d)","e(T)","q(ax)","R(m,aq)","~(m?,m?)","@(e)","o<e>(Z)","T(d,d,d,d,d,d,d,q)","bf(e,an)","be(e,an)","bd(e,an)","q(~)","d(@,@)","0&()","q(e?)","e(e?)","B(e,e[B?])","q(ai)"],interceptorsByTag:null,leafTags:null,arrayRti:Symbol("$ti")}
+B.jX(v.typeUniverse,JSON.parse('{"ac":"aD","cB":"aD","aQ":"aD","m8":"b8","cm":{"r":[],"q":[],"u":[]},"bC":{"r":[],"u":[]},"D":{"r":[],"B":[]},"aD":{"D":[],"r":[],"B":[]},"b4":{"r":[]},"b5":{"r":[]},"t":{"o":["1"],"D":[],"r":[],"B":[],"j":["1"]},"cl":{"bP":[]},"dN":{"t":["1"],"o":["1"],"D":[],"r":[],"B":[],"j":["1"]},"aK":{"U":["1"]},"b3":{"x":[],"a1":[],"r":[],"ag":["a1"]},"bB":{"x":[],"d":[],"a1":[],"r":[],"ag":["a1"],"u":[]},"cn":{"x":[],"a1":[],"r":[],"ag":["a1"],"u":[]},"aC":{"e":[],"r":[],"ag":["e"],"cA":[],"u":[]},"cq":{"A":[]},"bw":{"j":["1"]},"J":{"j":["1"]},"bS":{"J":["1"],"j":["1"],"J.E":"1","j.E":"1"},"aO":{"U":["1"]},"G":{"J":["2"],"j":["2"],"J.E":"2","j.E":"2"},"S":{"j":["1"],"j.E":"1"},"bU":{"U":["1"]},"bz":{"j":["2"],"j.E":"2"},"bA":{"U":["2"]},"bx":{"U":["1"]},"bO":{"J":["1"],"j":["1"],"J.E":"1","j.E":"1"},"bt":{"ap":["1","2"]},"c":{"bt":["1","2"],"ap":["1","2"]},"bK":{"ay":[],"A":[]},"co":{"A":[]},"cK":{"A":[]},"c1":{"aq":[]},"aB":{"aL":[]},"ce":{"aL":[]},"cf":{"aL":[]},"cI":{"aL":[]},"cF":{"aL":[]},"b2":{"aL":[]},"cE":{"A":[]},"aM":{"V":["1","2"],"hc":["1","2"],"ap":["1","2"],"V.K":"1","V.V":"2"},"aN":{"j":["1"],"j.E":"1"},"bE":{"U":["1"]},"bD":{"fz":[],"cA":[]},"bW":{"bN":[],"b6":[]},"cN":{"j":["bN"],"j.E":"bN"},"cO":{"U":["bN"]},"cG":{"b6":[]},"cY":{"j":["b6"],"j.E":"b6"},"cZ":{"U":["b6"]},"b7":{"D":[],"r":[],"B":[],"u":[]},"b8":{"D":[],"r":[],"B":[],"u":[]},"bI":{"D":[],"r":[],"B":[]},"cr":{"D":[],"r":[],"B":[],"u":[]},"Q":{"a3":["1"],"D":[],"r":[],"B":[]},"bG":{"y":["x"],"Q":["x"],"o":["x"],"a3":["x"],"D":[],"r":[],"B":[],"j":["x"],"W":["x"]},"bH":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"]},"cs":{"y":["x"],"Q":["x"],"o":["x"],"a3":["x"],"D":[],"r":[],"B":[],"j":["x"],"W":["x"],"u":[],"y.E":"x"},"ct":{"y":["x"],"Q":["x"],"o":["x"],"a3":["x"],"D":[],"r":[],"B":[],"j":["x"],"W":["x"],"u":[],"y.E":"x"},"cu":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cv":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cw":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cx":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cy":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"bJ":{"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"aP":{"e8":[],"y":["d"],"Q":["d"],"o":["d"],"a3":["d"],"D":[],"r":[],"B":[],"j":["d"],"W":["d"],"u":[],"y.E":"d"},"cS":{"A":[]},"c2":{"ay":[],"A":[]},"aa":{"A":[]},"bV":{"cR":["1"]},"K":{"au":["1"]},"aS":{"ba":["1"],"he":["1"],"j":["1"]},"aT":{"U":["1"]},"V":{"ap":["1","2"]},"ba":{"j":["1"]},"c0":{"ba":["1"],"j":["1"]},"cU":{"V":["e","@"],"ap":["e","@"],"V.K":"e","V.V":"@"},"cV":{"J":["e"],"j":["e"],"J.E":"e","j.E":"e"},"bs":{"af":["o<d>","e"],"af.S":"o<d>"},"cj":{"af":["e","o<d>"]},"cp":{"af":["m?","e"],"af.S":"m?"},"cM":{"af":["e","o<d>"],"af.S":"e"},"T":{"ag":["T"]},"x":{"a1":[],"ag":["a1"]},"d":{"a1":[],"ag":["a1"]},"o":{"j":["1"]},"a1":{"ag":["a1"]},"fz":{"cA":[]},"bN":{"b6":[]},"e":{"ag":["e"],"cA":[]},"cd":{"A":[]},"ay":{"A":[]},"ae":{"A":[]},"bM":{"A":[]},"ck":{"A":[]},"bT":{"A":[]},"cJ":{"A":[]},"bR":{"A":[]},"cg":{"A":[]},"cz":{"A":[]},"bQ":{"A":[]},"d_":{"aq":[]},"a0":{"jr":[]},"bd":{"aG":[]},"bf":{"aG":[]},"be":{"aG":[]},"j6":{"o":["d"],"j":["d"]},"e8":{"o":["d"],"j":["d"]},"jy":{"o":["d"],"j":["d"]},"j4":{"o":["d"],"j":["d"]},"jw":{"o":["d"],"j":["d"]},"j5":{"o":["d"],"j":["d"]},"jx":{"o":["d"],"j":["d"]},"j_":{"o":["x"],"j":["x"]},"j0":{"o":["x"],"j":["x"]}}'))
 B.jW(v.typeUniverse,JSON.parse('{"bw":1,"Q":1,"c0":1,"ch":2}'))
 var u={f:"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\u03f6\x00\u0404\u03f4 \u03f4\u03f6\u01f6\u01f6\u03f6\u03fc\u01f4\u03ff\u03ff\u0584\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u05d4\u01f4\x00\u01f4\x00\u0504\u05c4\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u0400\x00\u0400\u0200\u03f7\u0200\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u03ff\u0200\u0200\u0200\u03f7\x00",p:";\n      color: var(--accent2);\n      font-family: ",c:"Error handler must accept one Object or one Object and a StackTrace as arguments, and return a value of the returned future's type"}
-var t=(function rtii(){var s=B.ak
-return{n:s("aa"),E:s("bs"),U:s("ag<@>"),w:s("c<e,e>"),A:s("bv"),k:s("T"),C:s("A"),J:s("a2"),W:s("bz<Z,e>"),c:s("Z"),Z:s("aL"),d:s("ah"),r:s("r"),h:s("j<e>(Z)"),R:s("j<@>"),Y:s("j<d>"),bd:s("t<av>"),G:s("t<ax>"),bs:s("t<L>"),s:s("t<e>"),u:s("t<aG>"),v:s("t<f>"),p:s("t<@>"),t:s("t<d>"),d1:s("t<aG(e,am)>"),T:s("bC"),m:s("B"),g:s("ac"),da:s("a3<@>"),e:s("D"),j:s("o<@>"),L:s("o<d>"),q:s("aE<e,e>"),f:s("ao<e,e>"),b:s("ao<e,@>"),bC:s("ao<@,@>"),af:s("b7"),cr:s("aP"),P:s("R"),K:s("m"),d3:s("a5"),a:s("av"),c_:s("ai"),B:s("ax"),cY:s("m9"),a0:s("bN"),V:s("L"),cB:s("H"),l:s("ap"),N:s("e"),bW:s("u"),b7:s("ay"),bX:s("e8"),cC:s("aQ"),_:s("J<@>"),d4:s("J<~>"),y:s("q"),bG:s("q(m)"),i:s("x"),z:s("@"),cW:s("@()"),x:s("@(m)"),Q:s("@(m,ap)"),S:s("d"),D:s("bv?"),bc:s("au<R>?"),aQ:s("B?"),O:s("o<@>?"),a5:s("ao<@,@>?"),X:s("m?"),aD:s("e?"),F:s("aR<@,@>?"),c8:s("cW?"),cG:s("q?"),I:s("x?"),a3:s("d?"),ae:s("a1?"),o:s("a1"),H:s("~"),M:s("~()"),cQ:s("~(e,@)"),aS:s("~(d,@)")}})();(function constants(){var s=hunkHelpers.makeConstList
+var t=(function rtii(){var s=B.al
+return{n:s("aa"),E:s("bs"),U:s("ag<@>"),w:s("c<e,e>"),A:s("bv"),k:s("T"),C:s("A"),J:s("a2"),W:s("bz<Z,e>"),c:s("Z"),Z:s("aL"),d:s("ah"),r:s("r"),h:s("j<e>(Z)"),R:s("j<@>"),Y:s("j<d>"),bd:s("t<av>"),G:s("t<ax>"),bs:s("t<L>"),s:s("t<e>"),u:s("t<aG>"),v:s("t<f>"),p:s("t<@>"),t:s("t<d>"),d1:s("t<aG(e,an)>"),T:s("bC"),m:s("B"),g:s("ac"),da:s("a3<@>"),e:s("D"),j:s("o<@>"),L:s("o<d>"),q:s("aE<e,e>"),f:s("ap<e,e>"),b:s("ap<e,@>"),bC:s("ap<@,@>"),af:s("b7"),cr:s("aP"),P:s("R"),K:s("m"),d3:s("a5"),a:s("av"),c_:s("ai"),B:s("ax"),cY:s("m9"),a0:s("bN"),V:s("L"),cB:s("H"),l:s("aq"),N:s("e"),bW:s("u"),b7:s("ay"),bX:s("e8"),cC:s("aQ"),_:s("K<@>"),d4:s("K<~>"),y:s("q"),bG:s("q(m)"),i:s("x"),z:s("@"),cW:s("@()"),x:s("@(m)"),Q:s("@(m,aq)"),S:s("d"),D:s("bv?"),bc:s("au<R>?"),aQ:s("B?"),O:s("o<@>?"),a5:s("ap<@,@>?"),X:s("m?"),aD:s("e?"),F:s("aR<@,@>?"),c8:s("cW?"),cG:s("q?"),I:s("x?"),a3:s("d?"),ae:s("a1?"),o:s("a1"),H:s("~"),M:s("~()"),cQ:s("~(e,@)"),aS:s("~(d,@)")}})();(function constants(){var s=hunkHelpers.makeConstList
 A.jD=J.r.prototype
 A.d=J.t.prototype
 A.m=J.bB.prototype
@@ -5388,7 +5389,7 @@ A.jb=J.cB.prototype
 A.bO=J.aQ.prototype
 A.ji=new B.di()
 A.jh=new B.bs()
-A.jj=new B.bx(B.ak("bx<0&>"))
+A.jj=new B.bx(B.al("bx<0&>"))
 A.bP=function getTagFallback(o) {
   var s = Object.prototype.toString.call(o);
   return s.substring(8, s.length - 1);
@@ -5569,7 +5570,7 @@ A.ca=s(["1\u5b63\u5ea6","2\u5b63\u5ea6","3\u5b63\u5ea6","4\u5b63\u5ea6"],t.s)
 A.ja=new B.ai(0,"text")
 A.uE=new B.ai(1,"image")
 A.uF=new B.ai(2,"letters")
-A.k2=s([A.ja,A.uE,A.uF],B.ak("t<ai>"))
+A.k2=s([A.ja,A.uE,A.uF],B.al("t<ai>"))
 A.as=s(["Jumapili","Jumatatu","Jumanne","Jumatano","Alhamisi","Ijumaa","Jumamosi"],t.s)
 A.cb=s(["d","h","m","m","e","p","sh"],t.s)
 A.cc=s(["\u178f\u17d2\u179a\u17b8\u1798\u17b6\u179f\u1791\u17b8 1","\u178f\u17d2\u179a\u17b8\u1798\u17b6\u179f\u1791\u17b8 2","\u178f\u17d2\u179a\u17b8\u1798\u17b6\u179f\u1791\u17b8 3","\u178f\u17d2\u179a\u17b8\u1798\u17b6\u179f\u1791\u17b8 4"],t.s)
@@ -5644,7 +5645,7 @@ A.cF=s(["\u0c9c","\u0cab\u0cc6","\u0cae\u0cbe","\u0c8f","\u0cae\u0cc7","\u0c9c\u
 A.kE=s(["J\xe4n","Feb","M\xe4r","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"],t.s)
 A.cG=s(["EEEE, d MMMM y","d MMMM y","d MMM y","dd.MM.yy"],t.s)
 A.jC=new B.ah(1,"stacked")
-A.kF=s([A.bT,A.jC,A.bU],B.ak("t<ah>"))
+A.kF=s([A.bT,A.jC,A.bU],B.al("t<ah>"))
 A.a0=s(["\u062d","\u0646","\u062b","\u0631","\u062e","\u062c","\u0633"],t.s)
 A.cH=s(["\u0416","\u0414","\u0428","\u0428","\u0411","\u0416","\u0418"],t.s)
 A.kG=s(["de gener","de febrer","de mar\xe7","d\u2019abril","de maig","de juny","de juliol","d\u2019agost","de setembre","d\u2019octubre","de novembre","de desembre"],t.s)
@@ -5764,7 +5765,7 @@ A.js=new B.a2(0,"wedding")
 A.jt=new B.a2(1,"engagement")
 A.ju=new B.a2(2,"newborn")
 A.jv=new B.a2(3,"graduation")
-A.lG=s([A.js,A.jt,A.ju,A.jv,A.bS],B.ak("t<a2>"))
+A.lG=s([A.js,A.jt,A.ju,A.jv,A.bS],B.al("t<a2>"))
 A.p=s(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],t.s)
 A.dk=s(["\u053f","\u0535","\u0535","\u0549","\u0540","\u0548","\u0547"],t.s)
 A.P=s(["\u661f\u671f\u65e5","\u661f\u671f\u4e00","\u661f\u671f\u4e8c","\u661f\u671f\u4e09","\u661f\u671f\u56db","\u661f\u671f\u4e94","\u661f\u671f\u516d"],t.s)
@@ -5792,7 +5793,7 @@ A.uA=new B.a5(1,"slideUp")
 A.uB=new B.a5(2,"slideDown")
 A.uC=new B.a5(3,"scale")
 A.uD=new B.a5(4,"zoom")
-A.lU=s([A.j9,A.uA,A.uB,A.uC,A.uD],B.ak("t<a5>"))
+A.lU=s([A.j9,A.uA,A.uB,A.uC,A.uD],B.al("t<a5>"))
 A.dt=s(["Tajawal","Almarai","Cairo","Amiri","Lateef","Reem Kufi","Lalezar","Changa","Markazi Text","Rakkas","El Messiri","Harmattan","IBM Plex Sans Arabic","Noto Kufi Arabic","Aref Ruqaa","Mada","Jomhuria"],t.s)
 A.lV=s(["\u0441\u0456\u0447\u043d\u044f","\u043b\u044e\u0442\u043e\u0433\u043e","\u0431\u0435\u0440\u0435\u0437\u043d\u044f","\u043a\u0432\u0456\u0442\u043d\u044f","\u0442\u0440\u0430\u0432\u043d\u044f","\u0447\u0435\u0440\u0432\u043d\u044f","\u043b\u0438\u043f\u043d\u044f","\u0441\u0435\u0440\u043f\u043d\u044f","\u0432\u0435\u0440\u0435\u0441\u043d\u044f","\u0436\u043e\u0432\u0442\u043d\u044f","\u043b\u0438\u0441\u0442\u043e\u043f\u0430\u0434\u0430","\u0433\u0440\u0443\u0434\u043d\u044f"],t.s)
 A.lW=s(["Sv\u0113td.","Pirmd.","Otrd.","Tre\u0161d.","Ceturtd.","Piektd.","Sestd."],t.s)
@@ -6045,7 +6046,7 @@ A.rL=s(["Lafeef","Alkhansaa","Zaatar","Ah Manal","MJ Ramollah","Maraya","Nihaya"
 A.jA=new B.Z(A.rL)
 A.r7=s(["Cairo Stories and Tales","InstaArabi","Zain Tufuli"],t.s)
 A.jw=new B.Z(A.r7)
-A.nU=s([A.jx,A.jB,A.jz,A.jy,A.jA,A.jw],B.ak("t<Z>"))
+A.nU=s([A.jx,A.jB,A.jz,A.jy,A.jA,A.jw],B.al("t<Z>"))
 A.q=s(["1","2","3","4","5","6","7","8","9","10","11","12"],t.s)
 A.eY=s(["HH:mm:ss (zzzz)","HH:mm:ss (z)","HH:mm:ss","HH:mm"],t.s)
 A.eZ=s(["\u0c1c","\u0c2b\u0c3f","\u0c2e\u0c3e","\u0c0f","\u0c2e\u0c47","\u0c1c\u0c42","\u0c1c\u0c41","\u0c06","\u0c38\u0c46","\u0c05","\u0c28","\u0c21\u0c3f"],t.s)
@@ -6175,7 +6176,7 @@ A.uH=new B.H(11,"dateTime")
 A.uI=new B.H(12,"whatsappContact")
 A.uJ=new B.H(13,"countdown")
 A.uK=new B.H(14,"gifts")
-A.oT=s([A.bN,A.jc,A.jd,A.je,A.jf,A.jg,A.bn,A.uL,A.uM,A.uN,A.uG,A.uH,A.uI,A.uJ,A.uK],B.ak("t<H>"))
+A.oT=s([A.bN,A.jc,A.jd,A.je,A.jf,A.jg,A.bn,A.uL,A.uM,A.uN,A.uG,A.uH,A.uI,A.uJ,A.uK],B.al("t<H>"))
 A.oU=s(["aC","dC"],t.s)
 A.fH=s(["\u0644\u0648\u0645\u0693\u06cd \u0631\u0628\u0639\u0647","\u06f2\u0645\u0647 \u0631\u0628\u0639\u0647","\u06f3\u0645\u0647 \u0631\u0628\u0639\u0647","\u06f4\u0645\u0647 \u0631\u0628\u0639\u0647"],t.s)
 A.oV=s(["\u043c\u0430\u043d\u0430\u0439 \u044d\u0440\u0438\u043d\u0438\u0439 \u04e9\u043c\u043d\u04e9\u0445","\u043c\u0430\u043d\u0430\u0439 \u044d\u0440\u0438\u043d\u0438\u0439"],t.s)
@@ -6716,7 +6717,7 @@ A.vm=new B.f("assets/fonts/InstaArabi/Regular.ttf",400,"normal")
 A.rG=s([A.vm],t.v)
 A.wn=new B.f("assets/fonts/Zain Tufuli/Regular.ttf",400,"normal")
 A.jL=s([A.wn],t.v)
-A.j_=new B.c(A.uy,[A.qN,A.r5,A.n7,A.lP,A.ke,A.nM,A.m3,A.nW,A.rf,A.oZ,A.pv,A.q1,A.lu,A.lf,A.lD,A.mJ,A.mD,A.p9,A.pO,A.ow,A.mI,A.lH,A.oL,A.jY,A.lM,A.rC,A.k5,A.k6,A.qu,A.jK,A.kd,A.ko,A.rd,A.o1,A.kS,A.jQ,A.ot,A.qJ,A.oK,A.rD,A.p6,A.mb,A.ra,A.lz,A.oq,A.qs,A.qD,A.re,A.nd,A.kl,A.qK,A.qp,A.t2,A.nL,A.qO,A.o3,A.nk,A.pX,A.t4,A.np,A.kw,A.qt,A.qn,A.r8,A.qb,A.o_,A.qk,A.rG,A.jL],B.ak("c<e,o<f>>"))
+A.j_=new B.c(A.uy,[A.qN,A.r5,A.n7,A.lP,A.ke,A.nM,A.m3,A.nW,A.rf,A.oZ,A.pv,A.q1,A.lu,A.lf,A.lD,A.mJ,A.mD,A.p9,A.pO,A.ow,A.mI,A.lH,A.oL,A.jY,A.lM,A.rC,A.k5,A.k6,A.qu,A.jK,A.kd,A.ko,A.rd,A.o1,A.kS,A.jQ,A.ot,A.qJ,A.oK,A.rD,A.p6,A.mb,A.ra,A.lz,A.oq,A.qs,A.qD,A.re,A.nd,A.kl,A.qK,A.qp,A.t2,A.nL,A.qO,A.o3,A.nk,A.pX,A.t4,A.np,A.kw,A.qt,A.qn,A.r8,A.qb,A.o_,A.qk,A.rG,A.jL],B.al("c<e,o<f>>"))
 A.uz={TitleDesignBasmala:0,TitleDesignShukr:1,TitleDesignHanadi:2,TitleDesignSahabatMatar:3,TitleDesignKholood:4}
 A.t6=new B.c(A.uz,["TitleDesignBasmala/Regular.ttf","TitleDesignShukr/Regular.ttf","TitleDesignHanadi/Regular.ttf","TitleDesignSahabatMatar/Regular.ttf","TitleDesignKholood/Regular.ttf"],t.w)
 A.c={d:0,E:1,EEEE:2,LLL:3,LLLL:4,M:5,Md:6,MEd:7,MMM:8,MMMd:9,MMMEd:10,MMMM:11,MMMMd:12,MMMMEEEEd:13,QQQ:14,QQQQ:15,y:16,yM:17,yMd:18,yMEd:19,yMMM:20,yMMMd:21,yMMMEd:22,yMMMM:23,yMMMMd:24,yMMMMEEEEd:25,yQQQ:26,yQQQQ:27,H:28,Hm:29,Hms:30,j:31,jm:32,jms:33,jmv:34,jmz:35,jz:36,m:37,ms:38,s:39,v:40,z:41,zzzz:42,ZZZZ:43}
@@ -6824,19 +6825,19 @@ A.uv=new B.c(A.c,["d","ccc","cccc","LLL","LLLL","L","M/d","EEE, M/d","LLL","MMM 
 A.uw=new B.c(A.c,["d","ccc","cccc","LLL","LLLL","L","d/M","EEE, d/M","LLL","d MMM","EEE, d MMM","LLLL","d MMMM","EEEE, d MMMM","QQQ","QQQQ","y","M/y","d/M/y","EEE, d/M/y","MMM y","d MMM, y","EEE, d MMM, y","MMMM 'n\u0103m' y","d MMMM, y","EEEE, d MMMM, y","QQQ y","QQQQ 'n\u0103m' y","HH 'gi\u1edd'","H:mm","HH:mm:ss","HH 'gi\u1edd'","H:mm","HH:mm:ss","HH:mm v","HH:mm z","HH'h' z","m","mm:ss","s","v","z","zzzz","ZZZZ"],t.w)
 A.ux=new B.c(A.c,["d","ccc","cccc","LLL","LLLL","L","d/M","d/M EEE","LLL","d MMM","d MMM EEE","LLLL","d MMMM","d MMMM EEEE","QQQ","QQQQ","y","MM/y","dd.MM.y","d.M.y EEE","MMM y","d MMM y","d MMM y EEE","MMMM y","d MMMM y","d MMMM y EEEE","y QQQ","y QQQQ","HH","HH:mm","HH:mm:ss","HH","HH:mm","HH:mm:ss","HH:mm v","HH:mm z","HH z","m","mm:ss","s","v","z","zzzz","ZZZZ"],t.w)
 A.uO=new B.cH("Intl.locale")
-A.uP=B.al("m2")
-A.uQ=B.al("m3")
-A.uR=B.al("j_")
-A.uS=B.al("j0")
-A.uT=B.al("j4")
-A.uU=B.al("j5")
-A.uV=B.al("j6")
-A.uW=B.al("m")
-A.uX=B.al("jw")
-A.uY=B.al("jx")
-A.uZ=B.al("jy")
-A.v_=B.al("e8")})();(function staticFields(){$.eu=null
-$.a8=B.k([],B.ak("t<m>"))
+A.uP=B.am("m2")
+A.uQ=B.am("m3")
+A.uR=B.am("j_")
+A.uS=B.am("j0")
+A.uT=B.am("j4")
+A.uU=B.am("j5")
+A.uV=B.am("j6")
+A.uW=B.am("m")
+A.uX=B.am("jw")
+A.uY=B.am("jx")
+A.uZ=B.am("jy")
+A.v_=B.am("e8")})();(function staticFields(){$.eu=null
+$.a8=B.k([],B.al("t<m>"))
 $.hh=null
 $.h_=null
 $.fZ=null
@@ -6861,7 +6862,7 @@ $.h2=B.bF(t.N,t.y)
 $.fJ=null})();(function lazyInitializers(){var s=hunkHelpers.lazyFinal,r=hunkHelpers.lazy
 s($,"m5","ii",()=>B.fa("_$dart_dartClosure"))
 s($,"m4","fn",()=>B.fa("_$dart_dartClosure_dartJSInterop"))
-s($,"mr","iB",()=>B.k([new J.cl()],B.ak("t<bP>")))
+s($,"mr","iB",()=>B.k([new J.cl()],B.al("t<bP>")))
 s($,"mb","il",()=>B.az(B.e7({
 toString:function(){return"$receiver$"}})))
 s($,"mc","im",()=>B.az(B.e7({$method$:null,
@@ -6886,7 +6887,7 @@ s($,"mu","iD",()=>B.b(A.j,A.V,A.h,A.y,A.r,6,5,A.n,"en_US",A.e,A.l,A.B,A.G,A.k,A.
 r($,"ky","dc",()=>B.hs("initializeDateFormatting(<locale>)",$.iD(),t.A))
 r($,"lv","fo",()=>B.hs("initializeDateFormatting(<locale>)",A.ao,t.f))
 s($,"ms","iC",()=>48)
-s($,"m6","ij",()=>B.k([B.b9("^'(?:[^']|'')*'"),B.b9("^(?:G+|y+|M+|k+|S+|E+|a+|h+|K+|H+|c+|L+|Q+|d+|D+|m+|s+|v+|z+|Z+)"),B.b9("^[^'GyMkSEahKHcLQdDmsvzZ]+")],B.ak("t<fz>")))
+s($,"m6","ij",()=>B.k([B.b9("^'(?:[^']|'')*'"),B.b9("^(?:G+|y+|M+|k+|S+|E+|a+|h+|K+|H+|c+|L+|Q+|d+|D+|m+|s+|v+|z+|Z+)"),B.b9("^[^'GyMkSEahKHcLQdDmsvzZ]+")],B.al("t<fz>")))
 s($,"mm","iw",()=>B.b9("''"))})();(function nativeSupport(){!function(){var s=function(a){var m={}
 m[a]=1
 return Object.keys(hunkHelpers.convertToFastObject(m))[0]}
