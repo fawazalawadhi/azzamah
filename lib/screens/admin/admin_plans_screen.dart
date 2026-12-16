@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../models/template_model.dart' show kPlanTierOrder, planTierLabel;
+import '../../models/template_model.dart' show kPaidPlanTiers, planTierLabel;
 import '../../services/supabase_config.dart';
 import '../../theme/app_theme.dart';
 
@@ -127,7 +127,8 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                     style: const TextStyle(fontSize: 12.5, color: AppColors.goldDeep, fontWeight: FontWeight.w600),
                   ),
                 ],
-                if (newTier != 'free') ...[
+                // كود الخصم: كل الباقات مدفوعة.
+                ...[
                   const SizedBox(height: 14),
                   TextField(
                     controller: discountCodeController,
@@ -340,9 +341,13 @@ class _InvitationPlanTile extends StatelessWidget {
                   : DropdownButton<String>(
                       value: currentTier,
                       underline: const SizedBox.shrink(),
-                      items: kPlanTierOrder
-                          .map((tier) => DropdownMenuItem(value: tier, child: Text(planTierLabel(tier))))
-                          .toList(),
+                      // ما فيه باقة مجانية تنعطى. الدعوة القديمة المجانية تبان
+                      // كقيمتها الحالية بس، وما تقدر ترجع لها.
+                      items: [
+                        if (!kPaidPlanTiers.contains(currentTier))
+                          DropdownMenuItem(value: currentTier, enabled: false, child: Text(planTierLabel(currentTier))),
+                        ...kPaidPlanTiers.map((tier) => DropdownMenuItem(value: tier, child: Text(planTierLabel(tier)))),
+                      ],
                       onChanged: (v) {
                         if (v != null) onChangePlan(v);
                       },

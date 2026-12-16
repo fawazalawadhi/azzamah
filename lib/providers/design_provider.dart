@@ -47,7 +47,16 @@ class DesignProvider extends ChangeNotifier {
   /// والسيرفر نفسه يثبّتها وقت الإدراج (trigger بملف phase9_partners.sql).
   String? partnerPlanTier;
 
-  String get _newInvitationTier => partnerPlanTier ?? 'free';
+  /// الباقة المدفوعة اللي بتنطلب للدعوة الجديدة وقت النشر (ما فيه نشر
+  /// مجاني). تبدأ من باقة القالب (أقلها الأساسية)، وحدود التصميم تمشي
+  /// عليها عشان العميل يصمم باللي بيدفع عليه.
+  String requestedPlanTier = 'standard';
+
+  /// الدعوة محفوظة وبانتظار الدفع: التصميم ينحفظ بس ما ينرفع رابط للضيوف
+  /// لحد ما الأدمن يأكد الدفع.
+  bool awaitingPayment = false;
+
+  String get _newInvitationTier => partnerPlanTier ?? requestedPlanTier;
 
   /// يُستدعى من main.dart كل ما تغيّرت حالة الحساب. لو المستخدم فاتح
   /// تصميم جديد (ما نُشر بعد) نحدّث باقته وحدودها فوراً.
@@ -128,6 +137,7 @@ class DesignProvider extends ChangeNotifier {
   void loadDraftForViewing(InvitationDraft draft, {required String invitationId, String? planTier}) {
     _draft = draft;
     viewingInvitationId = invitationId;
+    awaitingPayment = false;
     this.planTier = planTier ?? 'free';
     referenceCode = null; // وضع عرض للزوار - لا علاقة له بترقية أي أحد
     loadPlanLimits();
@@ -147,7 +157,9 @@ class DesignProvider extends ChangeNotifier {
     // يكتب فوق تلك الدعوة القديمة بدل ما ينشئ دعوة جديدة.
     editingInvitationId = null;
     viewingInvitationId = null;
-    // دعوة جديدة لسه ما نُشرت = مجانية لحد الدفع (أو باقة الشريك المتفق عليها)
+    // دعوة جديدة: باقة القالب (أقلها الأساسية) أو باقة الشريك المتفق عليها
+    requestedPlanTier = paidTierAtLeast(template.requiredPlan);
+    awaitingPayment = false;
     planTier = _newInvitationTier;
     referenceCode = null; // ما فيه رقم مرجعي لحد أول نشر فعلي
     clientName = null;
@@ -175,6 +187,8 @@ class DesignProvider extends ChangeNotifier {
 
     editingInvitationId = null;
     viewingInvitationId = null;
+    requestedPlanTier = 'standard';
+    awaitingPayment = false;
     planTier = _newInvitationTier;
     referenceCode = null;
     clientName = null;
@@ -733,7 +747,16 @@ class DesignProvider extends ChangeNotifier {
     _draft.slug = invitation['slug'];
     _draft.isPublished = true;
 
-    planTier = invitation['plan_tier'] as String? ?? 'free';
+    awaitingPayment = invitationAwaitingPayment(invitation);
+    if (awaitingPayment) {
+      // محفوظة وبانتظار الدفع: نصمم بحدود الباقة المطلوبة، والرابط ما ينفتح
+      // للضيوف لحد ما الأدمن يأكد الدفع.
+      requestedPlanTier = paidTierAtLeast(invitation['requested_plan_tier'] as String?);
+      planTier = requestedPlanTier;
+      _draft.isPublished = false;
+    } else {
+      planTier = invitation['plan_tier'] as String? ?? 'free';
+    }
     referenceCode = invitation['reference_code'] as String?;
     clientName = invitation['client_name'] as String?;
     planLimits = PlanLimits.free();
@@ -749,8 +772,7 @@ class DesignProvider extends ChangeNotifier {
   /// مو تطبيق فلاتر. [ownerUserId] مطلوب لأن سياسة RLS بالجدول تسمح
   /// بالإدراج فقط لصاحب الدعوة (auth.uid() = owner_user_id).
   /// يولّد slug عشوائي فريد (10 محارف)، متأكد إنه غير مستخدم بجدول
-  /// invitations قبل ما يرجّعه. مستخدمة من publish() (نشر فعلي) ومن
-  /// createPendingInvitationForLockedTemplate() (حجز رقم مرجعي مسبق الدفع).
+  /// invitations قبل ما يرجّعه. مستخدمة من publish().
   Future<String> _generateUniqueSlug() async {
     String slug;
     do {
@@ -770,63 +792,21 @@ class DesignProvider extends ChangeNotifier {
     return slug;
   }
 
-  /// حجز رقم مرجعي مسبق الدفع لقالب مقفول (يتطلب باقة أعلى من المجانية).
+  /// يحفظ الدعوة، ويرفع رابطها للضيوف لو كانت مدفوعة ومفتوحة.
   ///
-  /// **السياق:** الرقم المرجعي أصلاً ما يتولّد إلا بأول نشر فعلي - بس
-  /// النشر الفعلي مستحيل قبل ما تفتح شاشة التصميم، والقالب المقفول يمنع
-  /// حتى الدخول لشاشة التصميم من الأساس (حلقة مقفلة على نفسها: ما تقدر
-  /// تطلب ترقية لأنه ما عندك رقم مرجعي، وما تحصل على رقم مرجعي لأنك ما
-  /// تقدر تنشر بقالب مقفول).
+  /// ما فيه نشر مجاني: الدعوة الجديدة للحساب العادي تنحفظ بحالة "بانتظار
+  /// الدفع" بالباقة المطلوبة [requestedPlanTier] وبرقم مرجعي، بدون أي صفحة
+  /// للضيوف. لما الأدمن يأكد الدفع ويعطيها الباقة، الضغط على نشر مرة ثانية
+  /// يرفع الصفحة. السيرفر نفسه يفرض هذا (security-fix/phase11_no_free.sql).
+  /// الشريك والأدمن يمشون مثل قبل: الشريك ياخذ باقته فوراً، والأدمن يحدد
+  /// باقة العميل من شاشة الباقات.
   ///
-  /// الحل: ننشئ صف invitations حقيقي فوراً (بـ draft_json = القالب
-  /// المختار نفسه، بدون أي تعديل من المستخدم بعد) بحالة
-  /// payment_status='pending' - يعطي رقم مرجعي فعلي فوراً للاستخدام
-  /// بشاشة الدفع اليدوي، لكن بدون أي ملف HTML منشور فعلياً (ما نستدعي
-  /// _publishHtmlSnapshot هنا) - فما فيه رابط دعوة حقيقي يشوفه أحد قبل ما
-  /// الأدمن يأكد الدفع ويتغيّر payment_status تلقائياً لـ 'active' (تريغر
-  /// بقاعدة البيانات)، وبعدها يكمل صاحبها التصميم والنشر عادي بنفس هذا
-  /// الصف (isEditing = true لأن editingInvitationId معبّى).
-  /// نفس شرط [loadFromTemplate] أعلاه: [template] لازم يوصل هنا معبّى
-  /// باللقطة الكاملة (المتصل بـ template_gallery_screen.dart يجلبها
-  /// صراحة عبر fetchDraftFor() قبل الاستدعاء).
-  Future<String> createPendingInvitationForLockedTemplate({
-    required TemplateModel template,
-    required String requestedPlanTier,
+  /// يرجّع الـ slug، و[awaitingPayment] = true لو الدعوة انحفظت بس وما
+  /// انفتحت للضيوف.
+  Future<({String slug, bool awaitingPayment})> publish({
     required String ownerUserId,
+    bool asAdmin = false,
   }) async {
-    _draft = template.draftSnapshot!.copy()
-      ..baseTemplateId = template.id
-      ..isPublished = false
-      ..slug = null;
-
-    final slug = await _generateUniqueSlug();
-
-    final inserted = await supabase
-        .from('invitations')
-        .insert({
-      'slug': slug,
-      'owner_user_id': ownerUserId,
-      'draft_json': _draft.toJson(),
-      'payment_status': 'pending',
-      'requested_plan_tier': requestedPlanTier,
-    })
-        .select('reference_code, id')
-        .single();
-
-    referenceCode = inserted['reference_code'] as String?;
-    editingInvitationId = inserted['id'] as String?;
-    viewingInvitationId = null;
-    planTier = 'free';
-    _draft.slug = slug;
-    clientName = null;
-
-    loadPlanLimits();
-    notifyListeners();
-
-    return referenceCode!;
-  }
-
-  Future<String> publish({required String ownerUserId}) async {
     // نرفع فعلياً لـ Supabase الآن أي ملف كان لسه محلي بس (blob:) - قبل هذي
     // اللحظة كل الصور/الفيديو/الصوت كانت تُعرض من المتصفح مباشرة بدون أي
     // رفع فعلي، فما تتراكم ملفات يتيمة لو المستخدم جرّب وتراجع قبل النشر.
@@ -837,6 +817,26 @@ class DesignProvider extends ChangeNotifier {
     // تعديل دعوة موجودة
     // ======================
     if (isEditing) {
+      // ممكن الأدمن أكّد الدفع من آخر مرة فتحناها: نقرأ الحالة من السيرفر.
+      if (awaitingPayment) {
+        final row = await supabase
+            .from('invitations')
+            .select('plan_tier, payment_status, requested_plan_tier')
+            .eq('id', editingInvitationId!)
+            .single();
+        if (invitationAwaitingPayment(row)) {
+          // لسه ما تأكد الدفع: نحفظ التصميم بس، بدون صفحة للضيوف.
+          _draft.isPublished = false;
+          await supabase.from('invitations').update({'draft_json': _draft.toJson()}).eq('id', editingInvitationId!);
+          notifyListeners();
+          return (slug: _draft.slug!, awaitingPayment: true);
+        }
+        awaitingPayment = false;
+        planTier = row['plan_tier'] as String? ?? planTier;
+        await loadPlanLimits();
+      }
+
+      _draft.isPublished = true;
       await supabase
           .from('invitations')
           .update({
@@ -850,7 +850,7 @@ class DesignProvider extends ChangeNotifier {
 
       notifyListeners();
 
-      return _draft.slug!;
+      return (slug: _draft.slug!, awaitingPayment: false);
     }
 
     // ======================
@@ -858,40 +858,54 @@ class DesignProvider extends ChangeNotifier {
     // ======================
 
     final slug = await _generateUniqueSlug();
+    _draft.isPublished = false;
 
     // .select().single() عشان نرجّع reference_code اللي يُولَّد تلقائياً
     // بـ trigger على قاعدة البيانات (لا يوجد بجسم الإدراج نفسه) - نحتاجه
-    // فوراً لعرضه للمستخدم بنافذة "تم النشر" (المرحلة 5).
+    // فوراً لعرضه للمستخدم. الحساب العادي يطلب الباقة ويحجز بانتظار الدفع؛
+    // الشريك يعدّل السيرفر دعوته لباقته المفعّلة.
     final inserted = await supabase
         .from('invitations')
         .insert({
       'slug': slug,
       'owner_user_id': ownerUserId,
       'draft_json': _draft.toJson(),
+      if (!asAdmin) 'payment_status': 'pending',
+      if (!asAdmin) 'requested_plan_tier': paidTierAtLeast(requestedPlanTier),
     })
-        .select('reference_code, id, plan_tier')
+        .select('reference_code, id, plan_tier, payment_status, requested_plan_tier')
         .single();
 
     referenceCode = inserted['reference_code'] as String?;
-    // السيرفر هو اللي يحدد باقة الدعوة الجديدة (مجانية، أو باقة الشريك)،
+    // من الحين صارت دعوة موجودة: أي نشر ثاني بنفس الجلسة يحدّثها بنفس
+    // الرابط بدل ما ينشئ دعوة جديدة برابط ثاني.
+    editingInvitationId = inserted['id'] as String?;
+    _draft.slug = slug;
+
+    if (invitationAwaitingPayment(inserted)) {
+      awaitingPayment = true;
+      _draft.isPublished = false;
+      notifyListeners();
+      return (slug: slug, awaitingPayment: true);
+    }
+
+    // السيرفر هو اللي يحدد باقة الدعوة (باقة الشريك، أو اللي يحددها الأدمن)،
     // فنعتمد قيمته قبل توليد صفحة الضيف عشان تطلع بحدود الباقة الصحيحة.
+    awaitingPayment = false;
     final serverTier = inserted['plan_tier'] as String?;
     if (serverTier != null && serverTier != planTier) {
       planTier = serverTier;
       await loadPlanLimits();
     }
-    // من الحين صارت دعوة موجودة: أي نشر ثاني بنفس الجلسة يحدّثها بنفس
-    // الرابط بدل ما ينشئ دعوة جديدة برابط ثاني.
-    editingInvitationId = inserted['id'] as String?;
 
-    _draft.slug = slug;
     _draft.isPublished = true;
+    await supabase.from('invitations').update({'draft_json': _draft.toJson()}).eq('id', editingInvitationId!);
 
     await _publishHtmlSnapshot();
 
     notifyListeners();
 
-    return slug;
+    return (slug: slug, awaitingPayment: false);
   }
 
   /// يولّد صفحة الـ HTML الثابتة من [_draft] الحالي ويرفعها لباكت

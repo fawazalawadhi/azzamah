@@ -9,6 +9,7 @@ import '../services/supabase_config.dart';
 import 'auth/login_screen.dart';
 import 'design_screen.dart';
 import 'guest_list_manager_screen.dart';
+import 'manual_payment_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/account_sidebar.dart';
 import '../widgets/brand_ui.dart';
@@ -570,6 +571,11 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
 
   Widget _buildInvitationCard(Map invitation, int index) {
     final isPending = invitationAwaitingPayment(invitation);
+    // انحجزت بطلب باقة، وتأكد دفعها، بس صاحبها لسه ما ضغط نشر: الرابط ما
+    // انفتح للضيوف بعد.
+    final readyToPublish = !isPending &&
+        invitation['requested_plan_tier'] != null &&
+        _draftOf(invitation)?['isPublished'] != true;
     final cover = _draftOf(invitation)?['coverImagePath'] as String?;
     final notice = _deletionNotice(invitation);
 
@@ -650,9 +656,8 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                     }
                   },
                   itemBuilder: (_) => [
-                    if (!isPending)
-                      const PopupMenuItem(value: 'edit', child: _MenuRow(icon: Icons.edit_outlined, label: 'تعديل الدعوة')),
-                    if (!isPending)
+                    const PopupMenuItem(value: 'edit', child: _MenuRow(icon: Icons.edit_outlined, label: 'تعديل الدعوة')),
+                    if (!isPending && !readyToPublish)
                       const PopupMenuItem(value: 'owner', child: _MenuRow(icon: Icons.link_rounded, label: 'رابط العميل للردود')),
                     const PopupMenuItem(value: 'delete', child: _MenuRow(icon: Icons.delete_outline, label: 'حذف الدعوة', danger: true)),
                   ],
@@ -665,19 +670,46 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
             notice,
           ],
           const SizedBox(height: 12),
-          if (isPending)
+          if (isPending || readyToPublish)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(color: const Color(0xFFFFF4DC), borderRadius: BorderRadius.circular(14)),
-              child: const Row(
+              decoration: BoxDecoration(
+                color: isPending ? const Color(0xFFFFF4DC) : const Color(0xFFE3F5EE),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
                 children: [
-                  Icon(Icons.lock_clock_outlined, size: 18, color: Color(0xFF8A5A00)),
-                  SizedBox(width: 8),
+                  Icon(
+                    isPending ? Icons.lock_clock_outlined : Icons.verified_outlined,
+                    size: 18,
+                    color: isPending ? const Color(0xFF8A5A00) : const Color(0xFF166534),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'سيتم إتاحة الدعوة بعد تأكيد الدفع',
-                      style: TextStyle(fontSize: 13, color: Color(0xFF8A5A00), fontWeight: FontWeight.w600),
+                      isPending
+                          ? 'محفوظة، ورابطها ينفتح للضيوف بعد تأكيد الدفع'
+                          : 'تأكد الدفع. افتح الدعوة واضغط نشر عشان ينفتح رابطها',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isPending ? const Color(0xFF8A5A00) : const Color(0xFF166534),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                  ),
+                  if (isPending)
+                    TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ManualPaymentScreen(referenceCode: invitation['reference_code'] as String?),
+                        ),
+                      ),
+                      child: const Text('الدفع'),
+                    ),
+                  TextButton(
+                    onPressed: () => _openEditor(invitation),
+                    child: Text(isPending ? 'التصميم' : 'نشر'),
                   ),
                 ],
               ),

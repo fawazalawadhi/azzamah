@@ -9,7 +9,7 @@ import '../theme/app_theme.dart';
 /// الأسعار الأساسية للباقات المدفوعة (بالريال اليمني) - تُستخدم لحساب
 /// السعر بعد الخصم بقسم كود الخصم. مطابقة تماماً للأسعار المعروضة ببطاقات
 /// الباقات أسفل هذا الملف (_PlanDetailCard) - أي تغيير سعر لازم ينعكس بالمكانين.
-/// (المجانية مستثناة عمداً - ما فيه "ترقية" لباقة مجانية). التسميات نفسها
+/// (ما فيه باقة مجانية: النشر كله مدفوع). التسميات نفسها
 /// انتقلت لـplanTierLabel الموحّدة بtemplate_model.dart بدل نسخة محلية ثالثة.
 const Map<String, int> _tierBasePrices = {'standard': 3000, 'plus': 7500, 'professional': 15000};
 
@@ -120,7 +120,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ترقية الباقة - الدفع اليدوي')),
+      appBar: AppBar(title: const Text('الدفع وفتح الدعوة')),
       body: Container(
         decoration: const BoxDecoration(gradient: AppColors.softGradient),
         child: ListView(
@@ -171,24 +171,6 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: const [
                   _PlanDetailCard(
-                    name: 'المجانية',
-                    price: 'مجانية',
-                    highlighted: false,
-                    features: [
-                      _PlanFeature('5 ردود تأكيد حضور (RSVP)', true),
-                      _PlanFeature('تذاكر QR', false),
-                      _PlanFeature('بوابة الحارس', false),
-                      _PlanFeature('عنصرين ببرنامج الحفل', true),
-                      _PlanFeature('3 أسطر بقواعد الحفل', true),
-                      _PlanFeature('معرض الصور', false),
-                      _PlanFeature('عرض الشرائح', false),
-                      _PlanFeature('علامة "صنع بواسطة عزّامة" إجبارية', true),
-                      _PlanFeature('PDF / هدايا / موسيقى / تساقط / عداد حي', false),
-                      _PlanFeature('القوالب المجانية فقط', true),
-                    ],
-                  ),
-                  SizedBox(height: 14),
-                  _PlanDetailCard(
                     name: 'الأساسية',
                     price: '3,000 ﷼',
                     highlighted: false,
@@ -202,7 +184,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                       _PlanFeature('عرض الشرائح', false),
                       _PlanFeature('علامة "صنع بواسطة عزّامة" إجبارية', true),
                       _PlanFeature('PDF / هدايا / موسيقى / تساقط / عداد حي', true),
-                      _PlanFeature('القوالب المجانية + القياسية', true),
+                      _PlanFeature('القوالب الأساسية', true),
                     ],
                   ),
                   SizedBox(height: 14),

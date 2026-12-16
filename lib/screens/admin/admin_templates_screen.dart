@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/event_category.dart';
-import '../../models/template_model.dart' show kPlanTierOrder, planTierLabel;
+import '../../models/template_model.dart' show kPaidPlanTiers, paidTierAtLeast, planTierLabel;
 import '../../providers/design_provider.dart';
 import '../../providers/template_provider.dart';
 import '../../theme/app_theme.dart';
@@ -123,16 +123,17 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           DropdownButton<String>(
-                            value: t.requiredPlan,
+                            // القالب المسجّل 'free' (قبل إلغاء المجانية) يبان أساسي.
+                            value: paidTierAtLeast(t.requiredPlan),
                             underline: const SizedBox.shrink(),
                             // كانت التسميات هنا محلية ("قياسية+"/"بلس+"/"احترافية")
                             // ومختلفة عن الأسماء الفعلية المعروضة للعميل بباقي
                             // الشاشات - الآن موحّدة عبر kPlanTierLabels.
-                            items: kPlanTierOrder
+                            items: kPaidPlanTiers
                                 .map((tier) => DropdownMenuItem(value: tier, child: Text(planTierLabel(tier), style: const TextStyle(fontSize: 12))))
                                 .toList(),
                             onChanged: (v) async {
-                              if (v == null || v == t.requiredPlan) return;
+                              if (v == null || v == paidTierAtLeast(t.requiredPlan)) return;
                               try {
                                 await context.read<TemplateProvider>().setRequiredPlan(t.id, v);
                               } catch (_) {
