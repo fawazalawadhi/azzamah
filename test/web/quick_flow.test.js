@@ -67,6 +67,17 @@ function mockFetch(url, opts = {}) {
     return res(200, [{ id: 'inv-1', slug: savedDraft.slug, reference_code: 'AZ-1234',
       plan_tier: opened ? 'plus' : 'free', payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft }]);
   }
+  if (url.includes('/rest/v1/invitations?select=') && url.includes('order=created_at.desc')) {
+    return res(200, [{ id: 'inv-1', slug: savedDraft.slug, reference_code: 'AZ-1234', plan_tier: opened ? 'plus' : 'free',
+      payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft }]);
+  }
+  if (url.includes('/rpc/get_rsvp_responses_for_owner')) {
+    calls.rsvpBody = JSON.parse(opts.body);
+    return res(200, [
+      { id: 'r1', guest_name: 'خالد', guest_phone: '+967 777 000 111', attending: true, guest_count: 3, note: 'مبروك <b>', created_at: '2027-01-02T10:00:00Z' },
+      { id: 'r2', guest_name: 'نوال', guest_phone: null, attending: false, guest_count: 1, note: null, created_at: '2027-01-01T10:00:00Z' },
+      { id: 'r3', guest_name: 'سعيد', guest_phone: '0555', attending: true, guest_count: 1, note: null, created_at: '2027-01-01T09:00:00Z' }]);
+  }
   if (url.includes('/rest/v1/plan_limits')) return res(200, [{ tier: 'plus', max_rsvp: 300, max_guests: 300, max_qr_tickets: 0, allow_video: true, allow_slideshow: true, allow_music: true, allow_live_countdown: true }]);
   if (url.includes('/storage/v1/object/invitations-html/')) return res(200, { Key: 'ok' });
   if (url.includes('/rest/v1/invitations?id=eq.inv-1') && method === 'PATCH') { savedDraft = JSON.parse(opts.body).draft_json || savedDraft; return res(204, '', true); }
@@ -215,6 +226,24 @@ async function until(fn, ms = 8000) {
   check('guest page has mark', pageText.includes('عزّامة') || pageText.includes('عزامة'));
   check('guest link', $('guestLink').href.startsWith('https://invite.azzamah.com/'));
   check('draft marked published', savedDraft.isPublished === true);
+
+  // ردود الضيوف من «دعواتي»
+  click(w.document.querySelector('[data-screen="done"] [data-go="mine"]'));
+  await until(() => w.document.querySelector('#mineList [data-replies]'), 3000);
+  check('live invitation has a replies button', !!w.document.querySelector('#mineList [data-replies="inv-1"]'));
+  click(w.document.querySelector('#mineList [data-replies="inv-1"]'));
+  await until(() => w.document.querySelectorAll('#repliesList .rsvp-row').length === 3, 3000);
+  check('replies screen', onScreen() === 'replies');
+  check('replies asked for this invitation', calls.rsvpBody && calls.rsvpBody.p_invitation_id === 'inv-1');
+  check('replies listed', w.document.querySelectorAll('#repliesList .rsvp-row').length === 3);
+  check('stats: 2 coming, 4 people, 1 declined', $('rsYes').textContent === '2' && $('rsPeople').textContent === '4' && $('rsNo').textContent === '1');
+  check('note is escaped', w.document.querySelector('#repliesList .note').textContent === 'مبروك <b>');
+  click(w.document.querySelector('#repliesFilter [data-f="no"]'));
+  check('filter declined', w.document.querySelectorAll('#repliesList .rsvp-row').length === 1);
+  click(w.document.querySelector('#repliesFilter [data-f="all"]'));
+  const sb = $('repliesSearch'); sb.value = 'خالد'; sb.dispatchEvent(new w.Event('input', { bubbles: true }));
+  check('search by name', w.document.querySelectorAll('#repliesList .rsvp-row').length === 1);
+  check('replies only through the owner function', !calls.some((c) => c.url.includes('/rest/v1/rsvp_responses')));
 
   // روابط الصفحة الرئيسية: بطاقة قالب وزر الدخول يفتحون صفحة الموقع، مو التطبيق.
   function boot(url) {

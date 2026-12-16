@@ -89,7 +89,7 @@
       allow_guard_gate: true, allow_video: true }
   };
 
-  var SCREENS_ORDER = ['intro', 'q-occasion', 'q-guests', 'q-gate', 'q-extras', 'plan', 'templates', 'details', 'pay', 'done', 'mine'];
+  var SCREENS_ORDER = ['intro', 'q-occasion', 'q-guests', 'q-gate', 'q-extras', 'plan', 'templates', 'details', 'pay', 'done', 'mine', 'replies'];
   var STEP_ORDER = ['questions', 'plan', 'templates', 'details', 'pay'];
 
   // ---------------------------------------------------------------- أدوات
@@ -303,7 +303,8 @@
     'templates': loadTemplates,
     'details': enterDetails,
     'pay': enterPay,
-    'mine': loadMine
+    'mine': loadMine,
+    'replies': loadReplies
   };
 
   window.addEventListener('popstate', function (e) {
@@ -956,7 +957,8 @@
           var live = !awaiting(r) && d.isPublished === true;
           var st = awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">جاهزة للنشر</span>';
           var act = live
-            ? '<a class="btn ghost small" target="_blank" rel="noopener" href="' + esc(GUEST_BASE + r.slug) + '">افتح</a>'
+            ? '<button type="button" class="btn primary small" data-replies="' + esc(r.id) + '">الردود</button>' +
+              '<a class="btn ghost small" target="_blank" rel="noopener" href="' + esc(GUEST_BASE + r.slug) + '">افتح</a>'
             : '<button type="button" class="btn primary small" data-resume="' + esc(r.id) + '">' + (awaiting(r) ? 'الدفع' : 'انشر الحين') + '</button>';
           return '<div class="mine-row"><b>' + esc(d.titleText || 'دعوة') + '</b>' + st +
             '<span class="sp">' + act + '</span></div>';
@@ -974,6 +976,82 @@
     state.plan = state.invitation.tier || state.plan;
     save();
     show('pay');
+  }
+
+  // ---------------------------------------------------------------- ردود الضيوف (للعرض فقط)
+  // نفس دالة التطبيق: ترجع ردود دعوة صاحب الحساب فقط، وبحد باقته.
+  var replies = { id: null, title: '', rows: [], filter: 'all', q: '' };
+
+  function openReplies(id) {
+    var rows = $('mineList')._rows || [];
+    var r = rows.filter(function (x) { return x.id === id; })[0];
+    replies.id = id;
+    replies.title = r ? ((r.draft_json || {}).titleText || 'دعوة') : '';
+    state.repliesId = id;
+    state.repliesTitle = replies.title;
+    save();
+    show('replies');
+  }
+
+  function loadReplies() {
+    if (!replies.id && state.repliesId) { replies.id = state.repliesId; replies.title = state.repliesTitle || ''; }
+    var list = $('repliesList');
+    $('repliesTitle').textContent = replies.title || '—';
+    if (!replies.id) { show('mine'); return; }
+    if (!session) { list.innerHTML = '<div class="empty">سجّل دخولك عشان تشوف الردود.</div>'; openAuth(loadReplies); return; }
+    $('repliesStats').hidden = true; $('repliesTools').hidden = true; $('repliesCap').hidden = true;
+    list.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+    rest('rpc/get_rsvp_responses_for_owner', { method: 'POST', body: { p_invitation_id: replies.id } })
+      .then(function (rows) {
+        replies.rows = Array.isArray(rows) ? rows : [];
+        renderReplies();
+      })
+      .catch(function (e) {
+        if (e && e.status === 401) { setSession(null); openAuth(loadReplies, 'انتهت جلستك، سجّل دخولك مرة ثانية.'); return; }
+        list.innerHTML = '<div class="empty">تعذّر تحميل الردود. <button type="button" class="link-btn" id="repliesRetry">حاول مرة ثانية</button></div>';
+        $('repliesRetry').onclick = loadReplies;
+      });
+  }
+
+  function replyTime(raw) {
+    var d = new Date(raw);
+    if (isNaN(d)) return '';
+    try { return d.toLocaleString('ar-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+    catch (e) { return d.toISOString().slice(0, 16).replace('T', ' '); }
+  }
+
+  function renderReplies() {
+    var all = replies.rows, list = $('repliesList');
+    if (!all.length) {
+      list.innerHTML = '<div class="empty">ما فيه ردود للحين. شارك رابط الدعوة مع ضيوفك.</div>';
+      return;
+    }
+    var yes = all.filter(function (r) { return r.attending === true; });
+    $('rsYes').textContent = yes.length;
+    $('rsNo').textContent = all.filter(function (r) { return r.attending === false; }).length;
+    $('rsPeople').textContent = yes.reduce(function (n, r) { return n + (+r.guest_count || 1); }, 0);
+    $('repliesStats').hidden = false;
+    $('repliesTools').hidden = false;
+    var total = all[0] && all[0].total_responses ? +all[0].total_responses : 0;
+    $('repliesCap').hidden = !(total > all.length);
+    if (total > all.length) $('repliesCap').textContent = 'يظهر ' + all.length + ' رد من ' + total + ' حسب باقتك.';
+
+    var q = replies.q.trim().toLowerCase();
+    var shown = all.filter(function (r) {
+      if (replies.filter === 'yes' && r.attending !== true) return false;
+      if (replies.filter === 'no' && r.attending !== false) return false;
+      if (!q) return true;
+      return String(r.guest_name || '').toLowerCase().indexOf(q) >= 0 || String(r.guest_phone || '').indexOf(q) >= 0;
+    });
+    if (!shown.length) { list.innerHTML = '<div class="empty">ما فيه ردود تطابق البحث.</div>'; return; }
+    list.innerHTML = shown.map(function (r) {
+      var ok = r.attending === true;
+      var st = ok ? '<span class="st live">سيحضر' + ((+r.guest_count || 1) > 1 ? ' · ' + (+r.guest_count) : '') + '</span>' : '<span class="st no">اعتذر</span>';
+      var phone = r.guest_phone ? '<a class="ph" dir="ltr" href="tel:' + esc(String(r.guest_phone).replace(/[^\d+]/g, '')) + '">' + esc(r.guest_phone) + '</a>' : '';
+      var note = r.note ? '<p class="note">' + esc(r.note) + '</p>' : '';
+      return '<div class="rsvp-row"><div class="top"><b>' + esc(r.guest_name || 'ضيف') + '</b>' + st +
+        '<small>' + esc(replyTime(r.created_at)) + '</small></div>' + phone + note + '</div>';
+    }).join('');
   }
 
   // ---------------------------------------------------------------- التشغيل
@@ -1030,6 +1108,17 @@
     });
     $('mineBtn').addEventListener('click', function () { show('mine'); });
     $('mineList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-replies]'); if (b) openReplies(b.getAttribute('data-replies'));
+    });
+    $('repliesSearch').addEventListener('input', function (e) { replies.q = e.target.value; renderReplies(); });
+    $('repliesFilter').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-f]'); if (!b) return;
+      replies.filter = b.getAttribute('data-f');
+      qsa('button', $('repliesFilter')).forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
+      renderReplies();
+    });
+    $('repliesRefresh').addEventListener('click', loadReplies);
+    $('mineList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-resume]'); if (b) resume(b.getAttribute('data-resume'));
     });
 
@@ -1039,7 +1128,7 @@
       if (t) fetch(SB_URL + '/auth/v1/logout', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t } }).catch(function () {});
       setSession(null);
       toast('سجّلت خروجك');
-      if (current === 'mine' || current === 'pay') show('intro');
+      if (current === 'mine' || current === 'pay' || current === 'replies') show('intro');
     });
     $('authClose').addEventListener('click', closeAuth);
     $('authModal').addEventListener('click', function (e) { if (e.target === $('authModal')) closeAuth(); });
