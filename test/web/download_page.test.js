@@ -18,7 +18,7 @@ function boot(ua, apk) {
   const dom = new JSDOM(page, { url: 'https://azzamah.com/download/', runScripts: 'outside-only', pretendToBeVisual: true, resources: new (require('jsdom').ResourceLoader)({ userAgent: ua }), virtualConsole: vc });
   const w = dom.window;
   w.fetch = (url, opts) => {
-    check('checks the apk with HEAD', url === '/download/azzamah.apk' && opts.method === 'HEAD');
+    check('checks the apk with HEAD', url === 'https://media.azzamah.com/app/azzamah.apk' && opts.method === 'HEAD');
     if (!apk) return Promise.resolve({ ok: true, status: 200, headers: { get: (k) => (k === 'content-type' ? 'text/html' : null) } });
     return Promise.resolve({ ok: true, status: 200, headers: { get: (k) => (k === 'content-type' ? 'application/vnd.android.package-archive' : k === 'content-length' ? String(115 * 1048576) : null) } });
   };
@@ -49,7 +49,8 @@ function boot(ua, apk) {
   check('home: app section', home.includes('<section id="app">') && home.includes('class="btn btn-app"'));
   check('home: footer link', /<footer>[\s\S]*href="\/download\/"[\s\S]*<\/footer>/.test(home));
   check('home and marketing copy match', home === fs.readFileSync(path.join(root, 'marketing-site', 'index.html'), 'utf8'));
-  check('apk is not in git', fs.readFileSync(path.join(root, '.gitignore'), 'utf8').includes('public/download/*.apk'));
+  const fb = JSON.parse(fs.readFileSync(path.join(root, 'firebase.json'), 'utf8')).hosting;
+  check('apk link redirects to R2', (fb.redirects || []).some((r) => r.source === '/download/azzamah.apk' && r.destination === 'https://media.azzamah.com/app/azzamah.apk'));
 
   console.log(failures ? failures + ' FAILED' : 'ALL PASSED');
   process.exit(failures ? 1 : 0);

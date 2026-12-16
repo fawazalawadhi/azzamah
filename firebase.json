@@ -6,6 +6,13 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      {
+        "source": "/download/azzamah.apk",
+        "destination": "https://media.azzamah.com/app/azzamah.apk",
+        "type": 302
+      }
+    ],
     "rewrites": [
       {
         "source": "/r",
@@ -177,23 +184,6 @@
       {
         "source": "/q/q.css",
         "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "no-cache"
-          }
-        ]
-      },
-      {
-        "source": "/download/azzamah.apk",
-        "headers": [
-          {
-            "key": "Content-Type",
-            "value": "application/vnd.android.package-archive"
-          },
-          {
-            "key": "Content-Disposition",
-            "value": "attachment; filename=\"azzamah.apk\""
-          },
           {
             "key": "Cache-Control",
             "value": "no-cache"

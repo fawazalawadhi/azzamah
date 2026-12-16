@@ -198,9 +198,11 @@
   var android = /Android/i.test(ua);
   document.documentElement.classList.add(ios ? 'is-ios' : android ? 'is-android' : 'is-desktop');
 
-  // نتأكد إن الملف مرفوع، ونعرض حجمه.
+  // الملف على Cloudflare R2، و/download/azzamah.apk يحوّل له.
+  // نتأكد إنه مرفوع، ونعرض حجمه.
+  var APK = 'https://media.azzamah.com/app/azzamah.apk';
   var dl = document.getElementById('dl'), meta = document.getElementById('dlMeta');
-  fetch('/download/azzamah.apk', { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+  fetch(APK, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
     var type = r.headers.get('content-type') || '';
     if (!r.ok || type.indexOf('text/html') === 0) throw new Error('missing');
     var mb = Math.round(+r.headers.get('content-length') / 1048576);

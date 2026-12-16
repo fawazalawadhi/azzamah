@@ -39,17 +39,9 @@ cp -r build/web/* public/app/
 echo "5) بناء مولّد الدعوة للويب (صفحات الدعوة السريعة public/q/) ..."
 ./tool/build_web_generator.sh
 
-echo "6) نسخ تطبيق الأندرويد لصفحة التحميل (azzamah.com/download/) ..."
-# ملف الـ APK ما يدخل git (مستثنى في .gitignore). ابنِه قبل هذا السكربت بـ:
-#   flutter build apk --release
-APK=build/app/outputs/flutter-apk/app-release.apk
-if [ -f "$APK" ]; then
-  mkdir -p public/download
-  cp "$APK" public/download/azzamah.apk
-  echo "   تم: public/download/azzamah.apk"
-else
-  echo "   تنبيه: ما لقيت $APK"
-  echo "   صفحة التحميل بتعرض «التطبيق يتجهّز» لين تبني الـ APK وتعيد السكربت."
-fi
+# ملاحظة: ملف تطبيق الأندرويد (APK) ما يُرفع مع الموقع. مكانه Cloudflare R2
+# (التحميل منه مجاني) على https://media.azzamah.com/app/azzamah.apk،
+# ورابط azzamah.com/download/azzamah.apk يحوّل له (firebase.json).
+# الخطوات في download/README.md.
 
 echo "تم. راجع مجلد public/ ثم نفّذ: firebase deploy --only hosting"
