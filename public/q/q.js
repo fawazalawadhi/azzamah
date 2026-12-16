@@ -471,12 +471,20 @@
   // ---------------------------------------------------------------- القوالب
   var templates = null;
   var tplFilter = null;
+  var wantTemplate = null;
   function loadTemplates() {
     if (tplFilter === null) tplFilter = state.occasion || 'all';
     if (templates) { renderTemplates(); return; }
     $('tplGrid').innerHTML = new Array(8).join('<div class="tcard skeleton"><div class="shot"></div></div>');
     rest('templates?select=id,name,category,thumbnail_image_path,required_plan&is_system_template=eq.true&order=created_at.desc')
-      .then(function (rows) { templates = Array.isArray(rows) ? rows : []; renderTemplates(); })
+      .then(function (rows) {
+        templates = Array.isArray(rows) ? rows : [];
+        var w = wantTemplate; wantTemplate = null;
+        var hit = w && templates.filter(function (t) { return t.id === w; })[0];
+        if (hit) { tplFilter = 'all'; if (!state.occasion && hit.category) state.occasion = hit.category; }
+        renderTemplates();
+        if (hit) chooseTemplate(hit.id);
+      })
       .catch(function () {
         $('tplGrid').innerHTML = '<div class="empty">تعذّر تحميل القوالب. تأكد من الاتصال <button type="button" class="link-btn" id="tplRetry">وحاول مرة ثانية</button></div>';
         $('tplRetry').onclick = loadTemplates;
@@ -1091,6 +1099,10 @@
         target = 'details';
       } else if (SCREENS_ORDER.indexOf(wanted) >= 0) {
         target = wanted;
+      } else if (params.get('template')) {
+        // جاي من بطاقة قالب بالصفحة الرئيسية: نفتح القوالب ونختاره أول ما تتحمّل.
+        wantTemplate = params.get('template');
+        target = 'templates';
       } else if (params.get('plan') && PLANS.some(function (p) { return p.tier === params.get('plan'); })) {
         state.plan = params.get('plan');
         state.planTouched = true;
