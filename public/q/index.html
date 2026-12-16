@@ -333,6 +333,35 @@
       </div>
     </div>
   </section>
+
+  <!-- ================= ردود الضيوف (للعرض فقط) ================= -->
+  <section class="screen" data-screen="replies">
+    <div class="wrap">
+      <div class="q-head">
+        <h2>ردود الضيوف</h2>
+        <p id="repliesTitle">—</p>
+      </div>
+      <div class="rsvp-stats" id="repliesStats" hidden>
+        <div><b id="rsYes">0</b><span>سيحضرون</span></div>
+        <div><b id="rsPeople">0</b><span>عدد الأشخاص</span></div>
+        <div><b id="rsNo">0</b><span>اعتذروا</span></div>
+      </div>
+      <div class="rsvp-tools" id="repliesTools" hidden>
+        <input type="search" id="repliesSearch" placeholder="ابحث بالاسم أو الجوال" autocomplete="off">
+        <div class="rsvp-filter" role="tablist" id="repliesFilter">
+          <button type="button" data-f="all" aria-selected="true">الكل</button>
+          <button type="button" data-f="yes" aria-selected="false">سيحضرون</button>
+          <button type="button" data-f="no" aria-selected="false">اعتذروا</button>
+        </div>
+      </div>
+      <div class="rsvp-list" id="repliesList"></div>
+      <p class="muted rsvp-cap" id="repliesCap" hidden></p>
+      <div class="q-nav">
+        <button type="button" class="btn ghost" data-go="mine">دعواتي</button>
+        <button type="button" class="btn ghost" id="repliesRefresh">تحديث</button>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- ================= تسجيل الدخول ================= -->
