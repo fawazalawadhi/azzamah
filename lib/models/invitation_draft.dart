@@ -3,6 +3,7 @@ import 'gallery_layout.dart';
 import 'overlay_element.dart';
 import 'invitation_section.dart';
 import 'program_item.dart';
+import 'section_styles.dart';
 
 /// يمثّل مسودة الدعوة كاملة أثناء التصميم: من صورة الغلاف إلى كل قسم
 /// من أقسام صفحة التفاصيل. هذا الكائن بالكامل يُبث لحظياً لشاشة المعاينة
@@ -149,6 +150,19 @@ class InvitationDraft {
   // -------- صورة خلفية مخصصة لكل قسم على حدة: SectionType.name -> رابط --------
   Map<String, String> sectionBackgroundImage;
 
+  /// شكل كل جزء من صفحة الدعوة (مفتاح المجموعة ← معرّف الخيار) - انظر
+  /// lib/models/section_styles.dart. فاضية = كل الأشكال الافتراضية.
+  Map<String, String> sectionStyles;
+
+  /// الشكل المحفوظ لمجموعة [key]، أو الافتراضي لو ما فيه اختيار صالح.
+  /// [allowChoice] = false (الباقة البسيطة) يرجّع الافتراضي دائماً.
+  String styleOf(String key, {bool allowChoice = true}) {
+    final group = SectionStyles.group(key);
+    final chosen = sectionStyles[key];
+    if (!allowChoice || !group.isValid(chosen)) return group.defaultId;
+    return chosen!;
+  }
+
   // -------- ربط/نشر --------
   String? baseTemplateId;
   String? slug;
@@ -213,6 +227,7 @@ class InvitationDraft {
     List<SectionConfig>? sections,
     List<OverlayElement>? overlayElements,
     Map<String, String>? sectionBackgroundImage,
+    Map<String, String>? sectionStyles,
     this.baseTemplateId,
     this.slug,
     this.isPublished = false,
@@ -223,7 +238,8 @@ class InvitationDraft {
         fallingParticles = fallingParticles ?? [],
         sections = sections ?? SectionConfig.defaults(),
         overlayElements = overlayElements ?? [],
-        sectionBackgroundImage = sectionBackgroundImage ?? {};
+        sectionBackgroundImage = sectionBackgroundImage ?? {},
+        sectionStyles = sectionStyles ?? {};
 
   /// ترتيب الأقسام المفعّلة فقط، جاهزة للعرض بالترتيب الصحيح
   List<SectionConfig> get enabledSectionsInOrder {
@@ -306,6 +322,7 @@ class InvitationDraft {
     'sections': sections.map((s) => s.toJson()).toList(),
     'overlayElements': overlayElements.map((e) => e.toJson()).toList(),
     'sectionBackgroundImage': sectionBackgroundImage,
+    'sectionStyles': sectionStyles,
     'baseTemplateId': baseTemplateId,
     'slug': slug,
     'isPublished': isPublished,
@@ -377,6 +394,8 @@ class InvitationDraft {
         [],
     sectionBackgroundImage:
     (json['sectionBackgroundImage'] as Map?)?.map((k, v) => MapEntry(k as String, v as String)) ?? {},
+    sectionStyles:
+    (json['sectionStyles'] as Map?)?.map((k, v) => MapEntry(k.toString(), v.toString())) ?? {},
     baseTemplateId: json['baseTemplateId'] as String?,
     slug: json['slug'] as String?,
     isPublished: json['isPublished'] as bool? ?? false,

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -121,7 +123,12 @@ class _HtmlPreviewFrameState extends State<HtmlPreviewFrame> {
               ignoring: !layer.ready,
               child: Opacity(
                 opacity: layer.ready ? 1 : 0,
-                child: WebViewWidget(controller: layer.controller),
+                // الصفحة تاخذ السحب كله (فوق/تحت/يمين/يسار) حتى لو كانت
+                // داخل شاشة فيها سكرول، عشان الضيف/صاحب الدعوة يتصفحها بحرية.
+                child: WebViewWidget(
+                  controller: layer.controller,
+                  gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
+                ),
               ),
             ),
         ],

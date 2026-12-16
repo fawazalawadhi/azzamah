@@ -18,6 +18,7 @@ import '../models/invitation_section.dart';
 import '../models/overlay_element.dart';
 import '../models/plan_limits.dart';
 import '../models/program_item.dart';
+import '../models/section_styles.dart';
 import '../models/template_model.dart' show kPlanTierOrder, planTierLabel;
 import '../models/theme_preset.dart';
 import '../providers/auth_provider.dart';
@@ -576,6 +577,77 @@ class _DesignScreenState extends State<DesignScreen> {
       onPublish: () => _publish(context),
     );
 
+    final showLoginNotice = !isLoggedIn && !design.draft.isPublished;
+
+    // الشاشات الضيقة (الجوال): شاشتين. الأولى الإعدادات بملء الشاشة
+    // والتبويبات ثابتة فوق، وزر "معاينة الدعوة" يفتح الثانية: الدعوة
+    // كاملة بملء الشاشة تتصفحها بحرية، وزر رجوع للتعديل. قبل كانت
+    // المعاينة فوق والإعدادات تحتها بنفس السكرول، فالإعدادات تنضغط
+    // والدعوة ما تتحرك بالإصبع.
+    if (!isWide) {
+      final hasLink = design.draft.isPublished && (design.draft.slug ?? '').isNotEmpty;
+      return Scaffold(
+        backgroundColor: AppColors.pageBg,
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'design-preview',
+          backgroundColor: AppColors.mulberryDeep,
+          foregroundColor: Colors.white,
+          onPressed: () => _openFullPreview(context),
+          icon: const Icon(Icons.visibility_outlined),
+          label: const Text('معاينة الدعوة', style: TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Row(
+                  children: [
+                    RoundIconButton(
+                      icon: Icons.close_rounded,
+                      tooltip: 'رجوع',
+                      onPressed: () => Navigator.maybePop(context),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'تصميم الدعوة',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.mulberryDeep),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasLink)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _PublishedLinkBanner(slug: design.draft.slug!),
+                        if ((design.referenceCode ?? '').isNotEmpty && !isPartnerAccount(context))
+                          _ReferenceCodeBanner(referenceCode: design.referenceCode!),
+                      ],
+                    ),
+                  ),
+                ),
+              if (showLoginNotice)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 2, 12, 4),
+                  child: _LoginNotice(),
+                ),
+              Expanded(child: controls),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       body: Stack(
         children: [
@@ -584,15 +656,13 @@ class _DesignScreenState extends State<DesignScreen> {
             height: double.infinity,
             // نفس خلفية الرئيسية الفاتحة (الهوية الموحّدة) بدل صورة homescreen.jpg
             color: AppColors.pageBg,
-            child: isWide
-                ? Row(
+            child: Row(
               children: [
                 Expanded(flex: 4, child: preview),
                 const VerticalDivider(width: 1),
                 Expanded(flex: 5, child: controls),
               ],
-            )
-                : SingleChildScrollView(child: Column(children: [preview, controls])),
+            ),
           ),
           // زر رجوع صغير عائم بدل الـ AppBar الكامل (شيلناه لأجل مساحة أوسع للمعاينة)
           Positioned(
@@ -633,34 +703,97 @@ class _DesignScreenState extends State<DesignScreen> {
           // تنبيه للزوار غير المسجّلين: التسجيل مطلوب بس وقت الحفظ/النشر،
           // مو للتجربة والتصميم (معيار إنجاز المرحلة 3 بالخطة). يختفي تلقائياً
           // بمجرد ما يسجّل دخول أو ينشر الدعوة فعلياً.
-          if (!isLoggedIn && !design.draft.isPublished)
-            Positioned(
+          if (showLoginNotice)
+            const Positioned(
               bottom: 12,
               left: 12,
               right: 12,
-              child: SafeArea(
-                top: false,
+              child: SafeArea(top: false, child: _LoginNotice()),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// الشاشة الثانية على الجوال: الدعوة بملء الشاشة، نفس صفحة الضيف.
+  void _openFullPreview(BuildContext context) {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _FullScreenPreview()));
+  }
+}
+
+/// تنبيه للزوار غير المسجّلين: التسجيل مطلوب بس وقت الحفظ/النشر، مو
+/// للتجربة والتصميم. يختفي بمجرد ما يسجّل دخول أو ينشر الدعوة.
+class _LoginNotice extends StatelessWidget {
+  const _LoginNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.mulberryDeep,
+      borderRadius: BorderRadius.circular(12),
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, color: AppColors.goldAccent, size: 18),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'صمّم وعدّل بحرية بدون تسجيل دخول — التسجيل مطلوب بس لحظة الحفظ أو النشر',
+                style: TextStyle(color: Colors.white, fontSize: 12.5),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// معاينة الدعوة بملء الشاشة (الشاشة الثانية بالجوال). نفس صفحة الضيف
+/// بالضبط، يتصفحها صاحب الدعوة بإصبعه من فوق لتحت، وزر يرجعه للتعديل.
+class _FullScreenPreview extends StatelessWidget {
+  const _FullScreenPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          const Positioned.fill(child: GuestPagePreview(fullScreen: true)),
+          PositionedDirectional(
+            top: 0,
+            start: 12,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
                 child: Material(
-                  color: AppColors.mulberryDeep,
-                  borderRadius: BorderRadius.circular(12),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    child: Row(
-                      children: [
-                        Icon(Icons.info_outline, color: AppColors.goldAccent, size: 18),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'صمّم وعدّل بحرية بدون تسجيل دخول — التسجيل مطلوب بس لحظة الحفظ أو النشر',
-                            style: TextStyle(color: Colors.white, fontSize: 12.5),
+                  color: Colors.white.withOpacity(0.92),
+                  borderRadius: BorderRadius.circular(24),
+                  elevation: 3,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.arrow_back_rounded, size: 18, color: AppColors.mulberryDeep),
+                          SizedBox(width: 6),
+                          Text(
+                            'رجوع للتعديل',
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.mulberryDeep),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );
@@ -857,8 +990,11 @@ class _ControlsPanel extends StatelessWidget {
     // المسافة السفلية تحسب شريط أزرار الجوال (Android) عشان آخر بطاقة
     // ما تختفي تحته لما ينزل المستخدم لآخر التبويب.
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    // بالجوال زر "معاينة الدعوة" عائم تحت، فنزيد مسافة آخر القائمة عشان
+    // ما يغطي آخر إعداد.
+    final fabSpace = isWide ? 0.0 : 80.0;
     Widget tabList(List<Widget> children) => ListView(
-          padding: EdgeInsets.fromLTRB(14, 8, 14, 40 + bottomInset),
+          padding: EdgeInsets.fromLTRB(14, 8, 14, 40 + bottomInset + fabSpace),
           children: children,
         );
 
@@ -882,7 +1018,7 @@ class _ControlsPanel extends StatelessWidget {
           return Column(
             children: [
               bar,
-              SizedBox(height: MediaQuery.of(context).size.height * 0.75, child: views),
+              Expanded(child: views),
             ],
           );
         },
@@ -1127,6 +1263,7 @@ class _ControlsPanel extends StatelessWidget {
           ),
         ],
       ),
+      _SectionStylesCard(design: design, draft: draft),
       SettingsCard(
         icon: Icons.color_lens_outlined,
         title: 'الألوان',
@@ -1526,6 +1663,126 @@ class _ControlsPanel extends StatelessWidget {
 }
 
 /// سطر توضيحي صغير بأيقونة معلومات، بخلفية توتي فاتحة.
+/// بطاقة "شكل الأقسام" بتبويب المظهر: لكل جزء من صفحة الدعوة الأشكال
+/// اللي يرسمها مولّد الصفحة فعلاً (نفس القائمة بـ section_styles.dart).
+/// بالباقة البسيطة تبان الأشكال بقفل، والمختار يبان هو الافتراضي لأنه
+/// اللي يطلع للضيف فعلاً.
+class _SectionStylesCard extends StatelessWidget {
+  final DesignProvider design;
+  final InvitationDraft draft;
+  const _SectionStylesCard({required this.design, required this.draft});
+
+  bool _enabled(SectionType type) => draft.sections.any((s) => s.type == type && s.enabled);
+
+  /// سطر يوضح ليش الشكل ما يبان بالصفحة الحين (القسم مخفي أو ناقصه بيانات)،
+  /// عشان ما يكون فيه اختيار يغيّره صاحب الدعوة وما يشوف له أثر.
+  String? _whyHidden(String key, String selected) {
+    final limits = design.planLimits;
+    switch (key) {
+      case SectionStyles.welcome:
+        return _enabled(SectionType.sectionA) ? null : 'قسم الترحيب مخفي، تقدر تظهره من تبويب الأقسام';
+      case SectionStyles.venue:
+        if (!_enabled(SectionType.sectionC)) return 'قسم الموعد مخفي، تقدر تظهره من تبويب الأقسام';
+        if (selected != 'classic' && draft.eventDate == null) return 'هذا الشكل يحتاج تاريخ المناسبة من تبويب المحتوى';
+        return null;
+      case SectionStyles.countdown:
+        if (!_enabled(SectionType.sectionF)) return 'قسم العد التنازلي مخفي، تقدر تظهره من تبويب الأقسام';
+        if (draft.eventDate == null) return 'العد التنازلي يظهر بعد ما تحدد تاريخ المناسبة';
+        if (!limits.allowLiveCountdown) return 'باقتك تعرض التاريخ بدل العد التنازلي';
+        return null;
+      case SectionStyles.program:
+        if (!_enabled(SectionType.sectionD)) return 'قسم البرنامج مخفي، تقدر تظهره من تبويب الأقسام';
+        if (draft.programItems.isEmpty) return 'أضف فقرات البرنامج من تبويب المحتوى';
+        return null;
+      case SectionStyles.rules:
+        if (!_enabled(SectionType.sectionD)) return 'قسم القواعد مخفي، تقدر تظهره من تبويب الأقسام';
+        if (draft.rulesList.where((r) => r.trim().isNotEmpty).isEmpty) return 'أضف القواعد من تبويب المحتوى';
+        return null;
+      case SectionStyles.rsvp:
+        return _enabled(SectionType.rsvp) ? null : 'تأكيد الحضور مخفي، تقدر تظهره من تبويب الأقسام';
+      case SectionStyles.buttons:
+        final has = (draft.whatsappNumber ?? '').trim().isNotEmpty ||
+            ((draft.giftAccountsText ?? '').trim().isNotEmpty && limits.allowGifts) ||
+            (draft.showPdfButton && limits.allowPdf);
+        return has ? null : 'تظهر لما تضيف رقم واتساب أو حسابات الهدايا من تبويب الضيوف';
+      default:
+        return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allow = design.planLimits.allowSectionStyles;
+    return SettingsCard(
+      icon: Icons.dashboard_customize_outlined,
+      title: 'شكل الأقسام',
+      subtitle: allow ? 'اختر شكل كل جزء من صفحة الدعوة' : 'باقتك تطلع بشكل واحد ثابت',
+      initiallyExpanded: true,
+      children: [
+        if (!allow) ...[
+          PlanLockNotice(
+            compact: true,
+            referenceCode: design.referenceCode,
+            message: 'اختيار شكل الأقسام متاح بباقة الزفاف والبوابة',
+          ),
+          const SizedBox(height: 12),
+        ],
+        for (final group in SectionStyles.groups) ...[
+          _styleRow(context, group, allow),
+          if (group != SectionStyles.groups.last) const Divider(height: 22),
+        ],
+      ],
+    );
+  }
+
+  Widget _styleRow(BuildContext context, SectionStyleGroup group, bool allow) {
+    final selected = draft.styleOf(group.key, allowChoice: allow);
+    final option = group.options.firstWhere((o) => o.id == selected);
+    final why = _whyHidden(group.key, selected);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(group.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.mulberryDeep)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final o in group.options)
+              ChoiceChip(
+                avatar: !allow && o.id != group.defaultId
+                    ? const Icon(Icons.lock_outline, size: 15, color: AppColors.textMuted)
+                    : null,
+                label: Text(o.label),
+                selected: o.id == selected,
+                onSelected: (_) {
+                  if (!allow) {
+                    if (o.id != group.defaultId) {
+                      _showPlanLockDialog(
+                        context,
+                        design,
+                        body: 'اختيار شكل الأقسام غير متاح بباقتك الحالية. قم بترقية باقتك لتختار شكل كل قسم.',
+                      );
+                    }
+                    return;
+                  }
+                  design.setSectionStyle(group.key, o.id);
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(option.hint, style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
+        if (why != null) ...[
+          const SizedBox(height: 2),
+          Text(why, style: const TextStyle(fontSize: 11.5, color: AppColors.pinkDeep)),
+        ],
+      ],
+    );
+  }
+}
+
+
 class _InfoLine extends StatelessWidget {
   final String text;
   const _InfoLine(this.text);

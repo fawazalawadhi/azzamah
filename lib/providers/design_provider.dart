@@ -416,6 +416,14 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// شكل جزء من صفحة الدعوة (انظر lib/models/section_styles.dart). مقفول
+  /// على الباقة البسيطة: ما يتغير شي لو الباقة ما تسمح.
+  void setSectionStyle(String key, String id) {
+    if (!planLimits.allowSectionStyles) return;
+    _draft.sectionStyles[key] = id;
+    notifyListeners();
+  }
+
   void setGalleryLayout(GalleryLayout layout) {
     _draft.galleryLayout = layout;
     _draft.galleryLayoutChosen = true;
