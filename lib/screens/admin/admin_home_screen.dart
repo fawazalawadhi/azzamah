@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/template_provider.dart';
 import '../../theme/app_theme.dart';
 import 'admin_audio_presets_screen.dart';
+import 'admin_awaiting_payment_screen.dart';
 import 'admin_discount_codes_screen.dart';
 import 'admin_partners_screen.dart';
 import 'admin_plans_screen.dart';
@@ -21,8 +22,17 @@ class AdminHomeScreen extends StatelessWidget {
       body: Container(
         decoration: const BoxDecoration(gradient: AppColors.softGradient),
         padding: const EdgeInsets.all(16),
-        child: Column(
+        child: ListView(
           children: [
+            _AdminCard(
+              icon: Icons.lock_open_rounded,
+              title: 'بانتظار الدفع',
+              subtitle: 'الدعوات المحفوظة اللي تنتظر الدفع، وفتحها للنشر بعد ما يوصل المبلغ',
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminAwaitingPaymentScreen()));
+              },
+            ),
+            const SizedBox(height: 12),
             _AdminCard(
               icon: Icons.card_giftcard,
               title: 'القوالب العامة',
