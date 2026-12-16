@@ -294,11 +294,11 @@ class _AccountSidebarState extends State<AccountSidebar> {
                         label: 'الدعم',
                         onTap: _openSupport,
                       ),
-                      const Divider(height: 1, indent: 16, endIndent: 16, color: Color(0xFFECE3E9)),
+                      const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.line),
                       _ShortcutTile(
                         icon: Icons.logout_rounded,
                         label: 'تسجيل الخروج',
-                        color: const Color(0xFFB3261E),
+                        color: AppColors.danger,
                         onTap: _signOut,
                       ),
                     ],
@@ -320,8 +320,6 @@ class _AdminShortcutTile extends StatelessWidget {
   final VoidCallback onTap;
   const _AdminShortcutTile({required this.onTap});
 
-  static const _goldDark = Color(0xFFD9A63F);
-  static const _goldLight = AppColors.goldLogo;
 
   @override
   Widget build(BuildContext context) {
@@ -333,35 +331,31 @@ class _AdminShortcutTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.centerRight,
-              end: Alignment.centerLeft,
-              colors: [_goldDark, _goldLight],
-            ),
+            gradient: AppColors.goldGradient,
             borderRadius: BorderRadius.circular(14),
             boxShadow: [
-              BoxShadow(color: _goldDark.withOpacity(0.35), blurRadius: 14, offset: const Offset(0, 6)),
+              BoxShadow(color: AppColors.goldLogo.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 6)),
             ],
           ),
           child: Row(
             children: [
-              const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 20),
+              const Icon(Icons.workspace_premium_rounded, color: AppColors.mulberryDeep, size: 20),
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
                   'لوحة التحكم',
-                  style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: AppColors.mulberryDeep, fontSize: 13.5, fontWeight: FontWeight.w800),
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.25),
+                  color: AppColors.mulberryDeep,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
                   'أدمن',
-                  style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: AppColors.goldAccent, fontSize: 10.5, fontWeight: FontWeight.w800),
                 ),
               ),
             ],
@@ -432,9 +426,9 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, color: Colors.grey, size: 36),
+            const Icon(Icons.error_outline, color: AppColors.textMuted, size: 36),
             const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSoft, fontSize: 13)),
             const SizedBox(height: 12),
             OutlinedButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
           ],
@@ -540,11 +534,11 @@ class _StatsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: _StatCard(label: 'الدعوات', value: invitationsCount, bg: AppColors.mulberryTint, fg: AppColors.mulberry)),
+        Expanded(child: _StatCard(label: 'الدعوات', value: invitationsCount, bg: Colors.white, fg: AppColors.mulberryDeep)),
         const SizedBox(width: 8),
-        Expanded(child: _StatCard(label: 'الضيوف', value: guestsTotal, bg: const Color(0xFFE3F5EE), fg: const Color(0xFF166534))),
+        Expanded(child: _StatCard(label: 'الضيوف', value: guestsTotal, bg: Colors.white, fg: AppColors.mulberryDeep)),
         const SizedBox(width: 8),
-        Expanded(child: _StatCard(label: 'الردود', value: rsvpTotal, bg: const Color(0xFFFFF4DC), fg: const Color(0xFF8A5A00))),
+        Expanded(child: _StatCard(label: 'الردود', value: rsvpTotal, bg: Colors.white, fg: AppColors.mulberryDeep)),
       ],
     );
   }
@@ -561,12 +555,18 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+      // الثلاث بطاقات بنفس الشكل: أبيض بحلقة ذهبية رفيعة، الرقم توتي غامق.
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.goldLogo.withValues(alpha: .45)),
+        boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withValues(alpha: .05), blurRadius: 10, offset: const Offset(0, 3))],
+      ),
       child: Column(
         children: [
           Text('$value', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: fg)),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
         ],
       ),
     );
@@ -636,10 +636,10 @@ class _InvitationsStatusSection extends StatelessWidget {
               if (waiting > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                  decoration: BoxDecoration(color: const Color(0xFFFFF4DC), borderRadius: BorderRadius.circular(999)),
+                  decoration: BoxDecoration(color: AppColors.warningBg, borderRadius: BorderRadius.circular(999)),
                   child: Text(
                     '$waiting بانتظار الدفع',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF8A5A00)),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.warning),
                   ),
                 ),
             ],
@@ -650,7 +650,7 @@ class _InvitationsStatusSection extends StatelessWidget {
               padding: EdgeInsets.only(bottom: 6),
               child: Text(
                 'ما عندك دعوات بعد. اختر قالب وابدأ التصميم.',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFF8A7D86), height: 1.5),
+                style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, height: 1.5),
               ),
             )
           else
@@ -677,10 +677,10 @@ class _InvitationStatusTile extends StatelessWidget {
   final VoidCallback? onOpen;
   const _InvitationStatusTile({required this.plan, required this.opening, required this.onPay, required this.onOpen});
 
-  static const _amberBg = Color(0xFFFFF7E6);
-  static const _amberFg = Color(0xFF8A5A00);
-  static const _greenBg = Color(0xFFEAF7F0);
-  static const _greenFg = Color(0xFF166534);
+  static const _amberBg = AppColors.warningBg;
+  static const _amberFg = AppColors.warning;
+  static const _greenBg = AppColors.successBg;
+  static const _greenFg = AppColors.success;
 
   @override
   Widget build(BuildContext context) {
@@ -710,7 +710,13 @@ class _InvitationStatusTile extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+      // كل البطاقات بنفس الخلفية الفاتحة، والحالة تبين من لون الدائرة والنص
+      // (بدل ثلاث خلفيات وردي وأصفر وأخضر).
+      decoration: BoxDecoration(
+        color: AppColors.pageBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -719,7 +725,7 @@ class _InvitationStatusTile extends StatelessWidget {
               Container(
                 width: 34,
                 height: 34,
-                decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: fg.withValues(alpha: .25))),
+                decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.all(color: fg.withValues(alpha: .25))),
                 child: Icon(icon, color: fg, size: 18),
               ),
               const SizedBox(width: 10),
@@ -738,7 +744,7 @@ class _InvitationStatusTile extends StatelessWidget {
                       TextSpan(children: [
                         TextSpan(text: statusText, style: TextStyle(color: fg, fontWeight: FontWeight.w800)),
                         if (plan.tier != 'free')
-                          TextSpan(text: '  ·  باقة ${planTierLabel(plan.tier)}', style: const TextStyle(color: Color(0xFF6B6474), fontWeight: FontWeight.w600)),
+                          TextSpan(text: '  ·  باقة ${planTierLabel(plan.tier)}', style: const TextStyle(color: AppColors.textSoft, fontWeight: FontWeight.w600)),
                       ]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -751,14 +757,14 @@ class _InvitationStatusTile extends StatelessWidget {
           ),
           if (hint != null) ...[
             const SizedBox(height: 8),
-            Text(hint, style: TextStyle(fontSize: 11.5, color: fg.withValues(alpha: .85), height: 1.4)),
+            Text(hint, style: const TextStyle(fontSize: 11.5, color: AppColors.textSoft, height: 1.4)),
           ],
           if (plan.status == _InvitationStatus.awaitingPayment) ...[
             const SizedBox(height: 10),
             _TileButton(
               label: 'إتمام الدفع',
               icon: Icons.account_balance_wallet_outlined,
-              gradient: const LinearGradient(colors: [Color(0xFFD9A63F), AppColors.goldLogo]),
+              gradient: AppColors.goldGradient,
               fg: AppColors.mulberryDeep,
               onTap: onPay,
             ),
@@ -818,7 +824,7 @@ class _TileButtonState extends State<_TileButton> {
             decoration: BoxDecoration(
               gradient: widget.gradient,
               borderRadius: BorderRadius.circular(999),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .10), blurRadius: 8, offset: const Offset(0, 3))],
+              boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withValues(alpha: .14), blurRadius: 8, offset: const Offset(0, 3))],
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(999),
@@ -922,10 +928,10 @@ class _PartnerSection extends StatelessWidget {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(color: const Color(0xFFE3F5EE), borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: AppColors.successBg, borderRadius: BorderRadius.circular(999)),
                 child: Text(
                   'باقة ${planTierLabel(partner.planTier)}',
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF166534)),
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.success),
                 ),
               ),
             ],
@@ -942,12 +948,12 @@ class _PartnerSection extends StatelessWidget {
               value: progress,
               minHeight: 8,
               backgroundColor: AppColors.mulberryTint,
-              color: full || !partner.active ? const Color(0xFFB3261E) : AppColors.mulberry,
+              color: full || !partner.active ? AppColors.danger : AppColors.mulberry,
             ),
           ),
           if (notice != null) ...[
             const SizedBox(height: 10),
-            Text(notice, style: const TextStyle(fontSize: 12.5, color: Color(0xFFB3261E), fontWeight: FontWeight.w600)),
+            Text(notice, style: const TextStyle(fontSize: 12.5, color: AppColors.danger, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => showPartnerContactDialog(context, body: notice),
