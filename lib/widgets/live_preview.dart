@@ -149,7 +149,9 @@ class _LivePreviewState extends State<LivePreview> with TickerProviderStateMixin
     return Consumer<DesignProvider>(
       builder: (context, design, _) {
         final draft = design.draft;
-        _ensureVideoController(draft.revealVideoPath);
+        // فيديو الكشف مقفول على البسيطة (allowVideo) - نفس شرط المولّد
+        final allowVideo = design.planLimits.allowVideo;
+        _ensureVideoController(allowVideo ? draft.revealVideoPath : null);
         final accent = Color(draft.primaryColorValue);
         final sections = draft.enabledSectionsInOrder;
 
@@ -196,6 +198,7 @@ class _LivePreviewState extends State<LivePreview> with TickerProviderStateMixin
                                   draft: draft,
                                   revealed: _revealed,
                                   controller: _videoController,
+                                  allowVideo: allowVideo,
                                   onTap: () => _reveal(design),
                                   hasMoreBelow: sections.isNotEmpty,
                                   elapsedSeconds: _elapsedSeconds,
@@ -277,6 +280,7 @@ class _CoverHeader extends StatelessWidget {
   final VideoPlayerController? controller;
   final VoidCallback onTap;
   final bool hasMoreBelow;
+  final bool allowVideo;
   final ValueNotifier<double> elapsedSeconds;
   final List<OverlayElement> overlayElements;
   // يتحكم بحركة الفيد+التكبير عند كشف الغلاف - انظر توضيح animateReveal
@@ -291,11 +295,12 @@ class _CoverHeader extends StatelessWidget {
     required this.hasMoreBelow,
     required this.elapsedSeconds,
     required this.overlayElements,
+    this.allowVideo = true,
     this.animate = true,
   });
 
   String? get _webVideoPath {
-    if (!kIsWeb || !revealed) return null;
+    if (!kIsWeb || !revealed || !allowVideo) return null;
     final String? path = draft.revealVideoPath;
     return (path == null || path.isEmpty) ? null : path;
   }

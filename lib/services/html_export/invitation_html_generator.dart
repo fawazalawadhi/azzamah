@@ -89,7 +89,9 @@ Future<String> generateInvitationHtml(
   final bgColor = _toHex(draft.backgroundColorValue);
   final textColor = _toHex(draft.textColorValue);
   final mutedColor = _toHex(draft.mutedTextColorValue);
-  final hasVideo = (draft.revealVideoPath ?? '').trim().isNotEmpty;
+  // فيديو الكشف مقفول على البسيطة (allowVideo، المرحلة 13): فيديو محفوظ
+  // بالمسودة من باقة أعلى ما يطلع للضيف، نفس مبدأ hasFalling/hasBgAudio.
+  final hasVideo = limits.allowVideo && (draft.revealVideoPath ?? '').trim().isNotEmpty;
   final hasSectionsBelow = draft.enabledSectionsInOrder.isNotEmpty;
   final hasOverlay = draft.overlayElements.isNotEmpty;
   // allowParticles/allowMusic هنا لنفس سبب تعليقهما بـ live_preview.dart:

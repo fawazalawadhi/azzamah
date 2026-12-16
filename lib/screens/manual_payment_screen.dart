@@ -2,23 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../models/template_model.dart' show planTierLabel;
+import '../models/plan_catalog.dart';
+import '../models/template_model.dart' show kPaidPlanTiers, planTierLabel;
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
-
-/// الأسعار الأساسية للباقات المدفوعة (بالريال اليمني) - تُستخدم لحساب
-/// السعر بعد الخصم بقسم كود الخصم. مطابقة تماماً للأسعار المعروضة ببطاقات
-/// الباقات أسفل هذا الملف (_PlanDetailCard) - أي تغيير سعر لازم ينعكس بالمكانين.
-/// (ما فيه باقة مجانية: النشر كله مدفوع). التسميات نفسها
-/// انتقلت لـplanTierLabel الموحّدة بtemplate_model.dart بدل نسخة محلية ثالثة.
-const Map<String, int> _tierBasePrices = {'standard': 3000, 'plus': 7500, 'professional': 15000};
+import '../widgets/plan_picker.dart';
 
 /// شاشة الدفع اليدوي اليمني - نظام الدفع الوحيد والدائم بالإطلاق (بعد قرار
 /// الفريق: النشر يبدأ باليمن فقط، لا بوابة دفع آلية بعد). تعرض حسابات
 /// التحويل، آلية إثبات الدفع عبر واتساب، مهلة التفعيل، وسياسة الاسترجاع -
 /// كلها بالأرقام النهائية التي حسمها الفريق (راجع الخطوات_المتبقية_وأسئلة_القرار.md).
 class ManualPaymentScreen extends StatefulWidget {
-  const ManualPaymentScreen({super.key, this.referenceCode});
+  const ManualPaymentScreen({super.key, this.referenceCode, this.initialTier});
+
+  /// الباقة اللي العميل طلبها للدعوة (لو معروفة) - المنتقي يفتح عليها.
+  /// null = باقة الزفاف (الرئيسية).
+  final String? initialTier;
 
   /// الرقم المرجعي للدعوة اللي المستخدم جاي يرقّيها (لو الشاشة اتفتحت من
   /// سياق دعوة محددة - شاشة التصميم مثلاً). null لو فُتحت الشاشة بشكل عام
@@ -34,7 +33,8 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
   static const _whatsappNumber = '967783092182'; // بدون + أو أصفار دولية زائدة
 
   final _codeController = TextEditingController();
-  String _selectedTier = 'standard';
+  late String _selectedTier =
+      kPaidPlanTiers.contains(widget.initialTier) ? widget.initialTier! : 'plus';
   bool _checkingCode = false;
   String? _codeError;
   // نتيجة آخر تحقق ناجح - null يعني ما فيه كود مطبّق حالياً بالرسالة
@@ -75,7 +75,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
         return;
       }
 
-      final basePrice = _tierBasePrices[_selectedTier]!;
+      final basePrice = planInfo(_selectedTier).price;
       final discountType = row['discount_type'] as String;
       final discountValue = row['discount_value'] as num;
       final finalPrice = discountType == 'percent'
@@ -97,11 +97,13 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
 
   Future<void> _openWhatsApp(BuildContext context) async {
     final refPart = widget.referenceCode != null ? '\nرقمي المرجعي: ${widget.referenceCode}' : '';
+    final plan = planInfo(_selectedTier);
+    final planPart = '\nالباقة: ${plan.name} (${plan.priceText} ﷼)';
     final discountPart = _appliedDiscount != null
-        ? '\nكود الخصم: ${_appliedDiscount!.code} (باقة ${planTierLabel(_selectedTier)} - السعر بعد الخصم: ${_appliedDiscount!.finalPrice} ﷼)'
+        ? '\nكود الخصم: ${_appliedDiscount!.code} - السعر بعد الخصم: ${formatPrice(_appliedDiscount!.finalPrice)} ﷼'
         : '';
     final uri = Uri.parse(
-      'https://wa.me/$_whatsappNumber?text=${Uri.encodeComponent('السلام عليكم، أبي أرقّي باقتي بعزّامة وسأرسل إثبات التحويل.$refPart$discountPart')}',
+      'https://wa.me/$_whatsappNumber?text=${Uri.encodeComponent('السلام عليكم، حوّلت مبلغ دعوتي بعزّامة وبرسل لكم إثبات التحويل.$refPart$planPart$discountPart')}',
     );
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -164,88 +166,29 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
               ),
               const SizedBox(height: 14),
             ],
-            _SectionCard(
-              icon: Icons.workspace_premium_outlined,
-              title: 'الباقات المتاحة الآن',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  _PlanDetailCard(
-                    name: 'الأساسية',
-                    price: '3,000 ﷼',
-                    highlighted: false,
-                    features: [
-                      _PlanFeature('25 رد تأكيد حضور (RSVP)', true),
-                      _PlanFeature('تذاكر QR', false),
-                      _PlanFeature('بوابة الحارس', false),
-                      _PlanFeature('4 عناصر ببرنامج الحفل', true),
-                      _PlanFeature('5 أسطر بقواعد الحفل', true),
-                      _PlanFeature('معرض صور (حتى 4 صور)', true),
-                      _PlanFeature('عرض الشرائح', false),
-                      _PlanFeature('علامة "صنع بواسطة عزّامة" إجبارية', true),
-                      _PlanFeature('PDF / هدايا / موسيقى / تساقط / عداد حي', true),
-                      _PlanFeature('القوالب الأساسية', true),
-                    ],
-                  ),
-                  SizedBox(height: 14),
-                  _PlanDetailCard(
-                    name: 'بلس',
-                    price: '7,500 ﷼',
-                    highlighted: true,
-                    features: [
-                      _PlanFeature('75 رد تأكيد حضور (RSVP)', true),
-                      _PlanFeature('5 تذاكر QR', true),
-                      _PlanFeature('بوابة الحارس (بحد 5 دخول)', true),
-                      _PlanFeature('برنامج حفل غير محدود', true),
-                      _PlanFeature('قواعد حفل غير محدودة', true),
-                      _PlanFeature('معرض صور غير محدود', true),
-                      _PlanFeature('عرض الشرائح', true),
-                      _PlanFeature('علامة "صنع بواسطة عزّامة" إجبارية', true),
-                      _PlanFeature('PDF / هدايا / موسيقى / تساقط / عداد حي', true),
-                      _PlanFeature('كل القوالب (بما فيها الاحترافية)', true),
-                    ],
-                  ),
-                  SizedBox(height: 14),
-                  _PlanDetailCard(
-                    name: 'برو',
-                    price: '15,000 ﷼',
-                    highlighted: false,
-                    features: [
-                      _PlanFeature('250 رد تأكيد حضور (RSVP)', true),
-                      _PlanFeature('250 تذكرة QR (ثم تواصل معنا)', true),
-                      _PlanFeature('بوابة الحارس كاملة (بدون حد)', true),
-                      _PlanFeature('برنامج حفل غير محدود', true),
-                      _PlanFeature('قواعد حفل غير محدودة', true),
-                      _PlanFeature('معرض صور غير محدود', true),
-                      _PlanFeature('عرض الشرائح', true),
-                      _PlanFeature('علامة "صنع بواسطة عزّامة" إجبارية', true),
-                      _PlanFeature('PDF / هدايا / موسيقى / تساقط / عداد حي', true),
-                      _PlanFeature('كل القوالب', true),
-                    ],
-                  ),
-                  SizedBox(height: 10),
-                  _OfferBanner(),
-                ],
-              ),
+            const _PlansHeader(),
+            const SizedBox(height: 8),
+            PlanPicker(
+              selectedTier: _selectedTier,
+              onChanged: (t) => setState(() {
+                if (t == _selectedTier) return;
+                _selectedTier = t;
+                _appliedDiscount = null;
+                _codeError = null;
+              }),
             ),
             const SizedBox(height: 14),
+            const _BigEventNote(),
+            const SizedBox(height: 18),
             _SectionCard(
               icon: Icons.local_offer_outlined,
               title: 'عندك كود خصم؟',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedTier,
-                    decoration: const InputDecoration(labelText: 'الباقة اللي بترقّي لها'),
-                    items: _tierBasePrices.keys
-                        .map((t) => DropdownMenuItem(value: t, child: Text('${planTierLabel(t)} (${_tierBasePrices[t]} ﷼)')))
-                        .toList(),
-                    onChanged: (v) => setState(() {
-                      _selectedTier = v ?? 'standard';
-                      _appliedDiscount = null;
-                      _codeError = null;
-                    }),
+                  Text(
+                    'على باقة ${planTierLabel(_selectedTier)} (${planInfo(_selectedTier).priceText} ﷼)',
+                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF7A6573)),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -286,8 +229,8 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'تم تطبيق الكود "${_appliedDiscount!.code}" - السعر بعد الخصم: ${_appliedDiscount!.finalPrice} ﷼ '
-                              '(بدلاً من ${_tierBasePrices[_selectedTier]} ﷼)',
+                              'تم تطبيق الكود "${_appliedDiscount!.code}" - السعر بعد الخصم: ${formatPrice(_appliedDiscount!.finalPrice)} ﷼ '
+                              '(بدلاً من ${planInfo(_selectedTier).priceText} ﷼)',
                               style: const TextStyle(fontSize: 12.5, color: Colors.green),
                             ),
                           ),
@@ -401,92 +344,64 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-/// بند واحد بميزات باقة: نص الميزة + هل هي متاحة (✔) أو غير متاحة (✘)
-/// بهذي الباقة تحديداً. مطابق سطراً بسطر للجدول المرجعي بخطة تنفيذ نظام
-/// الباقات.
-class _PlanFeature {
-  final String label;
-  final bool included;
-  const _PlanFeature(this.label, this.included);
-}
-
-/// بطاقة باقة كاملة (اسم + سعر + كل ميزاتها) - تعرض الجدول المرجعي
-/// كاملاً بشكل يناسب شاشة الدفع (بدل جدول أفقي ضيق يصعب قراءته بالجوال).
-/// [highlighted] لتمييز الباقة الموصى بها بصرياً فقط، بدون أي منطق اختيار
-/// فعلي (شاشة الدفع لا ترتبط بباقة محددة مسبقاً).
-class _PlanDetailCard extends StatelessWidget {
-  final String name;
-  final String price;
-  final bool highlighted;
-  final List<_PlanFeature> features;
-  const _PlanDetailCard({required this.name, required this.price, required this.highlighted, required this.features});
+/// عنوان قسم الباقات: سطر صغير ذهبي فوق عنوان كبير بخط الرقعة.
+class _PlansHeader extends StatelessWidget {
+  const _PlansHeader();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: highlighted ? AppColors.pinkDeep.withOpacity(0.06) : Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: highlighted ? AppColors.pinkDeep.withOpacity(0.5) : Colors.black12),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, right: 4, left: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              Container(width: 18, height: 1.4, color: const Color(0xFFB8862B)),
               const SizedBox(width: 8),
-              if (highlighted)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(color: AppColors.pinkDeep, borderRadius: BorderRadius.circular(20)),
-                  child: const Text('الأكثر طلباً', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                ),
-              const Spacer(),
-              Text(price, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.blueDeep)),
+              const Text('الباقات', style: TextStyle(color: Color(0xFFB8862B), fontWeight: FontWeight.w700, fontSize: 12.5, letterSpacing: 0.5)),
             ],
           ),
-          const SizedBox(height: 10),
-          for (final f in features)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    f.included ? Icons.check_circle : Icons.cancel_outlined,
-                    size: 15,
-                    color: f.included ? Colors.green : Colors.grey.shade400,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text(f.label, style: const TextStyle(fontSize: 12.5))),
-                ],
-              ),
-            ),
+          const SizedBox(height: 6),
+          const Text(
+            'اختر باقة دعوتك',
+            style: TextStyle(fontFamily: 'Aref Ruqaa Swashes', fontSize: 30, fontWeight: FontWeight.w700, color: AppColors.mulberryDeep, height: 1.2),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'دفعة وحدة للدعوة، والعلامة «صنع بواسطة عزّامة» في كل الباقات.',
+            style: TextStyle(fontSize: 13, color: Color(0xFF7A6573)),
+          ),
         ],
       ),
     );
   }
 }
 
-class _OfferBanner extends StatelessWidget {
-  const _OfferBanner();
+/// سطر "أكثر من 300 ضيف" تحت البطاقات.
+class _BigEventNote extends StatelessWidget {
+  const _BigEventNote();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(10),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.goldLogo.withOpacity(0.45)),
       ),
-      child: const Text(
-        '🎉 عرض الإطلاق: خصم 25% على الباقة القياسية لأول 50 عميل - لفترة محدودة',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5),
+      child: const Row(
+        children: [
+          Icon(Icons.diamond_outlined, color: Color(0xFFB8862B), size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'حفلك أكثر من 300 ضيف؟ تواصل معنا على واتساب ونرتّب لك.',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.mulberryDeep),
+            ),
+          ),
+        ],
       ),
     );
   }

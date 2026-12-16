@@ -124,9 +124,9 @@ String paidTierAtLeast(String? tier) =>
 /// عربي) - أي إضافة/تعديل مستقبلي لاسم باقة يكفي تعديله هنا فقط.
 const Map<String, String> kPlanTierLabels = {
   'free': 'مجانية',
-  'standard': 'الأساسية',
-  'plus': 'بلس',
-  'professional': 'برو',
+  'standard': 'البسيطة',
+  'plus': 'الزفاف',
+  'professional': 'البوابة',
 };
 
 /// اسم الباقة بالعربي حسب [kPlanTierLabels]، مع رجوع آمن لمعرّف الباقة

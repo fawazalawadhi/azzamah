@@ -516,7 +516,7 @@ class _DesignScreenState extends State<DesignScreen> {
               Navigator.pop(ctx);
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => ManualPaymentScreen(referenceCode: referenceCode)),
+                MaterialPageRoute(builder: (_) => ManualPaymentScreen(referenceCode: referenceCode, initialTier: requestedTier)),
               );
             },
             icon: const Icon(Icons.workspace_premium_outlined, size: 18),
@@ -1294,10 +1294,26 @@ class _ControlsPanel extends StatelessWidget {
             children: [
               Expanded(child: OutlinedButton.icon(onPressed: onPickCover, icon: const Icon(Icons.image_outlined), label: const Text('صورة الغلاف'))),
               const SizedBox(width: 12),
-              Expanded(child: OutlinedButton.icon(onPressed: onPickVideo, icon: const Icon(Icons.videocam_outlined), label: const Text('فيديو الدعوة'))),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: design.planLimits.allowVideo
+                      ? onPickVideo
+                      : () => _showPlanLockDialog(context, design,
+                          body: 'فيديو الدعوة متاح من باقة الزفاف وفوق. باقة البسيطة تعرض صورة الغلاف بحركة الكشف.'),
+                  icon: Icon(design.planLimits.allowVideo ? Icons.videocam_outlined : Icons.lock_outline),
+                  label: const Text('فيديو الدعوة'),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
+          if (!design.planLimits.allowVideo && (draft.revealVideoPath ?? '').isNotEmpty) ...[
+            Text(
+              'الفيديو المحفوظ ما يظهر للضيوف بباقة البسيطة.',
+              style: TextStyle(fontSize: 11.5, color: AppColors.pinkDeep),
+            ),
+            const SizedBox(height: 4),
+          ],
           Text(
             '💡 يفضّل رفع فيديو مضغوط الحجم (أقل من ١٥ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
             style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),

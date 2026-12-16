@@ -92,27 +92,16 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
     // فوراً بدل ما نفتح نموذج الإضافة أصلاً ثم نفشل بالحفظ.
     final limits = _planLimits;
     if (limits != null) {
-      final maxQr = limits.maxQrTickets;
-      if (maxQr != null && maxQr <= 0) {
+      final cap = limits.guestListCap;
+      if (cap != null && cap <= 0) {
         _showUpgradeDialog(
-          title: 'تذاكر QR ميزة بالباقتين بلس والاحترافية',
-          body: 'قائمة الضيوف وتذاكر QR وبوابة الحارس متاحة بالباقة بلس (بحد 5 تذاكر) أو الباقة الاحترافية (بحد 250 تذكرة). رابط الدعوة العام نفسه يبقى شغّال بدون أي حد بأي باقة.',
+          title: 'قائمة الضيوف تنفتح مع الباقة',
+          body: 'قائمة الضيوف وتصديرها متاحة بكل الباقات: البسيطة حتى 50 ضيف، والزفاف والبوابة حتى 300. تذاكر الباركود والحارس بباقة البوابة.',
         );
         return;
       }
-      if (maxQr != null && _guests.length >= maxQr) {
-        if (_planTier == 'professional') {
-          // أعلى باقة، ما فيه ترقية تالية - "تواصل معنا" بدل رسالة الترقية
-          _showUpgradeDialog(
-            title: 'وصلت لحد باقتك الاحترافية',
-            body: 'وصلت للحد الأقصى لعدد تذاكر QR بالباقة الاحترافية (250 تذكرة). لو تحتاج عدد أكبر لحفلك، تواصل معنا مباشرة.',
-          );
-        } else {
-          _showUpgradeDialog(
-            title: 'وصلت لحد باقتك الحالية',
-            body: 'عدد تذاكر QR وصل لحد باقتك الحالية (بلس: 5 تذاكر). رقّي للباقة الاحترافية للحصول على حد أعلى (250 تذكرة).',
-          );
-        }
+      if (cap != null && _guests.length >= cap) {
+        _showCapReachedDialog(cap);
         return;
       }
     }
@@ -170,24 +159,15 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
       // جهازين) - رسالة trg_enforce_guest_plan_limit الفعلية بقاعدة
       // البيانات نص عربي عام (راجع تعليق الدالة بالمرحلة 1)، فنعتمد هنا
       // على ما نعرفه من الباقة والعدد الحالي بدل نص الاستثناء نفسه.
-      final atLimit = _planLimits?.maxQrTickets != null && _guests.length >= (_planLimits!.maxQrTickets ?? 0);
-      if (e.message.contains('plan_upgrade_required') || (_planLimits?.maxQrTickets ?? 0) <= 0) {
+      final cap = _planLimits?.guestListCap;
+      final atLimit = cap != null && _guests.length >= cap;
+      if (e.message.contains('plan_upgrade_required') || (cap != null && cap <= 0)) {
         _showUpgradeDialog(
-          title: 'تذاكر QR ميزة بالباقتين بلس والاحترافية',
-          body: 'قائمة الضيوف وتذاكر QR وبوابة الحارس متاحة بالباقة بلس (بحد 5 تذاكر) أو الباقة الاحترافية (بحد 250 تذكرة). رابط الدعوة العام نفسه يبقى شغّال بدون أي حد بأي باقة.',
+          title: 'قائمة الضيوف تنفتح مع الباقة',
+          body: 'قائمة الضيوف وتصديرها متاحة بكل الباقات: البسيطة حتى 50 ضيف، والزفاف والبوابة حتى 300. تذاكر الباركود والحارس بباقة البوابة.',
         );
       } else if (e.message.contains('plan_limit_exceeded') || atLimit) {
-        if (_planTier == 'professional') {
-          _showUpgradeDialog(
-            title: 'وصلت لحد باقتك الاحترافية',
-            body: 'وصلت للحد الأقصى لعدد تذاكر QR بالباقة الاحترافية (250 تذكرة). لو تحتاج عدد أكبر لحفلك، تواصل معنا مباشرة.',
-          );
-        } else {
-          _showUpgradeDialog(
-            title: 'وصلت لحد باقتك الحالية',
-            body: 'عدد تذاكر QR وصل لحد باقتك الحالية. رقّي للباقة الاحترافية للحصول على حد أعلى. رفع الحد ما يؤثر على رابط دعوتك العام أبداً - بس على إدارة القائمة وتذاكر QR داخل حسابك.',
-          );
-        }
+        _showCapReachedDialog(cap);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر إضافة الضيف')));
       }
@@ -201,6 +181,19 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
     }
   }
 
+  /// وصلت القائمة لحد الباقة: البسيطة ترقّي للزفاف، والزفاف والبوابة
+  /// (300) أعلى حد، فنعرض "تواصل معنا" بدل الترقية.
+  void _showCapReachedDialog(int? cap) {
+    final top = _planTier == 'plus' || _planTier == 'professional';
+    _showUpgradeDialog(
+      title: 'وصلت لحد باقتك',
+      body: top
+          ? 'قائمتك وصلت ${cap ?? 300} ضيف، وهذا أعلى حد بالباقات. لو حفلك أكبر، تواصل معنا ونرتّب لك.'
+          : 'قائمتك وصلت ${cap ?? 50} ضيف، حد باقة البسيطة. باقة الزفاف ترفع الحد إلى 300 ضيف.',
+      showUpgradeButton: !top,
+    );
+  }
+
   void _showUpgradeDialog({required String title, required String body, bool showUpgradeButton = true}) {
     // ودجت القفل الموحّد (plan_lock_widget.dart) - يفتح شاشة الدفع اليدوي
     // معبّأة برقم هذي الدعوة المرجعي مباشرة بدل رسالة نصية بلا ربط فعلي.
@@ -212,6 +205,13 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
       showUpgradeButton: showUpgradeButton,
     );
   }
+
+  /// هل تذكرة هذا الضيف شغالة؟ باقة فيها باركود، أو تذكرة قديمة انعملت
+  /// قبل التسعيرة الجديدة (عمود legacy_ticket، المرحلة 13). لو تعذّر
+  /// تحميل الحدود نعرض الرابط كالسابق.
+  bool _ticketActive(Map<String, dynamic> guest) => _planLimits == null || _planLimits!.hasQrTickets || guest['legacy_ticket'] == true;
+
+  bool get _anyTickets => _guests.any(_ticketActive);
 
   Future<void> _deleteGuest(String guestId) async {
     try {
@@ -233,12 +233,12 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
           (g['allowed_count'] as num?)?.toInt() ?? 0,
           (g['total_checked_in'] as num?)?.toInt() ?? 0,
           (g['remaining_count'] as num?)?.toInt() ?? 0,
-          g['checkin_token'] == null ? '' : 'https://azzamah.com/g/${g['checkin_token']}',
+          if (_anyTickets) (g['checkin_token'] == null || !_ticketActive(g)) ? '' : 'https://azzamah.com/g/${g['checkin_token']}',
         ],
     ];
     await CsvExport.share(
       buttonContext,
-      bytes: CsvExport.build(['الاسم', 'المسموح', 'دخلوا', 'المتبقي', 'رابط الباركود'], rows),
+      bytes: CsvExport.build(['الاسم', 'المسموح', 'دخلوا', 'المتبقي', if (_anyTickets) 'رابط الباركود'], rows),
       fileName: CsvExport.fileName('قائمة الضيوف', _invitationTitle),
     );
   }
@@ -269,37 +269,40 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
-            ? Center(child: Text(_error!))
-            : Column(
-          children: [
-            if (_planLimits?.maxQrTickets != null) _QrQuotaBanner(planLimits: _planLimits!, used: _guests.length),
-            if (_guests.isEmpty)
-              const Expanded(
-                child: Center(
-                  child: Text('ما فيه ضيوف مضافين بعد.\nاضغط "إضافة ضيف" بالأسفل.', textAlign: TextAlign.center),
-                ),
-              )
-            else ...[
-              _SummaryBar(guests: _guests),
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  itemCount: _guests.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) => _GuestTile(guest: _guests[i], onDelete: () => _deleteGuest(_guests[i]['id'])),
-                ),
-              ),
-            ],
-          ],
-        ),
+                ? Center(child: Text(_error!))
+                : Column(
+                    children: [
+                      if (_planLimits?.guestListCap != null) _QrQuotaBanner(planLimits: _planLimits!, used: _guests.length),
+                      if (_guests.isEmpty)
+                        const Expanded(
+                          child: Center(
+                            child: Text('ما فيه ضيوف مضافين بعد.\nاضغط "إضافة ضيف" بالأسفل.', textAlign: TextAlign.center),
+                          ),
+                        )
+                      else ...[
+                        _SummaryBar(guests: _guests, withTickets: _anyTickets),
+                        Expanded(
+                          child: ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                            itemCount: _guests.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            itemBuilder: (_, i) => _GuestTile(
+                              guest: _guests[i],
+                              withTicket: _ticketActive(_guests[i]),
+                              onDelete: () => _deleteGuest(_guests[i]['id']),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
       ),
     );
   }
 }
 
-/// شريط صغير أعلى الشاشة يعرض استهلاك تذاكر QR من حد الباقة الحالية
-/// (بلس: 5 - احترافية: 250) - يظهر بس لو الباقة محدودة أصلاً (المجانية
-/// والأساسية ما توصل هذي الشاشة أساساً لأن الزر يوقفهم قبل الدخول).
+/// شريط صغير أعلى الشاشة يعرض عدد الضيوف من حد الباقة (البسيطة 50،
+/// الزفاف والبوابة 300)، ومعه هل الباقة فيها تذاكر باركود.
 class _QrQuotaBanner extends StatelessWidget {
   final PlanLimits planLimits;
   final int used;
@@ -307,8 +310,9 @@ class _QrQuotaBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final max = planLimits.maxQrTickets!;
+    final max = planLimits.guestListCap!;
     final atLimit = used >= max;
+    final withQr = planLimits.hasQrTickets;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -319,11 +323,13 @@ class _QrQuotaBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.confirmation_number_outlined, size: 18, color: atLimit ? Colors.orange.shade800 : AppColors.blueDeep),
+          Icon(withQr ? Icons.confirmation_number_outlined : Icons.groups_2_outlined, size: 18, color: atLimit ? Colors.orange.shade800 : AppColors.blueDeep),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'باقتك ${planLimits.arabicLabel}: $used من $max تذكرة QR مُصدرة',
+              withQr
+                  ? 'باقة ${planLimits.arabicLabel}: $used من $max ضيف، لكل ضيف تذكرة باركود'
+                  : 'باقة ${planLimits.arabicLabel}: $used من $max ضيف. القائمة للتنظيم والتصدير، والتذاكر بباقة البوابة',
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: atLimit ? Colors.orange.shade800 : AppColors.textDark),
             ),
           ),
@@ -337,7 +343,8 @@ class _QrQuotaBanner extends StatelessWidget {
 /// لحد الآن حسب بوابة الحارس - يتحدّث تلقائياً كل ما رجعت لهذي الشاشة
 class _SummaryBar extends StatelessWidget {
   final List<Map<String, dynamic>> guests;
-  const _SummaryBar({required this.guests});
+  final bool withTickets;
+  const _SummaryBar({required this.guests, this.withTickets = true});
 
   @override
   Widget build(BuildContext context) {
@@ -355,13 +362,15 @@ class _SummaryBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _SummaryStat(label: 'بطاقات صدرت', value: '${guests.length}'),
+          _SummaryStat(label: withTickets ? 'بطاقات صدرت' : 'الضيوف', value: '${guests.length}'),
           _divider(),
-          _SummaryStat(label: 'الحد الأقصى الكلي', value: '$totalAllowed'),
-          _divider(),
-          _SummaryStat(label: 'دخلوا فعلياً', value: '$totalCheckedIn', highlight: true),
-          _divider(),
-          _SummaryStat(label: 'بطاقات مكتملة', value: '$fullyArrived'),
+          _SummaryStat(label: withTickets ? 'الحد الأقصى الكلي' : 'العدد مع المرافقين', value: '$totalAllowed'),
+          if (withTickets) ...[
+            _divider(),
+            _SummaryStat(label: 'دخلوا فعلياً', value: '$totalCheckedIn', highlight: true),
+            _divider(),
+            _SummaryStat(label: 'بطاقات مكتملة', value: '$fullyArrived'),
+          ],
         ],
       ),
     );
@@ -399,8 +408,9 @@ class _SummaryStat extends StatelessWidget {
 
 class _GuestTile extends StatelessWidget {
   final Map<String, dynamic> guest;
+  final bool withTicket;
   final VoidCallback onDelete;
-  const _GuestTile({required this.guest, required this.onDelete});
+  const _GuestTile({required this.guest, required this.onDelete, this.withTicket = true});
 
   @override
   Widget build(BuildContext context) {
@@ -413,11 +423,13 @@ class _GuestTile extends StatelessWidget {
       child: ListTile(
         title: Text(guest['guest_name'] as String, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(
-          totalCheckedIn == 0
-              ? 'ما دخل أحد بعد — الحد الأقصى: $allowed'
-              : remaining == 0
-              ? 'دخل الجميع فعلياً ($totalCheckedIn/$allowed) ✓'
-              : 'دخل فعلياً: $totalCheckedIn من $allowed — متبقي: $remaining',
+          !withTicket
+              ? 'العدد مع المرافقين: $allowed'
+              : totalCheckedIn == 0
+                  ? 'ما دخل أحد بعد — الحد الأقصى: $allowed'
+                  : remaining == 0
+                      ? 'دخل الجميع فعلياً ($totalCheckedIn/$allowed) ✓'
+                      : 'دخل فعلياً: $totalCheckedIn من $allowed — متبقي: $remaining',
           style: TextStyle(color: totalCheckedIn > 0 ? AppColors.blueDeep : Colors.grey, fontWeight: totalCheckedIn > 0 ? FontWeight.w600 : FontWeight.normal),
         ),
         leading: CircleAvatar(
@@ -427,17 +439,18 @@ class _GuestTile extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(
-              tooltip: 'نسخ رابط الباركود',
-              icon: const Icon(Icons.copy, size: 20),
-              onPressed: () {
-                // الصيغة القصيرة هي المقصودة (بدون /app/) - المشكلة الحقيقية
-                // كانت غياب rewrite لـ /g/** بـ firebase.json، مو الرابط نفسه.
-                // راجع تعليق /g/** الجديد بالملف.
-                Clipboard.setData(ClipboardData(text: 'https://azzamah.com/g/$token'));
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ رابط الباركود - أرسله للضيف')));
-              },
-            ),
+            if (withTicket)
+              IconButton(
+                tooltip: 'نسخ رابط الباركود',
+                icon: const Icon(Icons.copy, size: 20),
+                onPressed: () {
+                  // الصيغة القصيرة هي المقصودة (بدون /app/) - المشكلة الحقيقية
+                  // كانت غياب rewrite لـ /g/** بـ firebase.json، مو الرابط نفسه.
+                  // راجع تعليق /g/** الجديد بالملف.
+                  Clipboard.setData(ClipboardData(text: 'https://azzamah.com/g/$token'));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ رابط الباركود - أرسله للضيف')));
+                },
+              ),
             IconButton(
               tooltip: 'حذف',
               icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),

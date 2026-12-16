@@ -96,15 +96,23 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       if (!mounted) return;
     }
     final tier = invitation['plan_tier'] as String? ?? 'free';
-    final allowed = _allowGuardGateByTier[tier] ?? false;
+    var allowed = _allowGuardGateByTier[tier] ?? false;
+    if (!allowed && invitation['guard_access_code'] != null) {
+      // دعوة قديمة عندها تذاكر قبل التسعيرة الجديدة: الخادم يسمح لها
+      // بالحارس (guard_gate_allowed، المرحلة 13) حتى لو باقتها ما فيها حارس.
+      try {
+        allowed = await supabase.rpc('guard_gate_allowed', params: {'p_guard_code': invitation['guard_access_code']}) as bool? ?? false;
+      } catch (_) {}
+      if (!mounted) return;
+    }
     if (!allowed) {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('بوابة الحارس غير متاحة لباقتك الحالية'),
+          title: const Text('بوابة الحارس بباقة البوابة'),
           content: const Text(
-            'بوابة الحارس متاحة بالباقة بلس (بحد 5 تذاكر) أو الباقة الاحترافية (بحد كامل). '
-            'رقّي باقة هذي الدعوة للاستفادة منها.',
+            'الحارس وتذاكر الباركود لكل ضيف (حتى 300) متاحة بباقة البوابة. '
+            'الحارس يشتغل من أي عدد جوالات على الباب، حتى بدون نت.',
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))],
         ),
@@ -462,7 +470,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
   ];
 
-  /// سطر التاريخ والباقة تحت اسم الدعوة: "الخميس 24 ديسمبر · باقة بلس".
+  /// سطر التاريخ والباقة تحت اسم الدعوة: "الخميس 24 ديسمبر · باقة الزفاف".
   String _subtitleFor(Map invitation) {
     final parts = <String>[];
     final raw = _draftOf(invitation)?['eventDate'];
@@ -702,7 +710,10 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => ManualPaymentScreen(referenceCode: invitation['reference_code'] as String?),
+                          builder: (_) => ManualPaymentScreen(
+                            referenceCode: invitation['reference_code'] as String?,
+                            initialTier: invitation['requested_plan_tier'] as String?,
+                          ),
                         ),
                       ),
                       child: const Text('الدفع'),

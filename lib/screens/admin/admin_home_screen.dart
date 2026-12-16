@@ -36,7 +36,7 @@ class AdminHomeScreen extends StatelessWidget {
             _AdminCard(
               icon: Icons.workspace_premium_outlined,
               title: 'باقات المستخدمين',
-              subtitle: 'البحث عن دعوة وتفعيل باقتها بعد الدفع (الأساسية/بلس/برو)',
+              subtitle: 'البحث عن دعوة وتفعيل باقتها بعد الدفع (البسيطة/الزفاف/البوابة)',
               onTap: () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPlansScreen()));
               },
