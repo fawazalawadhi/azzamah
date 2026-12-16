@@ -854,8 +854,11 @@ class _ControlsPanel extends StatelessWidget {
       _publishTab(context, draft),
     ];
 
+    // المسافة السفلية تحسب شريط أزرار الجوال (Android) عشان آخر بطاقة
+    // ما تختفي تحته لما ينزل المستخدم لآخر التبويب.
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     Widget tabList(List<Widget> children) => ListView(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 32),
+          padding: EdgeInsets.fromLTRB(14, 8, 14, 40 + bottomInset),
           children: children,
         );
 
@@ -1010,7 +1013,7 @@ class _ControlsPanel extends StatelessWidget {
           const SizedBox(height: 16),
           TextField(controller: familyLine1Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الأول (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine1),
           _FontSizeSlider(size: draft.hostFamilyLine1FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine1FontSize),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(controller: familyLine2Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الثاني (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine2),
           _FontSizeSlider(size: draft.hostFamilyLine2FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine2FontSize),
           const SizedBox(height: 16),
@@ -1029,14 +1032,14 @@ class _ControlsPanel extends StatelessWidget {
         subtitle: 'الأسماء البارزة ونص تحتها',
         children: [
           Text('مثال: "محمد & فاطمة" - يظهر بارزاً بقسم مستقل', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           TextField(
             controller: closingNamesController,
             decoration: const InputDecoration(labelText: 'اسم العروس والعريس / صاحب المناسبة'),
             onChanged: design.setClosingNamesText,
           ),
           _FontSizeSlider(size: draft.closingNamesFontSize, min: 16, max: 38, onChanged: design.setClosingNamesFontSize),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(
             controller: extraNoteController,
             maxLines: 3,
@@ -1057,11 +1060,11 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'نص تعريفي قصير (اختياري)'),
             onChanged: design.setVenueSectionNoteText,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(controller: locationController, decoration: const InputDecoration(labelText: 'اسم الموقع / القاعة'), onChanged: design.setLocationText),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           TextField(controller: mapUrlController, decoration: const InputDecoration(labelText: 'رابط خرائط جوجل (اختياري)'), onChanged: design.setLocationMapUrl),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: onPickDateTime,
             icon: const Icon(Icons.calendar_today_outlined),
@@ -1205,9 +1208,9 @@ class _ControlsPanel extends StatelessWidget {
         subtitle: 'خط لكل نوع نص',
         children: [
           _FontDropdown(label: 'خط الأسماء البارزة', value: draft.namesFontFamily, onChanged: design.setNamesFont),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           _FontDropdown(label: 'خط العناوين', value: draft.titlesFontFamily, onChanged: design.setTitlesFont),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           _FontDropdown(label: 'خط النصوص', value: draft.bodyFontFamily, onChanged: design.setBodyFont),
         ],
       ),
@@ -1398,7 +1401,7 @@ class _ControlsPanel extends StatelessWidget {
             title: const Text('دفتر التهاني'),
             subtitle: const Text('خانة اختيارية يكتب فيها الضيف تهنئة قصيرة مع رده، وتظهر لك في ردود الحضور'),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 16),
           TextField(
             controller: rsvpNoteController,
             decoration: const InputDecoration(
@@ -1428,7 +1431,7 @@ class _ControlsPanel extends StatelessWidget {
               referenceCode: design.referenceCode,
               message: 'حسابات الهدايا غير متاحة بباقتك الحالية',
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
           ],
           TextField(
             controller: giftsController,
