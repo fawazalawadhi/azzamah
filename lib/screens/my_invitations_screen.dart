@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:azzamah/screens/rsvp_responses_screen.dart';
+import '../providers/auth_provider.dart';
 import '../providers/design_provider.dart';
 import '../services/storage_service.dart';
 import '../services/supabase_config.dart';
@@ -293,9 +294,10 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     final daysLeft = deleteOn.difference(today).inDays;
     final soon = daysLeft <= 7;
     final dateText = '${deleteOn.day}/${deleteOn.month}/${deleteOn.year}';
+    final from = _canShareWithClient ? '«رابط العميل للردود»' : 'زر Excel بشاشة الردود';
     final text = daysLeft <= 0
-        ? 'بيانات هذي الدعوة بتنحذف خلال يوم. حمّل الردود الآن من «رابط العميل للردود».'
-        : 'بيانات هذي الدعوة (الضيوف والردود والصور) بتنحذف تلقائياً يوم $dateText. حمّل الردود قبلها من «رابط العميل للردود».';
+        ? 'بيانات هذي الدعوة بتنحذف خلال يوم. حمّل الردود الآن من $from.'
+        : 'بيانات هذي الدعوة (الضيوف والردود والصور) بتنحذف تلقائياً يوم $dateText. حمّل الردود قبلها من $from.';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -385,8 +387,15 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
 
   }
 
+  /// «رابط العميل للردود» للأدمن والشركاء بس: هم اللي يصممون لغيرهم
+  /// ويرسلون للعميل رابط ردوده. العميل اللي صمم دعوته بنفسه يشوف ردوده
+  /// بالتطبيق، فما له أحد يرسل له.
+  bool _canShareWithClient = false;
+
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    _canShareWithClient = auth.isAdmin || auth.isPartner;
     if (loading) {
       return const Scaffold(
         backgroundColor: AppColors.pageBg,
@@ -665,7 +674,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(value: 'edit', child: _MenuRow(icon: Icons.edit_outlined, label: 'تعديل الدعوة')),
-                    if (!isPending && !readyToPublish)
+                    if (_canShareWithClient && !isPending && !readyToPublish)
                       const PopupMenuItem(value: 'owner', child: _MenuRow(icon: Icons.link_rounded, label: 'رابط العميل للردود')),
                     const PopupMenuItem(value: 'delete', child: _MenuRow(icon: Icons.delete_outline, label: 'حذف الدعوة', danger: true)),
                   ],
