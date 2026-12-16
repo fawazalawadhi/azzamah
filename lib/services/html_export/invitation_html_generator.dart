@@ -6,9 +6,12 @@ import '../../models/invitation_section.dart';
 import '../../models/overlay_element.dart';
 import '../../models/plan_limits.dart';
 import '../../models/program_item.dart';
+import '../../models/section_styles.dart';
 import '../../theme/font_catalog.dart';
 import '../public_endpoints.dart';
 import 'local_font_loader.dart';
+
+part 'invitation_section_styles.dart';
 
 /// يحوّل [InvitationDraft] إلى صفحة HTML كاملة جاهزة للرفع على Supabase
 /// Storage وفتحها من أي متصفح بدون أي حاجة لفلاتر إطلاقاً.
@@ -109,6 +112,12 @@ Future<String> generateInvitationHtml(
   // (الأسماء/العناوين/النصوص) - تُضمَّن كـ base64 مباشرة بالـ HTML، لأنها
   // غير مستضافة على أي CDN، تماماً متل ما فلاتر يشحنها مرفقة بالتطبيق.
   final localFontFaceCss = await _localFontFacesCss(draft);
+  // أشكال الأقسام المختارة (بعد حدود الباقة) - invitation_section_styles.dart.
+  final st = _Sty.of(draft, limits);
+  final floatingButtons = _buildFloatingButtons(draft, limits, st);
+  final bodyClass = floatingButtons.isEmpty
+      ? ''
+      : ' class="has-fab-${st.buttons == 'classic' ? 'col' : st.buttons}"';
 
   return '''
 <!DOCTYPE html>
@@ -901,6 +910,7 @@ Future<String> generateInvitationHtml(
       75% { margin-left: -14px; }
     }
 
+${_sectionStylesCss(draft)}
     /* -------- تنسيق الطباعة (زر PDF): يفرض ظهور كل شي كامل بدون انتظار
        حركات السكرول، ويخفي العناصر التفاعلية اللي ما لها معنى بورقة
        مطبوعة (أزرار عائمة، تلميحات، تساقط، نافذة الهدايا). -------- */
@@ -929,15 +939,15 @@ Future<String> generateInvitationHtml(
   </style>
   ${preview ? _previewHeadExtras(instant: previewInstant) : ''}
 </head>
-<body>
+<body$bodyClass>
   <div class="page">
     ${hasGeneralBg ? '<div class="page-bg"><img src="${_esc(draft.backgroundImagePath!)}" alt="" decoding="async"></div>' : ''}
     ${_buildCover(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay)}
-    ${_buildSections(draft, limits)}
+    ${_buildSections(draft, limits, st)}
     ${_buildFooter()}
   </div>
   ${hasFalling ? '<div class="falling-layer" id="falling-layer"></div>' : ''}
-  ${_buildFloatingButtons(draft, limits)}
+  $floatingButtons
   ${_buildGiftsModal(draft, limits)}
   ${hasBgAudio ? '<audio id="bg-audio" preload="none" loop src="${_esc(draft.backgroundAudioPath!)}"></audio>' : ''}
   ${_buildCountdownScript(draft)}
@@ -982,17 +992,18 @@ String _buildCover(InvitationDraft draft, {required bool hasVideo, required bool
 /// draft.enabledSectionsInOrder المستخدم بفلاتر بالضبط) - بدل ترتيب
 /// ثابت بالكود. كل قسم يُلف بصورة خلفيته الخاصة (sectionBackgroundImage)
 /// لو موجودة. --------
-String _buildSections(InvitationDraft draft, PlanLimits limits) {
+String _buildSections(InvitationDraft draft, PlanLimits limits, _Sty st) {
   final buffer = StringBuffer();
   for (final config in draft.enabledSectionsInOrder) {
-    buffer.write(_renderSection(config.type, draft, limits));
+    buffer.write(_renderSection(config.type, draft, limits, st));
   }
   return buffer.toString();
 }
 
-String _renderSection(SectionType type, InvitationDraft draft, PlanLimits limits) {
+String _renderSection(SectionType type, InvitationDraft draft, PlanLimits limits, _Sty st) {
   String inner;
   String? sectionId;
+  var shellClass = 'section-shell';
   switch (type) {
     case SectionType.sectionA:
       inner = _sectionAInner(draft);
@@ -1001,30 +1012,36 @@ String _renderSection(SectionType type, InvitationDraft draft, PlanLimits limits
       inner = _sectionBInner(draft);
       break;
     case SectionType.sectionC:
-      inner = _sectionCInner(draft);
+      inner = _sectionCInner(draft, st);
       break;
     case SectionType.sectionD:
-      inner = _sectionDInner(draft);
+      inner = _sectionDInner(draft, st);
       break;
     case SectionType.sectionE:
       inner = _sectionEInner(draft, limits);
       break;
     case SectionType.sectionF:
-      inner = _sectionFInner(draft, limits);
+      inner = _sectionFInner(draft, limits, st);
       break;
     case SectionType.rsvp:
       final rsvpEnabled = draft.sections.where((s) => s.type == SectionType.rsvp);
       if (rsvpEnabled.isNotEmpty && !rsvpEnabled.first.enabled) return '';
-      inner = _rsvpInner(draft);
+      inner = _rsvpInner(draft, st);
       sectionId = 'rsvp';
+      shellClass += ' rsvp-s-${st.rsvp}';
       break;
     default:
       inner = '';
   }
   if (inner.isEmpty) return '';
 
+  if (type == SectionType.sectionA && st.welcome == 'framed') {
+    shellClass += ' sty-framed';
+    inner = '<div class="orn">✦</div>$inner<div class="orn">✦</div>';
+  }
+
   final idAttr = sectionId != null ? ' id="$sectionId"' : '';
-  final shell = '<div class="section-shell"$idAttr>$inner</div>';
+  final shell = '<div class="$shellClass"$idAttr>$inner</div>';
 
   final bgPath = draft.sectionBackgroundImage[type.name];
   // صورة خلفية القسم ميزة مدفوعة (allowPdf) - نفس مبدأ hasGeneralBg أعلاه.
@@ -1088,11 +1105,15 @@ String _sectionBInner(InvitationDraft draft) {
 }
 
 /// -------- قسم C: الموعد والقاعة (مطابق لـ _SectionCContent) --------
-String _sectionCInner(InvitationDraft draft) {
+String _sectionCInner(InvitationDraft draft, _Sty st) {
   final hasNote = (draft.venueSectionNoteText ?? '').trim().isNotEmpty;
   final hasVenue = (draft.locationText ?? '').trim().isNotEmpty;
   final hasDate = draft.eventDate != null;
   if (!hasNote && !hasVenue && !hasDate) return '';
+
+  // التذكرة والمربعات مبنية على التاريخ؛ بدونه يرجع للشكل الأساسي.
+  if (hasDate && st.venue == 'ticket') return _venueTicket(draft, st);
+  if (hasDate && st.venue == 'tiles') return _venueTiles(draft, st);
 
   final blocks = <String>[];
 
@@ -1101,27 +1122,29 @@ String _sectionCInner(InvitationDraft draft) {
   }
 
   if (hasVenue) {
-    blocks.add(_buildEventInfoCard(icon: _iconLocation, label: 'القاعة', value: draft.locationText!));
+    blocks.add(_buildEventInfoCard(icon: _ico(st, _iconLocation, '📍'), label: 'القاعة', value: draft.locationText!));
     final mapUrl = (draft.locationMapUrl ?? '').trim();
     if (mapUrl.isNotEmpty) {
       blocks.add('<a class="map-button" href="${_esc(mapUrl)}" target="_blank" rel="noopener">'
-          '$_iconMap فتح الموقع على الخريطة</a>');
+          '${_ico(st, _iconMap, '🗺️')} فتح الموقع على الخريطة</a>');
     }
   }
 
   if (hasDate) {
     final date = draft.eventDate!;
     blocks.add(_buildEventInfoCard(
-      icon: _iconCalendar,
+      icon: _ico(st, _iconCalendar, '📅'),
       label: 'التاريخ',
       value: DateFormat('EEEE d MMMM yyyy', 'ar').format(date),
     ));
     blocks.add(_buildEventInfoCard(
-      icon: _iconClock,
+      icon: _ico(st, _iconClock, '🕗'),
       label: 'الوقت',
       value: DateFormat('hh:mm a', 'ar').format(date),
     ));
-    blocks.add(_addToCalendarButton(draft));
+    blocks.add(st.emoji
+        ? _addToCalendarButton(draft).replaceFirst('$_iconCalendar أضف للتقويم', '${_ico(st, _iconCalendar, '🗓️')} أضف للتقويم')
+        : _addToCalendarButton(draft));
   }
 
   return blocks.join();
@@ -1223,7 +1246,7 @@ String _socialPreviewTags(InvitationDraft draft, String title) {
 /// -------- قسم D: برنامج الحفل (خط زمني) + قواعد وتعليمات الحفل
 /// (مطابق لـ _SectionDContent، بدون حركة الدخول التدريجية / الخط
 /// "الحي" المتحرك - مؤجّلة، راجع التعليق بالدالة الرئيسية). --------
-String _sectionDInner(InvitationDraft draft) {
+String _sectionDInner(InvitationDraft draft, _Sty st) {
   final items = draft.programItems.where((e) => e.time.trim().isNotEmpty || e.label.trim().isNotEmpty).toList();
   final rules = draft.rulesList.where((r) => r.trim().isNotEmpty).toList();
   if (items.isEmpty && rules.isEmpty) return '';
@@ -1231,13 +1254,27 @@ String _sectionDInner(InvitationDraft draft) {
   final headerLabel = items.isNotEmpty ? 'برنامج الحفل' : 'قواعد وتعليمات الحفل';
   final blocks = <String>['<div class="section-header-label">${_esc(headerLabel)}</div>'];
 
-  if (items.isNotEmpty) blocks.add(_buildProgramTimeline(items));
-  if (rules.isNotEmpty) blocks.add(_buildRulesList(rules));
+  if (items.isNotEmpty) {
+    switch (st.program) {
+      case 'rail':
+        blocks.add(_programRail(items, st));
+        break;
+      case 'cards':
+        blocks.add(_programCards(items, st));
+        break;
+      case 'agenda':
+        blocks.add(_programAgenda(items, st));
+        break;
+      default:
+        blocks.add(_buildProgramTimeline(items, st));
+    }
+  }
+  if (rules.isNotEmpty) blocks.add(st.rules == 'grid' ? _rulesGrid(rules, st) : _buildRulesList(rules, st));
 
   return blocks.join();
 }
 
-String _buildProgramTimeline(List<ProgramItem> items) {
+String _buildProgramTimeline(List<ProgramItem> items, _Sty st) {
   final rows = <String>[];
   for (var i = 0; i < items.length; i++) {
     final item = items[i];
@@ -1245,7 +1282,7 @@ String _buildProgramTimeline(List<ProgramItem> items) {
     final isLast = i == items.length - 1;
     final dir = alignRight ? '1' : '-1';
 
-    final icon = _iconForProgramLabel(item.label);
+    final icon = st.emoji ? '<span class="emo">${_emojiForProgramLabel(item.label)}</span>' : _iconForProgramLabel(item.label);
     final dotContent = icon ?? '<span class="dot-plain"></span>';
 
     final cardParts = <String>[];
@@ -1273,11 +1310,11 @@ String _buildProgramTimeline(List<ProgramItem> items) {
   return '<div class="timeline" data-animate="timeline">${rows.join()}</div>';
 }
 
-String _buildRulesList(List<String> rules) {
+String _buildRulesList(List<String> rules, _Sty st) {
   final items = rules
       .map((r) => '''
     <div class="rule-item">
-      <div class="rule-icon">$_iconCheckCircle</div>
+      <div class="rule-icon">${st.emoji ? '<span class="emo">${_ruleIcon(r).emoji}</span>' : _iconCheckCircle}</div>
       <div class="rule-text">${_esc(r)}</div>
     </div>''')
       .join();
@@ -1320,7 +1357,7 @@ String _sectionEInner(InvitationDraft draft, PlanLimits limits) {
 /// يعني غير محدود، بدل ٤ ثابتة بغض النظر عن الباقة) + العداد التنازلي
 /// (حي لو `allowLiveCountdown`، وإلا نص تاريخ/وقت ثابت - بند 7). مطابق
 /// لـ _SectionFContent. --------
-String _sectionFInner(InvitationDraft draft, PlanLimits limits) {
+String _sectionFInner(InvitationDraft draft, PlanLimits limits, _Sty st) {
   final cap = limits.maxGalleryImages;
   final images = (cap == null ? draft.galleryImagePaths : draft.galleryImagePaths.take(cap)).toList();
   final hasCountdown = draft.eventDate != null;
@@ -1354,7 +1391,15 @@ String _sectionFInner(InvitationDraft draft, PlanLimits limits) {
     }
   }
   if (hasCountdown) {
-    blocks.add(limits.allowLiveCountdown ? _buildCountdown() : _buildStaticEventDate(draft));
+    if (!limits.allowLiveCountdown) {
+      blocks.add(_buildStaticEventDate(draft));
+    } else if (st.countdown == 'rings') {
+      blocks.add(_countdownRings());
+    } else if (st.countdown == 'digits') {
+      blocks.add(_countdownDigits(draft));
+    } else {
+      blocks.add(_buildCountdown());
+    }
   }
   return blocks.join();
 }
@@ -1365,8 +1410,10 @@ String _sectionFInner(InvitationDraft draft, PlanLimits limits) {
 /// عدد الحضور + زر "تعديل البيانات") + الحركة السينمائية الكاملة: عنوان
 /// متلألئ + كشف تدريجي للحقول واحداً تلو الآخر + كونفيتي عند النجاح +
 /// نبض تنفّس لزر الإرسال + ارتداد أيقونة النجاح. --------
-String _rsvpInner(InvitationDraft draft) {
+String _rsvpInner(InvitationDraft draft, _Sty st) {
   final blocks = <String>['<div class="section-header-label" id="rsvp-title">تأكيد الحضور</div>'];
+  if (st.rsvp == 'question') blocks.add('<div class="rsvp-q">بتشرّفنا بحضورك؟</div>');
+  final choice = _rsvpChoiceContent(st);
 
   if ((draft.rsvpNote ?? '').trim().isNotEmpty) {
     blocks.add('<div class="rsvp-note">${_esc(draft.rsvpNote!)}</div>');
@@ -1393,8 +1440,8 @@ String _rsvpInner(InvitationDraft draft) {
 
   blocks.add('''
   <div class="rsvp-choices" id="rsvp-choices">
-    <button type="button" class="rsvp-choice" data-value="yes" onclick="__rsvpChoose(true)">$_iconCelebrationChoice<span>سأحضر</span></button>
-    <button type="button" class="rsvp-choice" data-value="no" onclick="__rsvpChoose(false)">$_iconEventBusy<span>أعتذر</span></button>
+    <button type="button" class="rsvp-choice" data-value="yes" onclick="__rsvpChoose(true)">${choice.yes}</button>
+    <button type="button" class="rsvp-choice" data-value="no" onclick="__rsvpChoose(false)">${choice.no}</button>
   </div>
   <form id="rsvp-form" class="rsvp-form" onsubmit="return __rsvpSubmit(event)">
     <div class="rsvp-reveal" id="rsvp-name-wrap"><input type="text" id="rsvp-name" class="rsvp-field" placeholder="الاسم" autocomplete="name"></div>
@@ -1437,7 +1484,7 @@ String _rsvpInner(InvitationDraft draft) {
 /// كـ PDF" من نافذة الطباعة نفسها. النتيجة مقروءة ومرتبة لكن التنسيق
 /// (فواصل صفحات، دقة الصور) يعتمد على إعدادات طباعة كل متصفح، مو نسخة
 /// بكسل-طبق-الأصل من التصميم زي ملف فلاتر. --------
-String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits) {
+String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits, _Sty st) {
   final hasWhatsapp = (draft.whatsappNumber ?? '').trim().isNotEmpty;
   // allowGifts هنا لنفس سبب allowParticles/allowMusic أعلاه: نص حسابات
   // هدايا محفوظ فوق حد الباقة الحالية ما لازم يظهر للضيف (بند 9).
@@ -1447,19 +1494,25 @@ String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits) {
   final hasPdf = draft.showPdfButton && limits.allowPdf;
   if (!hasWhatsapp && !hasGifts && !hasPdf) return '';
 
+  if (st.buttons != 'classic') {
+    final rsvpConfig = draft.sections.where((s) => s.type == SectionType.rsvp);
+    final hasRsvp = rsvpConfig.isEmpty || rsvpConfig.first.enabled;
+    return _floatingBar(draft, st, hasWhatsapp: hasWhatsapp, hasGifts: hasGifts, hasPdf: hasPdf, hasRsvp: hasRsvp);
+  }
+
   final buttons = <String>[];
   if (hasWhatsapp) {
     final digits = draft.whatsappNumber!.replaceAll(RegExp(r'[^0-9]'), '');
     buttons.add('<a class="fab fab-whatsapp" href="https://wa.me/$digits" target="_blank" '
-        'rel="noopener" title="تواصل عبر واتساب">$_iconChat</a>');
+        'rel="noopener" title="تواصل عبر واتساب">${_ico(st, _iconChat, '💬')}</a>');
   }
   if (hasGifts) {
     buttons.add('<button type="button" class="fab fab-gifts" onclick="__openGifts()" '
-        'title="حسابات الهدايا">$_iconGift</button>');
+        'title="حسابات الهدايا">${_ico(st, _iconGift, '🎁')}</button>');
   }
   if (hasPdf) {
     buttons.add('<button type="button" class="fab fab-pdf" onclick="__printPdf()" '
-        'title="حفظ كـ PDF">$_iconPdf</button>');
+        'title="حفظ كـ PDF">${_ico(st, _iconPdf, '📄')}</button>');
   }
   return '<div class="fab-container">${buttons.join()}</div>';
 }
@@ -1549,6 +1602,15 @@ String _buildCountdownScript(InvitationDraft draft) {
         document.getElementById('cd-hours').textContent = pad(hours);
         document.getElementById('cd-minutes').textContent = pad(minutes);
         document.getElementById('cd-seconds').textContent = pad(seconds);
+        // شكل "حلقات": كل حلقة تمتلي حسب قيمتها (الأيام من ٦٠).
+        function ring(id, frac) {
+          var el = document.getElementById('cd-r-' + id);
+          if (el) el.style.strokeDashoffset = (201.06 * (1 - Math.max(0, Math.min(1, frac)))).toFixed(2);
+        }
+        ring('days', days / 60);
+        ring('hours', hours / 24);
+        ring('minutes', minutes / 60);
+        ring('seconds', seconds / 60);
       }
       tick();
       setInterval(tick, 1000);

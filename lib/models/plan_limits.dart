@@ -35,6 +35,12 @@ class PlanLimits {
   /// المرحلة 13 تبقى على سلوكها القديم.
   final bool allowVideo;
 
+  /// اختيار شكل أقسام صفحة الدعوة (عمود allow_section_styles، المرحلة 14 -
+  /// security-fix/phase14_section_styles.sql). البسيطة تطلع بشكل واحد ثابت
+  /// (الأشكال الافتراضية بـ lib/models/section_styles.dart)، والباقات
+  /// الأعلى تختار بحرية.
+  final bool allowSectionStyles;
+
   const PlanLimits({
     required this.tier,
     this.maxRsvp,
@@ -52,6 +58,7 @@ class PlanLimits {
     this.allowLiveCountdown = false,
     this.allowGuardGate = false,
     this.allowVideo = true,
+    this.allowSectionStyles = true,
   });
 
   /// الحد الفعلي لقائمة الضيوف: [maxGuests] لو موجود، وإلا عدد التذاكر.
@@ -78,6 +85,7 @@ class PlanLimits {
         allowParticles: false,
         allowLiveCountdown: false,
         allowGuardGate: false,
+        allowSectionStyles: false,
       );
 
   /// أعلى باقة (كل شيء مفتوح/غير محدود) - مطابقة تماماً لصف 'professional'
@@ -102,6 +110,7 @@ class PlanLimits {
         allowLiveCountdown: true,
         allowGuardGate: true,
         allowVideo: true,
+        allowSectionStyles: true,
       );
 
   factory PlanLimits.fromJson(Map<String, dynamic> json) => PlanLimits(
@@ -121,6 +130,10 @@ class PlanLimits {
         allowLiveCountdown: json['allow_live_countdown'] as bool? ?? false,
         allowGuardGate: json['allow_guard_gate'] as bool? ?? false,
         allowVideo: json['allow_video'] as bool? ?? true,
+        // قاعدة بيانات ما انشغّل عليها ملف المرحلة 14: نقفلها على البسيطة
+        // (والمجانية القديمة) ونفتحها لما فوقها، نفس اللي يسويه الملف.
+        allowSectionStyles: json['allow_section_styles'] as bool? ??
+            !const {'free', 'standard'}.contains(json['tier'] as String? ?? 'free'),
       );
 
   // اسم الباقة بالعربي انتقل لـkPlanTierLabels/planTierLabel() الموحّدة

@@ -17,7 +17,12 @@ import 'html_preview_frame.dart';
 /// كل تعديل يعيد توليد الصفحة بعد توقف قصير عن الكتابة، وترجع لنفس
 /// موضع السكرول. تأكيد الحضور داخل المعاينة ما يُرسل شي لقاعدة البيانات.
 class GuestPagePreview extends StatefulWidget {
-  const GuestPagePreview({super.key});
+  /// true = يملا المساحة كلها بدون إطار الجوال (شاشة "معاينة الدعوة"
+  /// بملء الشاشة). false = إطار بنسبة جوال بزوايا دائرية (العرض الجانبي
+  /// بالشاشات العريضة).
+  final bool fullScreen;
+
+  const GuestPagePreview({super.key, this.fullScreen = false});
 
   @override
   State<GuestPagePreview> createState() => _GuestPagePreviewState();
@@ -120,6 +125,14 @@ class _GuestPagePreviewState extends State<GuestPagePreview> {
   @override
   Widget build(BuildContext context) {
     final background = Color(context.select<DesignProvider, int>((d) => d.draft.backgroundColorValue));
+    if (widget.fullScreen) {
+      return ColoredBox(
+        color: background,
+        child: _html == null
+            ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+            : HtmlPreviewFrame(html: _html!, onScroll: (y) => _scrollY = y),
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         color: background,
