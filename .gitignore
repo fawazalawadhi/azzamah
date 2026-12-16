@@ -57,3 +57,6 @@ GoogleService-Info.plist
 # Large local copies (not for git)
 /azzamah.zip
 /test/shahooda/
+
+# نسخة الخطوط لصفحات الدعوة السريعة (تنبني بـ tool/build_web_generator.sh)
+/public/q/fonts/

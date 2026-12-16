@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 import 'package:uuid/uuid.dart';
 import 'supabase_config.dart';
+import 'public_endpoints.dart';
 
 const _uuid = Uuid();
 
@@ -47,21 +48,16 @@ class StorageService {
   }
 
   /// ── Cloudflare R2 (راجع media-worker/README.md) ──
-  /// لما يكون true: الصور والفيديو والصوت الجديدة تنرفع إلى R2 عن طريق
-  /// Worker الرفع (media-api.azzamah.com) وتنعرض من media.azzamah.com
-  /// بدل Supabase. **لا تقلبه true إلا بعد ما تخلص خطوات Cloudflare في
-  /// الملف** (إنشاء الـ bucket وربط الدومين ونشر الـ Worker)، وإلا الرفع
-  /// بيفشل. صفحات الدعوات HTML (invitations-html) تبقى في Supabase.
-  static const bool _r2Enabled = true;
-  static const String _r2PublicDomain = 'media.azzamah.com';
-  static const String _r2ApiBase = 'https://media-api.azzamah.com';
+  /// القيم الفعلية بـ[PublicEndpoints] (ملف دارت صافي يشاركه مولّد الدعوة
+  /// بنسخة الويب). **لا تقلب r2Enabled إلى true إلا بعد خطوات Cloudflare.**
+  static const bool _r2Enabled = PublicEndpoints.r2Enabled;
+  static const String _r2PublicDomain = PublicEndpoints.r2PublicDomain;
+  static const String _r2ApiBase = PublicEndpoints.r2ApiBase;
 
   /// رابط عام لملف ثابت معروف المسار (مثل خطوط تصميم العنوان في
   /// text_design): من R2 لو مفعّل، وإلا رابط Supabase المباشر.
-  static String publicFileUrl(String bucket, String path) {
-    if (_r2Enabled) return 'https://$_r2PublicDomain/$bucket/$path';
-    return '${SupabaseConfig.url}/storage/v1/object/public/$bucket/$path';
-  }
+  static String publicFileUrl(String bucket, String path) =>
+      PublicEndpoints.publicFileUrl(bucket, path);
 
   /// يرفع البايتات إلى R2 عبر الـ Worker (اللي يتحقق من تسجيل الدخول
   /// والنوع والحجم ويختار اسم الملف بنفسه) ويرجع الرابط العام.
@@ -171,7 +167,7 @@ class StorageService {
   /// الرابط النهائي اللي يوصل للضيف - يفتح ملف الـ HTML الثابت مباشرة عبر
   /// Cloudflare Worker (invite.azzamah.com)، بدون أي تحميل لتطبيق فلاتر.
   /// هذا هو الرابط الوحيد اللي لازم يُعرض/يُرسل للضيوف من الآن (القسم ٦).
-  static String guestUrlForSlug(String slug) => 'https://invite.azzamah.com/$slug';
+  static String guestUrlForSlug(String slug) => PublicEndpoints.guestUrlForSlug(slug);
   // الحذف
   static Future<void> deletePublicUrl(
       String publicUrl, {

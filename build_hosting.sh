@@ -36,4 +36,7 @@ echo "4) نسخ ناتج البناء لمسار public/app ..."
 mkdir -p public/app
 cp -r build/web/* public/app/
 
+echo "5) بناء مولّد الدعوة للويب (صفحات الدعوة السريعة public/q/) ..."
+./tool/build_web_generator.sh
+
 echo "تم. راجع مجلد public/ ثم نفّذ: firebase deploy --only hosting"

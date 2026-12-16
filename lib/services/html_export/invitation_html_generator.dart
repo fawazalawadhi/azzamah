@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import '../../models/gallery_layout.dart';
 import '../../models/invitation_draft.dart';
@@ -7,9 +6,9 @@ import '../../models/invitation_section.dart';
 import '../../models/overlay_element.dart';
 import '../../models/plan_limits.dart';
 import '../../models/program_item.dart';
-import '../../theme/app_fonts.dart';
-import '../supabase_config.dart';
-import '../storage_service.dart';
+import '../../theme/font_catalog.dart';
+import '../public_endpoints.dart';
+import 'local_font_loader.dart';
 
 /// يحوّل [InvitationDraft] إلى صفحة HTML كاملة جاهزة للرفع على Supabase
 /// Storage وفتحها من أي متصفح بدون أي حاجة لفلاتر إطلاقاً.
@@ -1142,7 +1141,7 @@ String _addToCalendarButton(InvitationDraft draft) {
   final location = (draft.locationText ?? '').trim();
   final mapUrl = (draft.locationMapUrl ?? '').trim();
   final slug = (draft.slug ?? '').trim();
-  final pageUrl = slug.isEmpty ? '' : StorageService.guestUrlForSlug(slug);
+  final pageUrl = slug.isEmpty ? '' : PublicEndpoints.guestUrlForSlug(slug);
   final details = [if (mapUrl.isNotEmpty) mapUrl, if (pageUrl.isNotEmpty) pageUrl].join('\n');
 
   String ics(String v) =>
@@ -1215,7 +1214,7 @@ String _socialPreviewTags(InvitationDraft draft, String title) {
     '<meta property="og:title" content="${_esc(title)}">',
     '<meta property="og:description" content="${_esc(description)}">',
     '<meta name="description" content="${_esc(description)}">',
-    if (slug.isNotEmpty) '<meta property="og:url" content="${_esc(StorageService.guestUrlForSlug(slug))}">',
+    if (slug.isNotEmpty) '<meta property="og:url" content="${_esc(PublicEndpoints.guestUrlForSlug(slug))}">',
     if (hasImage) '<meta property="og:image" content="${_esc(cover)}">',
     '<meta name="twitter:card" content="${hasImage ? 'summary_large_image' : 'summary'}">',
   ].join('\n  ');
@@ -1929,8 +1928,8 @@ String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool pr
 
   final rsvpScript = rsvpEnabled
       ? '''
-      var SB_URL = '${_jsEsc(SupabaseConfig.url)}';
-      var SB_KEY = '${_jsEsc(SupabaseConfig.anonKey)}';
+      var SB_URL = '${_jsEsc(PublicEndpoints.supabaseUrl)}';
+      var SB_KEY = '${_jsEsc(PublicEndpoints.supabaseAnonKey)}';
       var SLUG = '${_jsEsc(draft.slug ?? '')}';
       var ALLOW_GUESTS = ${draft.rsvpAllowGuestCount};
       var ALLOW_WISH = ${draft.rsvpAllowWish};
@@ -2324,7 +2323,7 @@ String _titleDesignFontFaceCss(InvitationDraft draft) {
   if (family == null || family.isEmpty) return '';
   final path = _titleDesignFontPaths[family];
   if (path == null) return '';
-  final url = StorageService.publicFileUrl('text_design', path);
+  final url = PublicEndpoints.publicFileUrl('text_design', path);
   return '''@font-face {
       font-family: '$family';
       src: url('$url') format('truetype');
@@ -2346,7 +2345,7 @@ String _googleFontsLinkTag(InvitationDraft draft) {
     ...draft.overlayElements.map((e) => e.fontFamily),
     'Tajawal',
   };
-  final googleFonts = requested.where((f) => AppFonts.availableGoogleFonts.contains(f)).toList();
+  final googleFonts = requested.where((f) => FontCatalog.availableGoogleFonts.contains(f)).toList();
   if (googleFonts.isEmpty) return '';
 
   final families = googleFonts.map((f) => 'family=${f.replaceAll(' ', '+')}:wght@400;600;700').join('&');
@@ -2373,7 +2372,7 @@ String _cssTextAlign(String key) {
 }
 
 String _cssFontStack(String fontFamily) {
-  if (AppFonts.availableGoogleFonts.contains(fontFamily) || AppFonts.localFontFamilies.contains(fontFamily)) {
+  if (FontCatalog.availableGoogleFonts.contains(fontFamily) || FontCatalog.localFontFamilies.contains(fontFamily)) {
     return "'$fontFamily', 'Tajawal', sans-serif";
   }
   return "'Tajawal', sans-serif";
@@ -2555,8 +2554,7 @@ Future<String> _localFontFacesCss(InvitationDraft draft) async {
         // كاش بالذاكرة: المعاينة تعيد توليد الصفحة مع كل تعديل، فما نعيد
         // قراءة وترميز نفس ملف الخط كل مرة.
         final b64 = _localFontBase64Cache[file.asset] ??= await () async {
-          final data = await rootBundle.load(file.asset);
-          return base64Encode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+          return base64Encode(await loadLocalFontAsset(file.asset));
         }();
         final format = file.asset.toLowerCase().endsWith('.otf') ? 'opentype' : 'truetype';
         final mime = format == 'opentype' ? 'font/otf' : 'font/ttf';
