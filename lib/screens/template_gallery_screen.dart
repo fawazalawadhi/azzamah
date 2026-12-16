@@ -207,7 +207,7 @@ class _StartBanner extends StatelessWidget {
                     label: const Text('ابدأ التصميم'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.goldAccent,
-                      foregroundColor: const Color(0xFF2B1A12),
+                      foregroundColor: AppColors.mulberryDeep,
                       elevation: 0,
                       minimumSize: const Size(0, 44),
                       padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -266,7 +266,7 @@ class _SystemTemplatesTab extends StatelessWidget {
                     _CategoryCircle(
                       label: 'الكل',
                       icon: Icons.apps_rounded,
-                      tint: AppColors.mulberryTint,
+                      tint: AppColors.surface,
                       selected: filter == null,
                       onTap: () => onFilterChanged(null),
                     ),
@@ -287,13 +287,13 @@ class _SystemTemplatesTab extends StatelessWidget {
                 sliver: SliverToBoxAdapter(
                   child: Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: AppColors.warningBg, borderRadius: BorderRadius.circular(12)),
                     child: const Row(
                       children: [
-                        Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                        Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 18),
                         SizedBox(width: 8),
                         Expanded(
-                          child: Text('تعذّر الاتصال بقاعدة البيانات، نعرض قوالب مؤقتة.', style: TextStyle(fontSize: 12, color: Colors.black87)),
+                          child: Text('تعذّر الاتصال بقاعدة البيانات، نعرض قوالب مؤقتة.', style: TextStyle(fontSize: 12, color: AppColors.ink)),
                         ),
                       ],
                     ),
@@ -364,20 +364,9 @@ IconData _categoryIcon(EventCategory c) {
   }
 }
 
-Color _categoryTint(EventCategory c) {
-  switch (c) {
-    case EventCategory.wedding:
-      return const Color(0xFFFCE4F1);
-    case EventCategory.engagement:
-      return const Color(0xFFFFE9D6);
-    case EventCategory.newborn:
-      return const Color(0xFFEFE6FB);
-    case EventCategory.graduation:
-      return const Color(0xFFE3F5EE);
-    case EventCategory.general:
-      return const Color(0xFFFFF4D6);
-  }
-}
+// كانت كل مناسبة بلون فاتح مختلف (وردي، برتقالي، بنفسجي، أخضر، أصفر)،
+// وصارت كلها بيضاء بحلقة ذهبية عشان تمشي مع هوية التوتي والذهبي.
+Color _categoryTint(EventCategory c) => AppColors.surface;
 
 /// دائرة تصنيف (من النموذج): أيقونة توتي داخل دائرة ملوّنة خفيفة، والاسم تحتها.
 /// المختارة عليها حلقة توتي.
@@ -409,16 +398,28 @@ class _CategoryCircle extends StatelessWidget {
           child: Column(
             children: [
               const SizedBox(height: 4),
+              // دائرة بيضاء بحلقة ذهبية رفيعة، والمختارة توتي غامق بأيقونة ذهبية.
               AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
                 width: 58,
                 height: 58,
                 decoration: BoxDecoration(
-                  color: tint,
+                  color: selected ? null : tint,
+                  gradient: selected ? AppColors.primaryGradient : null,
                   shape: BoxShape.circle,
-                  border: Border.all(color: selected ? AppColors.mulberry : Colors.transparent, width: 2),
+                  border: Border.all(
+                    color: selected ? AppColors.goldLogo : AppColors.goldLogo.withValues(alpha: .45),
+                    width: selected ? 1.6 : 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.mulberryDeep.withValues(alpha: selected ? .22 : .06),
+                      blurRadius: selected ? 12 : 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: Icon(icon, color: AppColors.mulberry, size: 26),
+                child: Icon(icon, color: selected ? AppColors.goldAccent : AppColors.mulberry, size: 26),
               ),
               const SizedBox(height: 8),
               Text(
@@ -428,7 +429,7 @@ class _CategoryCircle extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: selected ? AppColors.mulberry : const Color(0xFF4A4352),
+                  color: selected ? AppColors.mulberry : AppColors.ink,
                 ),
               ),
             ],
@@ -689,7 +690,7 @@ class _TemplateCard extends StatelessWidget {
                             categoryLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF6B6474)),
+                            style: const TextStyle(fontSize: 12, color: AppColors.textSoft),
                           ),
                         ),
                         if (planLabel != null)
@@ -756,7 +757,7 @@ class _RoundIconButton extends StatelessWidget {
         iconSize: 18,
         constraints: const BoxConstraints.tightFor(width: 40, height: 40),
         padding: EdgeInsets.zero,
-        icon: Icon(icon, color: danger ? Colors.red : AppColors.mulberryDeep),
+        icon: Icon(icon, color: danger ? AppColors.danger : AppColors.mulberryDeep),
         onPressed: onPressed,
       ),
     );

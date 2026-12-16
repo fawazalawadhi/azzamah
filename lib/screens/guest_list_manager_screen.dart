@@ -317,20 +317,20 @@ class _QrQuotaBanner extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: atLimit ? Colors.orange.shade50 : Colors.white,
+        color: atLimit ? AppColors.warningBg : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: atLimit ? Colors.orange.shade200 : Colors.grey.shade200),
+        border: Border.all(color: atLimit ? AppColors.warning.withValues(alpha: .3) : AppColors.line),
       ),
       child: Row(
         children: [
-          Icon(withQr ? Icons.confirmation_number_outlined : Icons.groups_2_outlined, size: 18, color: atLimit ? Colors.orange.shade800 : AppColors.blueDeep),
+          Icon(withQr ? Icons.confirmation_number_outlined : Icons.groups_2_outlined, size: 18, color: atLimit ? AppColors.warning : AppColors.blueDeep),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               withQr
                   ? 'باقة ${planLimits.arabicLabel}: $used من $max ضيف، لكل ضيف تذكرة باركود'
                   : 'باقة ${planLimits.arabicLabel}: $used من $max ضيف. القائمة للتنظيم والتصدير، والتذاكر بباقة البوابة',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: atLimit ? Colors.orange.shade800 : AppColors.textDark),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: atLimit ? AppColors.warning : AppColors.textDark),
             ),
           ),
         ],
@@ -376,7 +376,7 @@ class _SummaryBar extends StatelessWidget {
     );
   }
 
-  Widget _divider() => Container(width: 1, height: 32, color: Colors.grey.shade200);
+  Widget _divider() => Container(width: 1, height: 32, color: AppColors.line);
 }
 
 class _SummaryStat extends StatelessWidget {
@@ -399,7 +399,7 @@ class _SummaryStat extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+          Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
         ],
       ),
     );
@@ -430,10 +430,10 @@ class _GuestTile extends StatelessWidget {
                   : remaining == 0
                       ? 'دخل الجميع فعلياً ($totalCheckedIn/$allowed) ✓'
                       : 'دخل فعلياً: $totalCheckedIn من $allowed — متبقي: $remaining',
-          style: TextStyle(color: totalCheckedIn > 0 ? AppColors.blueDeep : Colors.grey, fontWeight: totalCheckedIn > 0 ? FontWeight.w600 : FontWeight.normal),
+          style: TextStyle(color: totalCheckedIn > 0 ? AppColors.blueDeep : AppColors.textMuted, fontWeight: totalCheckedIn > 0 ? FontWeight.w600 : FontWeight.normal),
         ),
         leading: CircleAvatar(
-          backgroundColor: remaining == 0 ? Colors.grey : AppColors.blueDeep,
+          backgroundColor: remaining == 0 ? AppColors.textMuted : AppColors.blueDeep,
           child: Text('$remaining', style: const TextStyle(color: Colors.white)),
         ),
         trailing: Row(
@@ -453,7 +453,7 @@ class _GuestTile extends StatelessWidget {
               ),
             IconButton(
               tooltip: 'حذف',
-              icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+              icon: const Icon(Icons.delete_outline, color: AppColors.danger, size: 20),
               onPressed: onDelete,
             ),
           ],

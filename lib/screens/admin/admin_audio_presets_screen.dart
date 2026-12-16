@@ -307,7 +307,7 @@ class _AdminAudioPresetsScreenState extends State<AdminAudioPresetsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    Text(p.active ? 'ظاهر لأصحاب الدعوات' : 'مخفي', style: TextStyle(fontSize: 12, color: p.active ? AppColors.blueDeep : Colors.grey)),
+                    Text(p.active ? 'ظاهر لأصحاب الدعوات' : 'مخفي', style: TextStyle(fontSize: 12, color: p.active ? AppColors.blueDeep : AppColors.textMuted)),
                   ],
                 ),
               ),
@@ -336,7 +336,7 @@ class _AdminAudioPresetsScreenState extends State<AdminAudioPresetsScreen> {
                 if (i > 0) const PopupMenuItem(value: 'up', child: Text('تحريك لفوق')),
                 if (i < _presets.length - 1) const PopupMenuItem(value: 'down', child: Text('تحريك لتحت')),
                 const PopupMenuItem(value: 'rename', child: Text('تغيير الاسم')),
-                const PopupMenuItem(value: 'delete', child: Text('حذف', style: TextStyle(color: Colors.redAccent))),
+                const PopupMenuItem(value: 'delete', child: Text('حذف', style: TextStyle(color: AppColors.danger))),
               ],
             ),
           ],

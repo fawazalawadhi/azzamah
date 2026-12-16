@@ -72,11 +72,11 @@ class _LockedAddTile extends StatelessWidget {
         width: 64,
         height: 64,
         decoration: BoxDecoration(
-          color: Colors.grey.shade200,
-          border: Border.all(color: Colors.grey.shade400),
+          color: AppColors.line,
+          border: Border.all(color: AppColors.textMuted),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Icon(Icons.lock_outline, color: Colors.grey),
+        child: const Icon(Icons.lock_outline, color: AppColors.textMuted),
       ),
     );
   }
@@ -464,7 +464,7 @@ class _DesignScreenState extends State<DesignScreen> {
             SelectableText(link),
             if ((referenceCode ?? '').isNotEmpty) ...[
               const SizedBox(height: 14),
-              const Text('رقمك المرجعي:', style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+              const Text('رقمك المرجعي:', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
               const SizedBox(height: 4),
               SelectableText(referenceCode!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.2)),
             ],
@@ -503,7 +503,7 @@ class _DesignScreenState extends State<DesignScreen> {
             ),
             if ((referenceCode ?? '').isNotEmpty) ...[
               const SizedBox(height: 14),
-              const Text('رقمك المرجعي:', style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+              const Text('رقمك المرجعي:', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
               const SizedBox(height: 4),
               SelectableText(referenceCode!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.2)),
             ],
@@ -641,13 +641,13 @@ class _DesignScreenState extends State<DesignScreen> {
               child: SafeArea(
                 top: false,
                 child: Material(
-                  color: Colors.black87,
+                  color: AppColors.mulberryDeep,
                   borderRadius: BorderRadius.circular(12),
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     child: Row(
                       children: [
-                        Icon(Icons.info_outline, color: Colors.white70, size: 18),
+                        Icon(Icons.info_outline, color: AppColors.goldAccent, size: 18),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -935,7 +935,7 @@ class _ControlsPanel extends StatelessWidget {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Icon(Icons.text_decrease_rounded, size: 18, color: Colors.grey),
+                      const Icon(Icons.text_decrease_rounded, size: 18, color: AppColors.textMuted),
                       Expanded(
                         child: Slider(
                           value: draft.titleDesignFontSize.clamp(50.0, 120.0),
@@ -946,15 +946,15 @@ class _ControlsPanel extends StatelessWidget {
                           onChanged: design.setTitleDesignFontSize,
                         ),
                       ),
-                      const Icon(Icons.text_increase_rounded, size: 18, color: Colors.grey),
+                      const Icon(Icons.text_increase_rounded, size: 18, color: AppColors.textMuted),
                     ],
                   ),
-                  Text('حجم التصميم: ${draft.titleDesignFontSize.round()}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  Text('حجم التصميم: ${draft.titleDesignFontSize.round()}', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
                   const SizedBox(height: 6),
                   TextButton.icon(
                     onPressed: design.clearTitleDesign,
-                    icon: const Icon(Icons.close, size: 18, color: Colors.redAccent),
-                    label: const Text('إزالة التصميم والرجوع للكتابة اليدوية', style: TextStyle(color: Colors.redAccent)),
+                    icon: const Icon(Icons.close, size: 18, color: AppColors.danger),
+                    label: const Text('إزالة التصميم والرجوع للكتابة اليدوية', style: TextStyle(color: AppColors.danger)),
                   ),
                 ],
               ),
@@ -1028,7 +1028,7 @@ class _ControlsPanel extends StatelessWidget {
         title: 'صاحب المناسبة',
         subtitle: 'الأسماء البارزة ونص تحتها',
         children: [
-          Text('مثال: "محمد & فاطمة" - يظهر بارزاً بقسم مستقل', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          Text('مثال: "محمد & فاطمة" - يظهر بارزاً بقسم مستقل', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
           const SizedBox(height: 10),
           TextField(
             controller: closingNamesController,
@@ -1163,7 +1163,7 @@ class _ControlsPanel extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             '"النص" يتحكم بالفقرات والوصف وقيم التفاصيل. "النص الصغير" يتحكم بالتسميات الصغيرة (زي تسميات العد التنازلي وعدد الحضور). وتقدر تكتب كود Hex أو تغيّر الشفافية من نافذة اللون.',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 12, color: AppColors.textSoft),
           ),
         ],
       ),
@@ -1172,7 +1172,7 @@ class _ControlsPanel extends StatelessWidget {
         title: 'صورة الخلفية',
         subtitle: 'تظهر خلف كل أقسام الدعوة',
         children: [
-          Text('لو ما اخترت صورة، يُستخدم "لون الخلفية" من بطاقة الألوان', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          Text('لو ما اخترت صورة، يُستخدم "لون الخلفية" من بطاقة الألوان', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -1188,7 +1188,7 @@ class _ControlsPanel extends StatelessWidget {
               if (draft.backgroundImagePath != null)
                 IconButton(
                   tooltip: 'إزالة صورة الخلفية',
-                  icon: const Icon(Icons.close, color: Colors.redAccent),
+                  icon: const Icon(Icons.close, color: AppColors.danger),
                   onPressed: design.clearBackgroundImage,
                 ),
             ],
@@ -1245,7 +1245,7 @@ class _ControlsPanel extends StatelessWidget {
               draft.fallingParticleImagePath == null
                   ? 'أو ارفع صورة PNG مخصصة (تُستخدم بدل الإيموجي تلقائياً)'
                   : 'يتم استخدام الصورة المرفوعة حالياً بدل الإيموجي',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 12, color: AppColors.textSoft),
             ),
             const SizedBox(height: 8),
             Row(
@@ -1260,7 +1260,7 @@ class _ControlsPanel extends StatelessWidget {
                 if (draft.fallingParticleImagePath != null)
                   IconButton(
                     tooltip: 'إزالة الصورة المخصصة (رجوع للإيموجي)',
-                    icon: const Icon(Icons.close, color: Colors.redAccent),
+                    icon: const Icon(Icons.close, color: AppColors.danger),
                     onPressed: design.clearFallingParticleImage,
                   ),
               ],
@@ -1316,7 +1316,7 @@ class _ControlsPanel extends StatelessWidget {
           ],
           Text(
             '💡 يفضّل رفع فيديو مضغوط الحجم (أقل من ١٥ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
-            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
         ],
       ),
@@ -1492,7 +1492,7 @@ class _ControlsPanel extends StatelessWidget {
           child: Text(
             'صمّم وعاين براحتك، والرابط ينفتح للضيوف بعد تأكيد الدفع (الباقة ${planTierLabel(design.requestedPlanTier)}).',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.5),
+            style: const TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.5),
           ),
         );
       }),
@@ -1596,8 +1596,8 @@ class _ClientChoiceCardState extends State<_ClientChoiceCard> {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(color: const Color(0xFFFFF3D6), borderRadius: BorderRadius.circular(999)),
-                child: const Text('للأدمن فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF8A5A00))),
+                decoration: BoxDecoration(color: AppColors.warningBg, borderRadius: BorderRadius.circular(999)),
+                child: const Text('للأدمن فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.warning)),
               ),
             ],
           ),
@@ -1670,7 +1670,7 @@ class _RulesEditorState extends State<_RulesEditor> {
       children: [
         Text('قواعد وتعليمات الحفل $titleSuffix', style: const TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
-        Text('كل شرط يضاف يظهر ببار مستقل بالدعوة', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+        Text('كل شرط يضاف يظهر ببار مستقل بالدعوة', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
         const SizedBox(height: 10),
         for (int i = 0; i < rules.length; i++)
           Padding(
@@ -1681,7 +1681,7 @@ class _RulesEditorState extends State<_RulesEditor> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
+                      color: AppColors.pageBg,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(rules[i]),
@@ -1689,7 +1689,7 @@ class _RulesEditorState extends State<_RulesEditor> {
                 ),
                 IconButton(
                   tooltip: 'حذف الشرط',
-                  icon: const Icon(Icons.close, size: 18, color: Colors.redAccent),
+                  icon: const Icon(Icons.close, size: 18, color: AppColors.danger),
                   onPressed: () => widget.design.removeRule(i),
                 ),
               ],
@@ -1834,7 +1834,7 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
       children: [
         Text('برنامج الحفل $titleSuffix', style: const TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
-        Text('كل عنصر = وقت + وصف، يظهر بخط زمني متسلسل بالدعوة', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+        Text('كل عنصر = وقت + وصف، يظهر بخط زمني متسلسل بالدعوة', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
         const SizedBox(height: 10),
         for (final item in items)
           Padding(
@@ -1872,7 +1872,7 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
                 ),
                 IconButton(
                   tooltip: 'حذف',
-                  icon: const Icon(Icons.close, size: 18, color: Colors.redAccent),
+                  icon: const Icon(Icons.close, size: 18, color: AppColors.danger),
                   onPressed: () => _removeItem(item.id),
                 ),
               ],
@@ -1979,7 +1979,7 @@ class _FontSizeSliderState extends State<_FontSizeSlider> {
           if (_open)
             Row(
               children: [
-                const Icon(Icons.text_decrease_rounded, size: 16, color: Colors.grey),
+                const Icon(Icons.text_decrease_rounded, size: 16, color: AppColors.textMuted),
                 Expanded(
                   child: Slider(
                     value: w.size.clamp(w.min, w.max),
@@ -1990,7 +1990,7 @@ class _FontSizeSliderState extends State<_FontSizeSlider> {
                     onChanged: w.onChanged,
                   ),
                 ),
-                const Icon(Icons.text_increase_rounded, size: 16, color: Colors.grey),
+                const Icon(Icons.text_increase_rounded, size: 16, color: AppColors.textMuted),
               ],
             ),
         ],
@@ -2063,7 +2063,7 @@ class _FontDropdown extends StatelessWidget {
                               padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                               child: Text(
                                 sectionLabel,
-                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.grey.shade600),
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textSoft),
                               ),
                             ),
                             for (final f in families) _FontOptionTile(
@@ -2125,7 +2125,7 @@ class _FontOptionTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('عزامة', style: AppFonts.style(fontFamily, fontSize: 17, color: Colors.grey.shade700)),
+          Text('عزامة', style: AppFonts.style(fontFamily, fontSize: 17, color: AppColors.textSoft)),
           if (isSelected) ...[
             const SizedBox(width: 10),
             const Icon(Icons.check, color: AppColors.blueDeep),
@@ -2173,7 +2173,7 @@ class _TextAlignPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text('محاذاة النص:', style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
+        Text('محاذاة النص:', style: TextStyle(fontSize: 12.5, color: AppColors.textSoft)),
         const SizedBox(width: 10),
         ..._options.map((opt) {
           final (key, icon, label) = opt;
@@ -2189,10 +2189,10 @@ class _TextAlignPicker extends StatelessWidget {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: selected ? AppColors.goldDeep : Colors.transparent,
-                    border: Border.all(color: selected ? AppColors.goldDeep : Colors.grey.shade400),
+                    border: Border.all(color: selected ? AppColors.goldDeep : AppColors.textMuted),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(icon, size: 18, color: selected ? Colors.white : Colors.grey.shade700),
+                  child: Icon(icon, size: 18, color: selected ? Colors.white : AppColors.textSoft),
                 ),
               ),
             ),
@@ -2245,7 +2245,7 @@ class _SlideshowEditor extends StatelessWidget {
       children: [
         const Text('عرض شرائح صور متحركة (اختياري - قسم مستقل)', style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
-        Text('صور مستقلة عن معرض الصور، تتقلب تلقائياً بالدعوة (حتى 8 صور)', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+        Text('صور مستقلة عن معرض الصور، تتقلب تلقائياً بالدعوة (حتى 8 صور)', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
         const SizedBox(height: 10),
         if (locked) ...[
           PlanLockNotice(compact: true, referenceCode: design.referenceCode, message: lockMessage),
@@ -2270,7 +2270,7 @@ class _SlideshowEditor extends StatelessWidget {
                     height: 64,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(10),
-                      color: Colors.grey.shade300,
+                      color: AppColors.line,
                     ),
                     child: const Icon(Icons.image, color: Colors.white70),
                   ),
@@ -2279,7 +2279,7 @@ class _SlideshowEditor extends StatelessWidget {
                     right: -6,
                     child: GestureDetector(
                       onTap: () => design.removeSlideshowImage(path),
-                      child: const CircleAvatar(radius: 11, backgroundColor: Colors.redAccent, child: Icon(Icons.close, size: 14, color: Colors.white)),
+                      child: const CircleAvatar(radius: 11, backgroundColor: AppColors.danger, child: Icon(Icons.close, size: 14, color: Colors.white)),
                     ),
                   ),
                 ],
@@ -2290,7 +2290,7 @@ class _SlideshowEditor extends StatelessWidget {
                 child: Container(
                   width: 64,
                   height: 64,
-                  decoration: BoxDecoration(border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(border: Border.all(color: AppColors.textMuted), borderRadius: BorderRadius.circular(10)),
                   child: const Icon(Icons.add),
                 ),
               )
@@ -2337,7 +2337,7 @@ class _GalleryEditor extends StatelessWidget {
                     height: 64,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(10),
-                      color: Colors.grey.shade300,
+                      color: AppColors.line,
                     ),
                     child: const Icon(Icons.image, color: Colors.white70),
                   ),
@@ -2346,7 +2346,7 @@ class _GalleryEditor extends StatelessWidget {
                     right: -6,
                     child: GestureDetector(
                       onTap: () => design.removeGalleryImage(path),
-                      child: const CircleAvatar(radius: 11, backgroundColor: Colors.redAccent, child: Icon(Icons.close, size: 14, color: Colors.white)),
+                      child: const CircleAvatar(radius: 11, backgroundColor: AppColors.danger, child: Icon(Icons.close, size: 14, color: Colors.white)),
                     ),
                   ),
                 ],
@@ -2357,7 +2357,7 @@ class _GalleryEditor extends StatelessWidget {
                 child: Container(
                   width: 64,
                   height: 64,
-                  decoration: BoxDecoration(border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(border: Border.all(color: AppColors.textMuted), borderRadius: BorderRadius.circular(10)),
                   child: const Icon(Icons.add),
                 ),
               )
@@ -2439,7 +2439,7 @@ class _OverlayElementsEditor extends StatelessWidget {
         if (elements.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text('ما فيه عناصر متحركة بعد', style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+            child: Text('ما فيه عناصر متحركة بعد', style: TextStyle(fontSize: 13, color: AppColors.textSoft)),
           )
         else
           ...elements.map((el) {
@@ -2457,7 +2457,7 @@ class _OverlayElementsEditor extends StatelessWidget {
                       onPressed: () => _openOverlayEditDialog(context, design, el.id),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                      icon: const Icon(Icons.delete_outline, color: AppColors.danger),
                       onPressed: () => design.removeOverlay(el.id),
                     ),
                   ],
@@ -2500,7 +2500,7 @@ class _OverlayElementsEditor extends StatelessWidget {
             lettersCount > 0
                 ? 'عنصرا الأحرف مستقلّان تماماً - كل حرف له موقعه وحركته وتوقيته وقلبه وظله الخاص، وتقدر تحذف أو تعدّل كل وحد لحاله'
                 : 'يسمح بعنصر متحرك واحد بس (نص أو صورة) - أو بعنصري أحرف مستقلّين (مونوغرام)',
-            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
         ),
       ],
@@ -2581,13 +2581,13 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('الموقع والحجم والميلان', style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700, fontWeight: FontWeight.w600)),
+        Text('الموقع والحجم والميلان', style: TextStyle(fontSize: 12.5, color: AppColors.textSoft, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Text(
           _siblingElements.isNotEmpty
               ? 'اسحب العنصر لتحريكه، وبإصبعين كبّر/صغّر ودوّر فوق الخلفية الحقيقية - الشكل الشفاف هو العنصر الثاني، يساعدك توازن موقعهم مع بعض'
               : 'اسحب العنصر لتحريكه، وبإصبعين كبّر/صغّر ودوّر فوق الخلفية الحقيقية - زر ▶ يشغّل الحركة كاملة للمعاينة',
-          style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
         ),
         const SizedBox(height: 8),
         _InteractiveOverlayCanvas(
@@ -2685,7 +2685,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           ),
           Text(
             'كل هذه الخطوط تدعم الكتابة بالعربي والإنجليزي معاً',
-            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
           const SizedBox(height: 8),
           Text('حجم الخط: ${el.fontSize.toStringAsFixed(0)}'),
@@ -2735,7 +2735,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           ),
           const Divider(),
         ] else ...[
-          const Text('صورة PNG (يفضّل بخلفية شفافة)', style: TextStyle(fontSize: 13, color: Colors.grey)),
+          const Text('صورة PNG (يفضّل بخلفية شفافة)', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
         ],
         const SizedBox(height: 8),
         Text('العرض: ${(el.widthFraction * 100).toStringAsFixed(0)}%'),
@@ -3353,7 +3353,7 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                           Flexible(
                             child: Text(
                               'خيار متقدم: صورة خلفية لهذا القسم بس',
-                              style: TextStyle(fontSize: 11, color: sectionBgLocked ? AppColors.pinkDeep : Colors.grey),
+                              style: TextStyle(fontSize: 11, color: sectionBgLocked ? AppColors.pinkDeep : AppColors.textMuted),
                             ),
                           ),
                           if (sectionBgLocked) ...[
@@ -3381,9 +3381,9 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                           )
                               : Row(
                             children: [
-                              const Icon(Icons.image_outlined, size: 16, color: Colors.grey),
+                              const Icon(Icons.image_outlined, size: 16, color: AppColors.textMuted),
                               const SizedBox(width: 6),
-                              const Text('صورة خلفية للقسم', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                              const Text('صورة خلفية للقسم', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                               const Spacer(),
                               if (_uploadingType == section.type)
                                 const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
@@ -3391,7 +3391,7 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                                 if ((draft.sectionBackgroundImage[section.type.name] ?? '').isNotEmpty)
                                   IconButton(
                                     tooltip: 'إزالة الصورة',
-                                    icon: const Icon(Icons.close, size: 18, color: Colors.redAccent),
+                                    icon: const Icon(Icons.close, size: 18, color: AppColors.danger),
                                     onPressed: () => design.clearSectionBackgroundImage(section.type),
                                   ),
                                 TextButton.icon(
@@ -3444,7 +3444,7 @@ class _LabeledColorDot extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(label, style: TextStyle(fontSize: 10.5, color: Colors.grey.shade700)),
+          Text(label, style: TextStyle(fontSize: 10.5, color: AppColors.textSoft)),
         ],
       ),
     );
@@ -3488,14 +3488,14 @@ class _PreviewSwatch extends StatelessWidget {
         Container(
           height: 36,
           clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade300)),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.line)),
           child: CustomPaint(
             painter: const _CheckerboardPainter(),
             child: Container(color: color),
           ),
         ),
         const SizedBox(height: 3),
-        Text(label, style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600)),
+        Text(label, style: TextStyle(fontSize: 10.5, color: AppColors.textSoft)),
       ],
     );
   }
@@ -3514,7 +3514,7 @@ class _PresetSwatchDot extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: bordered ? Colors.grey.shade300 : Colors.transparent, width: 1),
+        border: Border.all(color: bordered ? AppColors.line : Colors.transparent, width: 1),
       ),
     );
   }

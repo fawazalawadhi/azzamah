@@ -150,7 +150,7 @@ class _GuardEntryScreenState extends State<GuardEntryScreen> {
                     const Text(
                       'أدخل الرمز السري اللي أرسله لك صاحب الدعوة',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 12),
                     Container(

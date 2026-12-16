@@ -143,8 +143,8 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = plan.featured;
     final fg = dark ? Colors.white : AppColors.mulberryDeep;
-    final soft = dark ? Colors.white.withOpacity(0.72) : const Color(0xFF7A6573);
-    final gold = dark ? AppColors.goldAccent : const Color(0xFFB8862B);
+    final soft = dark ? Colors.white.withOpacity(0.72) : AppColors.textSoft;
+    final gold = dark ? AppColors.goldAccent : AppColors.goldOnLight;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 320),

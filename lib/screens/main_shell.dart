@@ -67,31 +67,16 @@ class MainShellState extends State<MainShell> {
           _invitationsOpened ? MyInvitationsScreen(key: ValueKey(_invitationsVersion)) : const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: Colors.white,
-          indicatorColor: AppColors.mulberryTint,
-          surfaceTintColor: Colors.transparent,
-          height: 68,
-          labelTextStyle: WidgetStateProperty.resolveWith(
-            (states) => TextStyle(
-              fontFamily: 'Tajawal',
-              fontSize: 12.5,
-              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600,
-              color: states.contains(WidgetState.selected) ? AppColors.mulberry : const Color(0xFF8A7D86),
-            ),
-          ),
-          iconTheme: WidgetStateProperty.resolveWith(
-            (states) => IconThemeData(
-              size: 24,
-              color: states.contains(WidgetState.selected) ? AppColors.mulberry : const Color(0xFF8A7D86),
-            ),
-          ),
+      // الشريط السفلي: توتي غامق بخط ذهبي رفيع فوقه، والخانة المختارة
+      // بالذهبي. ألوان الخانات نفسها من navigationBarTheme بـ app_theme.dart.
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: AppColors.navGradient,
+          border: Border(top: BorderSide(color: AppColors.goldLogo.withValues(alpha: .45), width: 1)),
+          boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withValues(alpha: .22), blurRadius: 18, offset: const Offset(0, -4))],
         ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            boxShadow: [BoxShadow(color: AppColors.mulberryDeep.withValues(alpha: .08), blurRadius: 16, offset: const Offset(0, -2))],
-          ),
+        child: SafeArea(
+          top: false,
           child: NavigationBar(
             selectedIndex: _index,
             onDestinationSelected: _select,

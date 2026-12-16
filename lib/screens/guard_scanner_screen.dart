@@ -414,7 +414,7 @@ class _QueueBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
-      color: hasReview ? Colors.red.shade800 : Colors.amber.shade800,
+      color: hasReview ? AppColors.danger : AppColors.warning,
       child: Text(
         hasReview
             ? '⚠ $reviewCount عملية تحتاج مراجعة يدوية (تعارض بعد انقطاع النت)'
@@ -474,17 +474,17 @@ class _ResultPanel extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
               decoration: BoxDecoration(
-                color: Colors.amber.shade100,
+                color: AppColors.warningBg,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Text(
                 '📴 بدون اتصال — تم الاعتماد على النسخة المحلية، وسيتزامن تلقائياً لاحقاً',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink),
               ),
             ),
           if (done) ...[
-            Icon(Icons.check_circle, color: isOffline ? Colors.amber.shade800 : Colors.green, size: 48),
+            Icon(Icons.check_circle, color: isOffline ? AppColors.warning : AppColors.success, size: 48),
             const SizedBox(height: 8),
             Text(
               '${guestName ?? ''} — تم الدخول ✓',
@@ -496,7 +496,7 @@ class _ResultPanel extends StatelessWidget {
           ] else if (!hasTicketInfo) ...[
             Row(
               children: [
-                const Icon(Icons.error_outline, color: Colors.redAccent, size: 28),
+                const Icon(Icons.error_outline, color: AppColors.danger, size: 28),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -508,14 +508,14 @@ class _ResultPanel extends StatelessWidget {
             ),
             if (guestName != null) ...[
               const SizedBox(height: 4),
-              Text('الضيف: $guestName', style: const TextStyle(color: Colors.grey)),
+              Text('الضيف: $guestName', style: const TextStyle(color: AppColors.textMuted)),
             ],
             const SizedBox(height: 16),
             ElevatedButton(onPressed: onDismiss, child: const Text('مسح التالي')),
           ] else ...[
             Text(guestName!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
             const SizedBox(height: 4),
-            Text('الحد الأقصى: $allowedCount — المتبقي: $remainingCount', style: const TextStyle(color: Colors.grey), textAlign: TextAlign.center),
+            Text('الحد الأقصى: $allowedCount — المتبقي: $remainingCount', style: const TextStyle(color: AppColors.textMuted), textAlign: TextAlign.center),
             const SizedBox(height: 16),
             const Text('كم عدد الداخلين الآن؟', textAlign: TextAlign.center, style: TextStyle(fontSize: 13)),
             const SizedBox(height: 8),

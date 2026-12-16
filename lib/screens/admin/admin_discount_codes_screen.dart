@@ -94,7 +94,7 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('حذف'),
           ),
@@ -135,7 +135,7 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text(_error!, style: const TextStyle(color: Colors.redAccent), textAlign: TextAlign.center),
+                      child: Text(_error!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
                     ),
                   )
                 : RefreshIndicator(
@@ -148,7 +148,7 @@ class _AdminDiscountCodesScreenState extends State<AdminDiscountCodesScreen> {
                                 child: Text(
                                   'ما فيه أكواد خصم حالياً. اضغط + لإنشاء أول كود.',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.grey),
+                                  style: TextStyle(color: AppColors.textMuted),
                                 ),
                               ),
                             ],
@@ -242,7 +242,7 @@ class _CodeTile extends StatelessWidget {
             ),
             if (note != null && note.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(note, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text(note, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
             ],
             const Divider(height: 20),
             Row(
@@ -252,10 +252,10 @@ class _CodeTile extends StatelessWidget {
                   onChanged: isToggling ? null : (_) => onToggle(),
                   activeColor: AppColors.goldDeep,
                 ),
-                Text(isActive ? 'نشط' : 'متوقف', style: TextStyle(color: isActive ? AppColors.goldDeep : Colors.grey)),
+                Text(isActive ? 'نشط' : 'متوقف', style: TextStyle(color: isActive ? AppColors.goldDeep : AppColors.textMuted)),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  icon: const Icon(Icons.delete_outline, color: AppColors.danger),
                   tooltip: 'حذف',
                   onPressed: onDelete,
                 ),
@@ -278,9 +278,9 @@ class _InfoChip extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: Colors.grey),
+        Icon(icon, size: 14, color: AppColors.textMuted),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
       ],
     );
   }
@@ -448,7 +448,7 @@ class _CreateCodeSheetState extends State<_CreateCodeSheet> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 10),
-                Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+                Text(_error!, style: const TextStyle(color: AppColors.danger)),
               ],
               const SizedBox(height: 16),
               SizedBox(

@@ -146,7 +146,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                           children: [
                             const Text(
                               'أرفق هذا الرقم مع إيصال التحويل عشان نفعّل الباقة على دعوتك بالضبط',
-                              style: TextStyle(fontSize: 12, color: Colors.grey),
+                              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                             ),
                             Text(
                               widget.referenceCode!,
@@ -188,7 +188,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                 children: [
                   Text(
                     'على باقة ${planTierLabel(_selectedTier)} (${planInfo(_selectedTier).priceText} ﷼)',
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF7A6573)),
+                    style: const TextStyle(fontSize: 12.5, color: AppColors.textSoft),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -211,7 +211,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                   ),
                   if (_codeError != null) ...[
                     const SizedBox(height: 8),
-                    Text(_codeError!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+                    Text(_codeError!, style: const TextStyle(color: AppColors.danger, fontSize: 13)),
                   ],
                   if (_appliedDiscount != null) ...[
                     const SizedBox(height: 10),
@@ -219,19 +219,19 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.green.withOpacity(0.08),
+                        color: AppColors.success.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.green.withOpacity(0.4)),
+                        border: Border.all(color: AppColors.success.withOpacity(0.4)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.check_circle, color: Colors.green, size: 18),
+                          const Icon(Icons.check_circle, color: AppColors.success, size: 18),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'تم تطبيق الكود "${_appliedDiscount!.code}" - السعر بعد الخصم: ${formatPrice(_appliedDiscount!.finalPrice)} ﷼ '
                               '(بدلاً من ${planInfo(_selectedTier).priceText} ﷼)',
-                              style: const TextStyle(fontSize: 12.5, color: Colors.green),
+                              style: const TextStyle(fontSize: 12.5, color: AppColors.success),
                             ),
                           ),
                         ],
@@ -357,9 +357,9 @@ class _PlansHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(width: 18, height: 1.4, color: const Color(0xFFB8862B)),
+              Container(width: 18, height: 1.4, color: AppColors.goldOnLight),
               const SizedBox(width: 8),
-              const Text('الباقات', style: TextStyle(color: Color(0xFFB8862B), fontWeight: FontWeight.w700, fontSize: 12.5, letterSpacing: 0.5)),
+              const Text('الباقات', style: TextStyle(color: AppColors.goldOnLight, fontWeight: FontWeight.w700, fontSize: 12.5, letterSpacing: 0.5)),
             ],
           ),
           const SizedBox(height: 6),
@@ -370,7 +370,7 @@ class _PlansHeader extends StatelessWidget {
           const SizedBox(height: 4),
           const Text(
             'دفعة وحدة للدعوة، والعلامة «صنع بواسطة عزّامة» في كل الباقات.',
-            style: TextStyle(fontSize: 13, color: Color(0xFF7A6573)),
+            style: TextStyle(fontSize: 13, color: AppColors.textSoft),
           ),
         ],
       ),
@@ -393,7 +393,7 @@ class _BigEventNote extends StatelessWidget {
       ),
       child: const Row(
         children: [
-          Icon(Icons.diamond_outlined, color: Color(0xFFB8862B), size: 20),
+          Icon(Icons.diamond_outlined, color: AppColors.goldOnLight, size: 20),
           SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -427,7 +427,7 @@ class _AccountTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                 Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
               ],
             ),

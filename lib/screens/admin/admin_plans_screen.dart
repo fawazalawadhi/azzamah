@@ -153,7 +153,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                     const SizedBox(height: 6),
                     Text(
                       codeCheckResult!,
-                      style: TextStyle(color: codeIsValid ? Colors.green : Colors.redAccent, fontSize: 13),
+                      style: TextStyle(color: codeIsValid ? AppColors.success : AppColors.danger, fontSize: 13),
                     ),
                   ],
                 ],
@@ -257,7 +257,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+                child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
               ),
             Expanded(
               child: _results.isEmpty
@@ -269,7 +269,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                           'اضغط على أي دعوة لعرض استهلاكها الفعلي (ردود، تذاكر QR، القالب المستخدم).\n'
                           'مفيد خصوصاً لتفعيل الترقية اليدوية (تحويل بنكي/محفظة) لحد ما تُربط بوابة الدفع.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey),
+                          style: TextStyle(color: AppColors.textMuted),
                         ),
                       ),
                     )
@@ -330,8 +330,8 @@ class _InvitationPlanTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(name, style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                    Text(ownerEmail, style: const TextStyle(fontSize: 11, color: Colors.grey), overflow: TextOverflow.ellipsis),
-                    Text('رقم مرجعي: $referenceCode', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                    Text(ownerEmail, style: const TextStyle(fontSize: 11, color: AppColors.textMuted), overflow: TextOverflow.ellipsis),
+                    Text('رقم مرجعي: $referenceCode', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                   ],
                 ),
               ),
@@ -368,7 +368,7 @@ class _InvitationPlanTile extends StatelessWidget {
       case 'standard':
         return AppColors.blueDeep;
       default:
-        return Colors.grey;
+        return AppColors.textMuted;
     }
   }
 
@@ -447,7 +447,7 @@ class _UsageSheetState extends State<_UsageSheet> {
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text(_error!, style: const TextStyle(color: Colors.redAccent), textAlign: TextAlign.center),
+                      child: Text(_error!, style: const TextStyle(color: AppColors.danger), textAlign: TextAlign.center),
                     ),
                   )
                 : ListView(
@@ -459,7 +459,7 @@ class _UsageSheetState extends State<_UsageSheet> {
                           width: 40,
                           height: 4,
                           margin: const EdgeInsets.only(bottom: 16),
-                          decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                          decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(2)),
                         ),
                       ),
                       Text(
@@ -469,7 +469,7 @@ class _UsageSheetState extends State<_UsageSheet> {
                       const SizedBox(height: 2),
                       Text(
                         'الباقة الحالية: ${planTierLabel(_usage!['plan_tier'] as String? ?? 'free')}',
-                        style: const TextStyle(color: Colors.grey, fontSize: 13),
+                        style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
                       ),
                       const SizedBox(height: 20),
                       _UsageRow(
@@ -490,7 +490,7 @@ class _UsageSheetState extends State<_UsageSheet> {
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          const Icon(Icons.palette_outlined, size: 20, color: Colors.grey),
+                          const Icon(Icons.palette_outlined, size: 20, color: AppColors.textMuted),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -528,7 +528,7 @@ class _UsageRow extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: 20, color: Colors.grey),
+            Icon(icon, size: 20, color: AppColors.textMuted),
             const SizedBox(width: 8),
             Text(label, style: const TextStyle(fontSize: 13)),
             const Spacer(),
@@ -537,7 +537,7 @@ class _UsageRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
-                color: isOverOrAt ? Colors.redAccent : AppColors.textDark,
+                color: isOverOrAt ? AppColors.danger : AppColors.textDark,
               ),
             ),
           ],
@@ -549,8 +549,8 @@ class _UsageRow extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 6,
-              backgroundColor: Colors.grey.shade200,
-              color: isOverOrAt ? Colors.redAccent : AppColors.blueDeep,
+              backgroundColor: AppColors.line,
+              color: isOverOrAt ? AppColors.danger : AppColors.blueDeep,
             ),
           ),
         ],
