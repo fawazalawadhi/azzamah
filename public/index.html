@@ -702,7 +702,7 @@
     </ul>
     <div class="nav-cta">
       <a href="/app?login=1" class="btn btn-ghost">تسجيل الدخول</a>
-      <a href="/app?start=1" class="btn btn-primary">صمّم دعوتك</a>
+      <a href="/q/" class="btn btn-primary">صمّم دعوتك</a>
     </div>
   </nav>
 </header>
@@ -718,7 +718,7 @@
         بوابة الحارس تتحقق من كل ضيف بمسح تذكرته عند الدخول — بدون ورق، وبدون فوضى.
       </p>
       <div class="hero-actions">
-        <a href="/app?start=1" class="btn btn-primary">ابدأ التصميم</a>
+        <a href="/q/" class="btn btn-primary">ابدأ التصميم</a>
         <a href="#templates" class="btn btn-ghost">تصفّح القوالب</a>
       </div>
       <div class="hero-trustline">
@@ -906,7 +906,7 @@
           <li>تحقق فوري خلال أقل من ثانية عند المسح</li>
           <li>إحصائية لحظية: كم أكّد الحضور مقابل كم دخل فعلياً</li>
         </ul>
-        <a href="/app?plan=professional" class="btn btn-on-dark">جرّب بوابة الحارس</a>
+        <a href="/q/?plan=professional" class="btn btn-on-dark">جرّب بوابة الحارس</a>
       </div>
 
       <div class="guard-visual">
@@ -943,7 +943,7 @@
           <li class="off">فيديو الدعوة وعرض الصور</li>
           <li class="off">تذاكر الباركود والحارس</li>
         </ul>
-        <a href="/app?plan=standard" class="btn btn-ghost">اختر البسيطة</a>
+        <a href="/q/?plan=standard" class="btn btn-ghost">اختر البسيطة</a>
       </div>
 
       <div class="price-card featured reveal">
@@ -960,7 +960,7 @@
           <li>برنامج ومعرض وقواعد بدون حدود</li>
           <li>قائمة ضيوف حتى 300 وتصديرها</li>
         </ul>
-        <a href="/app?plan=plus" class="btn btn-primary">اختر الزفاف</a>
+        <a href="/q/?plan=plus" class="btn btn-primary">اختر الزفاف</a>
       </div>
 
       <div class="price-card reveal">
@@ -975,7 +975,7 @@
           <li>يشتغل حتى بدون نت</li>
           <li>تشوف مين دخل وكم باقي</li>
         </ul>
-        <a href="/app?plan=professional" class="btn btn-ghost">اختر البوابة</a>
+        <a href="/q/?plan=professional" class="btn btn-ghost">اختر البوابة</a>
       </div>
     </div>
 
@@ -1055,7 +1055,7 @@
   <div class="container reveal">
     <h2>جاهز تصمم دعوتك الآن؟</h2>
     <p>يستغرق الأمر دقائق، وما يحتاج تسجيل دخول إلا وقت النشر.</p>
-    <a href="/app?start=1" class="btn btn-primary">ابدأ التصميم</a>
+    <a href="/q/" class="btn btn-primary">ابدأ التصميم</a>
   </div>
 </section>
 
@@ -1267,7 +1267,7 @@
     const utmKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
     const present = utmKeys.filter(k => params.has(k));
 
-    root.querySelectorAll('a[href^="/app"]').forEach(a => {
+    root.querySelectorAll('a[href^="/app"], a[href^="/q/"]').forEach(a => {
       if (a.dataset.enhanced) return; // تجنّب إعادة إرفاق نفس الرابط مرتين
       a.dataset.enhanced = '1';
 
