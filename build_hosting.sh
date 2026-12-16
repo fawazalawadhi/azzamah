@@ -39,4 +39,9 @@ cp -r build/web/* public/app/
 echo "5) بناء مولّد الدعوة للويب (صفحات الدعوة السريعة public/q/) ..."
 ./tool/build_web_generator.sh
 
+# ملاحظة: ملف تطبيق الأندرويد (APK) ما يُرفع مع الموقع. مكانه Cloudflare R2
+# (التحميل منه مجاني) على https://media.azzamah.com/app/azzamah.apk،
+# ورابط azzamah.com/download/azzamah.apk يحوّل له (firebase.json).
+# الخطوات في download/README.md.
+
 echo "تم. راجع مجلد public/ ثم نفّذ: firebase deploy --only hosting"

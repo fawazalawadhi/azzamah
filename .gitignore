@@ -60,3 +60,6 @@ GoogleService-Info.plist
 
 # نسخة الخطوط لصفحات الدعوة السريعة (تنبني بـ tool/build_web_generator.sh)
 /public/q/fonts/
+
+# تطبيق الأندرويد لصفحة التحميل: ينسخه build_hosting.sh وقت النشر، ما يدخل git
+public/download/*.apk
