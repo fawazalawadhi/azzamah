@@ -400,10 +400,14 @@ class _DesignScreenState extends State<DesignScreen> {
     if (userId == null || !context.mounted) return;
 
     final String slug;
+    final bool awaitingPayment;
     final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(const SnackBar(content: Text('جاري النشر...'), duration: Duration(seconds: 60)));
+    final isAdmin = context.read<AuthProvider>().isAdmin;
+    messenger.showSnackBar(const SnackBar(content: Text('جاري الحفظ...'), duration: Duration(seconds: 60)));
     try {
-      slug = await design.publish(ownerUserId: userId);
+      final result = await design.publish(ownerUserId: userId, asAdmin: isAdmin);
+      slug = result.slug;
+      awaitingPayment = result.awaitingPayment;
       messenger.hideCurrentSnackBar();
       // الشريك: نحدّث عدّاد "استخدمت X من Y" بعد كل نشر.
       if (context.mounted && context.read<AuthProvider>().isPartner) {
@@ -442,6 +446,10 @@ class _DesignScreenState extends State<DesignScreen> {
       return;
     }
     if (!context.mounted) return;
+    if (awaitingPayment) {
+      _showAwaitingPaymentDialog(context, design.referenceCode, design.requestedPlanTier);
+      return;
+    }
     final link = StorageService.guestUrlForSlug(slug);
     // الشريك ما يدفع، فما نعرض له الرقم المرجعي الخاص بالدفع.
     final referenceCode = isPartnerAccount(context) ? null : design.referenceCode;
@@ -456,7 +464,7 @@ class _DesignScreenState extends State<DesignScreen> {
             SelectableText(link),
             if ((referenceCode ?? '').isNotEmpty) ...[
               const SizedBox(height: 14),
-              const Text('رقمك المرجعي (احتفظ فيه لإثبات الدفع عند الترقية):', style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+              const Text('رقمك المرجعي:', style: TextStyle(fontSize: 12.5, color: Colors.grey)),
               const SizedBox(height: 4),
               SelectableText(referenceCode!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.2)),
             ],
@@ -472,6 +480,48 @@ class _DesignScreenState extends State<DesignScreen> {
             label: const Text('نسخ الرابط'),
           ),
           ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
+        ],
+      ),
+    );
+  }
+
+  /// الدعوة انحفظت بس ما انفتحت للضيوف: ما فيه نشر مجاني، فنوجّه العميل
+  /// للدفع برقمه المرجعي. بعد ما الأدمن يأكد الدفع، يضغط نشر مرة ثانية.
+  void _showAwaitingPaymentDialog(BuildContext context, String? referenceCode, String requestedTier) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('انحفظت دعوتك ✨'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'الدعوة محفوظة بالباقة ${planTierLabel(requestedTier)}، ورابطها ينفتح للضيوف بعد تأكيد الدفع. '
+              'ادفع وأرسل رقمك المرجعي بالواتساب، وبعد التأكيد ارجع لها واضغط نشر.',
+              style: const TextStyle(fontSize: 13.5, height: 1.6),
+            ),
+            if ((referenceCode ?? '').isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const Text('رقمك المرجعي:', style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+              const SizedBox(height: 4),
+              SelectableText(referenceCode!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.2)),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('لاحقاً')),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => ManualPaymentScreen(referenceCode: referenceCode)),
+              );
+            },
+            icon: const Icon(Icons.workspace_premium_outlined, size: 18),
+            label: const Text('طريقة الدفع'),
+          ),
         ],
       ),
     );
@@ -1416,6 +1466,20 @@ class _ControlsPanel extends StatelessWidget {
     return [
       const SizedBox(height: 4),
       ShimmerGoldButton(label: 'نشر الدعوة', icon: Icons.send_rounded, onPressed: onPublish, expand: true),
+      Builder(builder: (context) {
+        final design = context.watch<DesignProvider>();
+        final auth = context.watch<AuthProvider>();
+        final needsPayment = !auth.isAdmin && !auth.isPartner && (design.awaitingPayment || !design.isEditing);
+        if (!needsPayment) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            'صمّم وعاين براحتك، والرابط ينفتح للضيوف بعد تأكيد الدفع (الباقة ${planTierLabel(design.requestedPlanTier)}).',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.5),
+          ),
+        );
+      }),
       const SizedBox(height: 12),
       OutlinedButton.icon(
         onPressed: onSaveTemplate,

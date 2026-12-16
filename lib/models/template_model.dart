@@ -106,6 +106,16 @@ int planTierRank(String tier) {
   return i == -1 ? 0 : i;
 }
 
+/// الباقات اللي تقدر تنطلب أو تنعطى لدعوة. ما فيه نشر مجاني: 'free' باقية
+/// بقاعدة البيانات بس كحالة "لسه ما انفتحت" (ودعوات قديمة انتشرت قبل
+/// الإلغاء)، وما تنعرض كخيار لا للعميل ولا للأدمن.
+const kPaidPlanTiers = ['standard', 'plus', 'professional'];
+
+/// أقل باقة مدفوعة تكفي لـ [tier]: القالب أو الطلب المسجّل 'free' (قديم)
+/// يصير الأساسية، والباقي كما هو.
+String paidTierAtLeast(String? tier) =>
+    planTierRank(tier ?? 'free') < planTierRank('standard') ? 'standard' : tier!;
+
 /// المصدر الوحيد الموثوق لاسم الباقة بالعربي - يطابق تماماً الأسماء
 /// المعروضة فعلياً للعميل بشاشة الدفع اليدوي (manual_payment_screen.dart)
 /// وشاشة إدارة الباقات بالأدمن (admin_plans_screen.dart). قبل هذا الثابت،
