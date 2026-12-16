@@ -750,9 +750,9 @@ insert into public.plan_limits (
   allow_music, allow_particles, allow_live_countdown, allow_guard_gate, price_sar
 ) values
   ('free',         null, 5,   0,   2,    3,    0,    false, false, false, false, false, false, false, false, 0),
-  ('standard',     null, 25,  0,   4,    5,    4,    false, true,  true,  true,  true,  true,  true,  false, 3000),
-  ('plus',         null, 75,  5,   null, null, null, true,  true,  true,  true,  true,  true,  true,  true,  7500),
-  ('professional', null, 250, 250, null, null, null, true,  true,  true,  true,  true,  true,  true,  true,  15000)
+  ('standard',     null, 25,  0,   4,    5,    4,    false, false, true,  true,  true,  true,  true,  false, 3000),
+  ('plus',         null, 75,  5,   null, null, null, true,  false, true,  true,  true,  true,  true,  true,  7500),
+  ('professional', null, 250, 250, null, null, null, true,  false, true,  true,  true,  true,  true,  true,  15000)
 on conflict (tier) do update set
   max_rsvp = excluded.max_rsvp,
   max_qr_tickets = excluded.max_qr_tickets,

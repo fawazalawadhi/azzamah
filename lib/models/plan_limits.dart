@@ -75,7 +75,7 @@ class PlanLimits {
         maxRulesLines: null,
         maxGalleryImages: null,
         allowSlideshow: true,
-        allowWatermarkRemoval: true,
+        allowWatermarkRemoval: false,
         allowPdf: true,
         allowGifts: true,
         allowMusic: true,

@@ -933,7 +933,7 @@ Future<String> generateInvitationHtml(
     ${hasGeneralBg ? '<div class="page-bg"><img src="${_esc(draft.backgroundImagePath!)}" alt="" decoding="async"></div>' : ''}
     ${_buildCover(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay)}
     ${_buildSections(draft, limits)}
-    ${limits.allowWatermarkRemoval ? '' : _buildFooter()}
+    ${_buildFooter()}
   </div>
   ${hasFalling ? '<div class="falling-layer" id="falling-layer"></div>' : ''}
   ${_buildFloatingButtons(draft, limits)}
@@ -1481,10 +1481,9 @@ String _buildGiftsModal(InvitationDraft draft, PlanLimits limits) {
   </div>''';
 }
 
-/// -------- شارة "صنع بواسطة عزّامة" - العلامة الإجبارية الوحيدة للباقة
-/// المجانية (بند 9)، تختفي تلقائياً بالباقات المدفوعة عبر شرط
-/// allowWatermarkRemoval بمكان الاستدعاء. مطابقة تصميماً لـ
-/// buildPlanWatermark بملف lib/widgets/plan_watermark.dart. --------
+/// -------- شارة "صنع بواسطة عزّامة" - إجبارية بكل الباقات بلا استثناء،
+/// ولا توجد باقة تزيلها (حقل allowWatermarkRemoval لا يُقرأ هنا).
+/// مطابقة تصميماً لـ buildPlanWatermark بملف lib/widgets/plan_watermark.dart. --------
 String _buildFooter() {
   return '''
   <div class="azzamah-footer">
