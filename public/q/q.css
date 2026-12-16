@@ -66,6 +66,7 @@ body.flow .steps { opacity: 1; }
 body.flow .acct { margin-inline-start: 0; }
 .chip-btn {
   height: 38px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  white-space: nowrap; flex-shrink: 0;
   border: 1px solid rgba(255,255,255,.28); background: transparent; color: #fff;
   transition: background .2s, border-color .2s;
 }
@@ -420,6 +421,17 @@ body.flow .acct { margin-inline-start: 0; }
 }
 @media (max-width: 520px) {
   .acct .chip-btn { padding: 0 12px; height: 34px; font-size: 13px; }
+  /* الجوال: الشعار والدخول بسطر، والمراحل الخمس بسطر تحته بعرض الشاشة
+     (كانت كلها بسطر واحد وتطلع أعرض من الشاشة فتنزاح الصفحة كلها) */
+  .bar-in { flex-wrap: wrap; height: auto; min-height: 58px; padding: 10px 16px; row-gap: 0; column-gap: 10px; }
+  .logo { font-size: 26px; }
+  .acct { margin-inline-start: auto; }
+  body.flow .acct { margin-inline-start: auto; }
+  .steps { display: none; order: 3; width: 100%; margin: 0; justify-content: space-between; gap: 0; }
+  body.flow .steps { display: flex; padding: 12px 2px 4px; border-top: 1px solid rgba(242,195,91,.14); margin-top: 10px; }
+  .steps li { flex: 0 0 auto; gap: 0; }
+  .steps li + li { flex: 1 1 auto; }
+  .steps li + li::before { flex: 1 1 auto; width: auto; min-width: 8px; margin-inline: 6px; }
   .steps .n { width: 22px; height: 22px; font-size: 12px; }
   .q-nav .btn { flex: 1; }
 }

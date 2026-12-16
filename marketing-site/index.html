@@ -681,6 +681,62 @@
     font-family:var(--font-body);
     max-width:1180px; margin:0 auto; padding-inline:28px;
   }
+
+  /* ================================================================
+     الجوال: ترتيب الهيدر والهيرو والمسافات (كانت الأزرار فوق بعض)
+     ================================================================ */
+  .nav-login svg{ display:none; flex-shrink:0; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+  .trust-num.ar{ font-family:var(--font-body); }
+  @media (max-width:600px){
+    .container{ padding:0 20px; }
+    section{ padding:72px 0; }
+
+    /* الهيدر: الشعار يمين، وعلى اليسار زر دخول دائري + زر التصميم */
+    .nav{ padding:10px 16px; gap:10px; }
+    .brand{ gap:8px; min-width:0; }
+    .brand img{ height:38px; }
+    .brand span{ font-size:23px; white-space:nowrap; }
+    .nav-cta{ gap:8px; flex-shrink:0; }
+    .nav-cta .btn{ padding:10px 18px; font-size:14px; }
+    .nav-cta .nav-login{ width:42px; height:42px; padding:0; border-color:rgba(142,42,107,.35); }
+    .nav-login svg{ display:block; }
+    .nav-login span{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+    /* الهيرو */
+    .hero{ padding:112px 0 56px; }
+    .hero-inner{ gap:36px; }
+    .hero h1{ font-size:clamp(30px, 8.6vw, 38px); }
+    .hero p.lead{ font-size:16px; margin-top:16px; margin-inline:auto; }
+    .hero-actions{ flex-direction:column; align-items:stretch; gap:12px; max-width:340px; margin:28px auto 0; }
+    .hero-actions .btn{ width:100%; padding:15px 24px; }
+    .hero-trustline{ font-size:13px; text-align:center; line-height:1.9; margin-top:22px; }
+    .hero-visual{ max-width:300px; }
+
+    /* أرقام الثقة: بطاقات صغيرة مرتبة */
+    .trust-bar{ padding:36px 0; }
+    .trust-grid{ gap:12px; }
+    .trust-grid > div{ background:#fff; border:1px solid rgba(142,42,107,.1); border-radius:var(--radius-md); padding:18px 10px; box-shadow:0 10px 24px -20px rgba(42,27,36,.35); display:flex; flex-direction:column; justify-content:center; }
+    .trust-num{ font-size:24px; line-height:1.3; }
+    .trust-num.ar{ font-size:17px; }
+    .trust-label{ font-size:12.5px; margin-top:6px; }
+
+    .templates-grid, .features-grid, .steps{ margin-top:40px; }
+    .guard-section{ margin:0 14px; padding:48px 22px; border-radius:24px; }
+    .guard-visual{ padding:26px 18px; }
+    .price-extras{ margin-top:30px; }
+    .extras-card, .big-event{ padding:22px 20px; }
+    .final-cta{ padding:72px 0 96px; }
+    .final-cta .btn{ width:100%; max-width:340px; }
+    .footer-grid{ gap:28px 20px; padding:48px 0 32px; }
+    footer{ padding-bottom:88px; }
+    .footer-bottom{ padding-inline:20px; justify-content:center; text-align:center; }
+  }
+  @media (max-width:370px){
+    .brand img{ height:34px; }
+    .brand span{ font-size:21px; }
+    .nav-cta .btn-primary{ padding:10px 14px; font-size:13.5px; }
+    .nav-cta .nav-login{ width:40px; height:40px; }
+  }
 </style>
 </head>
 <body>
@@ -701,7 +757,10 @@
       <li><a href="#pricing">الأسعار</a></li>
     </ul>
     <div class="nav-cta">
-      <a href="/app?login=1" class="btn btn-ghost">تسجيل الدخول</a>
+      <a href="/app?login=1" class="btn btn-ghost nav-login" aria-label="تسجيل الدخول">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.6 4.5-5.4 8-5.4s6.4 1.8 8 5.4"/></svg>
+        <span>تسجيل الدخول</span>
+      </a>
       <a href="/q/" class="btn btn-primary">صمّم دعوتك</a>
     </div>
   </nav>
@@ -744,11 +803,11 @@
       <div class="trust-label">قالب احترافي</div>
     </div>
     <div class="reveal">
-      <div class="trust-num">كل محافظات اليمن</div>
+      <div class="trust-num ar">كل محافظات اليمن</div>
       <div class="trust-label">نخدم عملاءنا في</div>
     </div>
     <div class="reveal">
-      <div class="trust-num">&lt;3 ثوانٍ</div>
+      <div class="trust-num ar">أقل من 3 ثوانٍ</div>
       <div class="trust-label">سرعة فتح الدعوة</div>
     </div>
   </div>
