@@ -207,6 +207,7 @@ async function until(fn, ms = 8000) {
   check('pay screen after sign-in + save', onScreen() === 'pay');
   check('reference shown', $('refCode').textContent === 'AZ-1234');
   check('whatsapp link has ref + plan', decodeURIComponent($('waPay').href).includes('AZ-1234') && decodeURIComponent($('waPay').href).includes('الزفاف'));
+  check('not an iPhone: app steps shown, no admin publish note', $('iosNext').hidden && !$('appNext').hidden && !decodeURIComponent($('waPay').href).includes('آيفون'));
   const ins = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations'));
   const insBody = JSON.parse(ins.body);
   check('inserted pending with plan', insBody.payment_status === 'pending' && insBody.requested_plan_tier === 'plus' && insBody.owner_user_id === 'user-1');
@@ -277,6 +278,24 @@ async function until(fn, ms = 8000) {
   await sleep(200);
   check('login link opens sign-in on my invitations', scr(m) === 'mine' && !m.document.getElementById('authModal').hidden);
   check('no link to the app on the page', !html.includes('href="/app'));
+
+  // الآيفون: ما فيه تطبيق، فالأدمن ينشر الدعوة بعد تأكيد الدفع.
+  const ip = new JSDOM(html, { url: 'https://azzamah.com/q/#pay', runScripts: 'dangerously', pretendToBeVisual: true });
+  const iw = ip.window;
+  iw.fetch = mockFetch; iw.scrollTo = () => {};
+  iw.HTMLElement.prototype.scrollIntoView = function () {};
+  iw.Element.prototype.scrollBy = function () {};
+  iw.CSS = { escape: (v) => v };
+  Object.defineProperty(iw.navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
+  iw.localStorage.setItem('azz_q_v1', JSON.stringify({ screen: 'pay', plan: 'plus', extras: [], gate: 'no', guestsIdx: 1,
+    draft: { titleText: 'سالم ونورة' }, invitation: { id: 'inv-9', slug: 's9', ref: 'AZ-9999', tier: 'plus' } }));
+  iw.eval(gen); iw.eval(app);
+  await until(() => scr(iw) === 'pay', 3000);
+  check('iphone: pay screen opens', scr(iw) === 'pay');
+  check('iphone: says the team publishes it', !iw.document.getElementById('iosNext').hidden && iw.document.getElementById('appNext').hidden &&
+    iw.document.getElementById('iosNext').textContent.includes('ننشر دعوتك'));
+  check('iphone: whatsapp message asks to publish it', decodeURIComponent(iw.document.getElementById('waPay').href).includes('آيفون') &&
+    decodeURIComponent(iw.document.getElementById('waPay').href).includes('AZ-9999'));
 
   console.log(failures ? failures + ' FAILED' : 'ALL PASSED');
   process.exit(failures ? 1 : 0);
