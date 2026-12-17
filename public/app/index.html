@@ -2,6 +2,25 @@
 <html>
 <head>
   <!--
+    الرابط القديم azzamah.com/app/?start=1 (زر «صمّم دعوتك» القديم) صار يودّي
+    للدعوة السريعة /q/ لأنها طريق الويب الحين. نحوّله هنا قبل ما يتحمّل
+    Flutter، ونحافظ على بارامترات utm_ إن وُجدت. باقي روابط /app (البوابة،
+    تسجيل الدخول، ?template= و ?plan=) ما تتأثر.
+  -->
+  <script>
+    (function () {
+      try {
+        var p = new URLSearchParams(location.search);
+        if (p.get('start') !== '1') return;
+        var keep = new URLSearchParams();
+        p.forEach(function (v, k) { if (k.indexOf('utm_') === 0) keep.append(k, v); });
+        var qs = keep.toString();
+        location.replace('/q/' + (qs ? '?' + qs : ''));
+      } catch (e) {}
+    })();
+  </script>
+
+  <!--
     If you are serving your web app in a path other than the root, change the
     href value below to reflect the base path you are serving from.
 
