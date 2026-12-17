@@ -39,6 +39,12 @@
   .btn:disabled{opacity:.5;cursor:default}
   .btn:focus-visible,.tab:focus-visible,.tools input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   .pin .btn{width:100%;margin-top:14px}
+  .pin input.pass{width:100%;height:52px;font-size:17px;font-weight:700;letter-spacing:0;margin-top:10px}
+  .pin .hint{margin:12px 0 0;font-size:13px}
+  .privacy{display:flex;gap:10px;align-items:flex-start;text-align:start;background:var(--tint);color:var(--deep);border-radius:16px;padding:12px 14px;font-size:13.5px;line-height:1.7;font-weight:500}
+  .privacy svg{flex:none;margin-top:3px;color:var(--mulberry)}
+  .pin .privacy{margin-top:16px}
+  #dataView .privacy{margin-bottom:12px}
   .msg{min-height:22px;margin-top:10px;font-size:14px}
   .msg.err{color:var(--bad)}
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -99,7 +105,33 @@
     </form>
   </section>
 
+  <section class="card" id="setView" hidden>
+    <form class="pin" id="setForm" autocomplete="on">
+      <div class="key" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+      <h2>اختر كلمة مرور خاصة فيك</h2>
+      <p>بعدها الرمز اللي وصلك يوقف، وتفتح الردود بكلمة مرورك بس.</p>
+      <input class="pass" type="password" id="setPass1" autocomplete="new-password" minlength="6" maxlength="72" placeholder="كلمة المرور (6 أحرف أو أكثر)" aria-label="كلمة المرور">
+      <input class="pass" type="password" id="setPass2" autocomplete="new-password" minlength="6" maxlength="72" placeholder="اكتبها مرة ثانية" aria-label="تأكيد كلمة المرور">
+      <button class="btn" type="submit" id="setBtn">حفظ وعرض الردود</button>
+      <div class="msg" id="setMsg" aria-live="polite"></div>
+      <div class="privacy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>الردود وبيانات ضيوفك خاصة فيك، وفريق عزّامة ما يطّلع عليها. كلمة المرور اللي تختارها ما يعرفها غيرك.</span></div>
+    </form>
+  </section>
+
+  <section class="card" id="passView" hidden>
+    <form class="pin" id="passForm" autocomplete="on">
+      <div class="key" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+      <h2>اكتب كلمة المرور</h2>
+      <p>كلمة المرور اللي اخترتها أول مرة فتحت فيها الرابط.</p>
+      <input class="pass" type="password" id="passInput" autocomplete="current-password" maxlength="72" aria-label="كلمة المرور">
+      <button class="btn" type="submit" id="passBtn">عرض الردود</button>
+      <div class="msg" id="passMsg" aria-live="polite"></div>
+      <p class="hint">نسيتها؟ اطلب من مصمم الدعوة رابط جديد.</p>
+    </form>
+  </section>
+
   <section id="dataView" hidden>
+    <div class="privacy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>هذي الردود خاصة فيك، وفريق عزّامة ما يطّلع عليها.</span></div>
     <div class="stats">
       <div class="stat ok"><b id="sPeople">0</b><span>شخص بيحضر</span></div>
       <div class="stat"><b id="sYes">0</b><span>رد بالحضور</span></div>
@@ -126,7 +158,7 @@
   var SB_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
   var SB_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
   var $ = function (id) { return document.getElementById(id); };
-  function show(id) { ['loading', 'invalid', 'pinView', 'dataView'].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function show(id) { ['loading', 'invalid', 'pinView', 'setView', 'passView', 'dataView'].forEach(function (x) { $(x).hidden = x !== id; }); }
 
   var parts = location.pathname.split('/').filter(Boolean);
   var token = parts[0] === 'r' && parts[1] ? decodeURIComponent(parts[1]) : '';
@@ -136,6 +168,8 @@
   var pin = null;
   try { pin = sessionStorage.getItem(PIN_KEY); } catch (e) {}
   var data = null, filter = 'all', timer = null;
+  // authView: الشاشة اللي يكتب فيها الرمز (pinView) أو كلمة مروره (passView)
+  var authView = 'pinView', pendingPin = null;
 
   function rpc(fn, body) {
     return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
@@ -168,12 +202,32 @@
     catch (e) { return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }
   }
 
-  function setPinMsg(t) { $('pinMsg').textContent = t || ''; $('pinMsg').className = 'msg' + (t ? ' err' : ''); }
+  function setMsg(id, t) { $(id).textContent = t || ''; $(id).className = 'msg' + (t ? ' err' : ''); }
+  function setPinMsg(t) { setMsg(authView === 'passView' ? 'passMsg' : 'pinMsg', t); }
+  function busy(on) { $('pinBtn').disabled = on; $('passBtn').disabled = on; $('setBtn').disabled = on; }
+  function showAuth() {
+    show(authView);
+    var inp = authView === 'passView' ? $('passInput') : $('pinInput');
+    inp.value = '';
+    inp.focus();
+  }
+  function failText(res) {
+    var st = res && res.status;
+    if (st === 'wrong_pin') {
+      return (authView === 'passView' ? 'كلمة المرور غير صحيحة.' : 'الرمز غير صحيح.') +
+        ' باقي ' + res.attempts_left + ' محاولات قبل ما يتقفل الرابط مؤقتاً.';
+    }
+    if (st === 'locked') {
+      var m = Math.max(1, Math.ceil((res.retry_after_seconds || 900) / 60));
+      return 'محاولات كثيرة غلط. جرّب بعد ' + m + ' دقيقة.';
+    }
+    return 'صار خطأ، حاول مرة ثانية.';
+  }
 
   function load(p, quiet) {
-    if (!quiet) { $('pinBtn').disabled = true; setPinMsg(''); }
+    if (!quiet) { busy(true); setPinMsg(''); }
     return rpc('owner_rsvp_view', { p_token: token, p_pin: p }).then(function (res) {
-      $('pinBtn').disabled = false;
+      busy(false);
       var st = res && res.status;
       if (st === 'ok') {
         pin = p;
@@ -183,23 +237,42 @@
         return;
       }
       try { sessionStorage.removeItem(PIN_KEY); } catch (e) {}
+      pin = null;
       if (timer) { clearInterval(timer); timer = null; }
       if (st === 'invalid') { show('invalid'); return; }
-      show('pinView');
-      $('pinInput').value = '';
-      if (st === 'wrong_pin') {
-        setPinMsg('الرمز غير صحيح. باقي ' + res.attempts_left + ' محاولات قبل ما يتقفل الرابط مؤقتاً.');
-      } else if (st === 'locked') {
-        var m = Math.max(1, Math.ceil((res.retry_after_seconds || 900) / 60));
-        setPinMsg('محاولات كثيرة غلط. جرّب بعد ' + m + ' دقيقة.');
-      } else {
-        setPinMsg('صار خطأ، حاول مرة ثانية.');
+      if (st === 'set_password') {
+        // الرمز صحيح وأول دخول: العميل يختار كلمة مروره قبل ما يشوف الردود
+        pendingPin = p;
+        $('setPass1').value = ''; $('setPass2').value = ''; setMsg('setMsg', '');
+        show('setView'); $('setPass1').focus();
+        return;
       }
+      showAuth();
+      setPinMsg(failText(res));
     }).catch(function () {
-      $('pinBtn').disabled = false;
+      busy(false);
       if (quiet) return;
-      show('pinView');
+      show(authView);
       setPinMsg('ما فيه اتصال بالإنترنت. حاول مرة ثانية.');
+    });
+  }
+
+  function claim() {
+    var a = $('setPass1').value, b = $('setPass2').value;
+    if (a.length < 6) { setMsg('setMsg', 'كلمة المرور لازم تكون 6 أحرف أو أكثر.'); return; }
+    if (a !== b) { setMsg('setMsg', 'كلمتي المرور مو متطابقتين.'); return; }
+    busy(true); setMsg('setMsg', '');
+    rpc('owner_view_claim', { p_token: token, p_pin: pendingPin, p_password: a }).then(function (res) {
+      busy(false);
+      var st = res && res.status;
+      if (st === 'ok') { pendingPin = null; authView = 'passView'; load(a); return; }
+      if (st === 'weak') { setMsg('setMsg', 'كلمة المرور لازم تكون 6 أحرف أو أكثر.'); return; }
+      if (st === 'invalid') { show('invalid'); return; }
+      if (st === 'already_set') { authView = 'passView'; showAuth(); setPinMsg('انحطت كلمة مرور لهذا الرابط من قبل. اكتبها هنا.'); return; }
+      authView = 'pinView'; showAuth(); setPinMsg(failText(res));
+    }).catch(function () {
+      busy(false);
+      setMsg('setMsg', 'ما فيه اتصال بالإنترنت. حاول مرة ثانية.');
     });
   }
 
@@ -297,6 +370,16 @@
     if (v !== this.value) this.value = v;
     if (v.length === 4 && !$('pinBtn').disabled) load(v);
   });
+  $('setForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!$('setBtn').disabled) claim();
+  });
+  $('passForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = $('passInput').value;
+    if (!v) { setPinMsg('اكتب كلمة المرور'); return; }
+    if (!$('passBtn').disabled) load(v);
+  });
   $('q').addEventListener('input', render);
   $('exportBtn').addEventListener('click', exportCsv);
   $('refreshBtn').addEventListener('click', function () { if (pin) load(pin, true); });
@@ -308,7 +391,20 @@
     });
   });
 
-  if (pin) load(pin); else { show('pinView'); $('pinInput').focus(); }
+  // نسأل السيرفر أول: الرابط جديد (يكتب الرمز) أو العميل حط كلمة مروره
+  function start() {
+    rpc('owner_view_state', { p_token: token }).then(function (res) {
+      var st = res && res.status;
+      if (st === 'invalid') { show('invalid'); return; }
+      authView = st === 'claimed' ? 'passView' : 'pinView';
+      if (pin) load(pin); else showAuth();
+    }).catch(function () {
+      // قاعدة بيانات قبل phase18: نفس السلوك القديم (الرمز)
+      authView = 'pinView';
+      if (pin) load(pin); else showAuth();
+    });
+  }
+  start();
 })();
 </script>
 </body>

@@ -22,6 +22,9 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
   List<Map<String, dynamic>> _responses = [];
   int _totalResponses = 0; // العدد الحقيقي الكامل (كل الردود تُقبل دائماً بدون حد)
   String? _invitationTitle; // أسماء الدعوة، لاسم ملف التصدير فقط
+  /// دعوة صممها الأدمن لعميل: ردودها للعميل على رابطه، وهنا الأعداد بس
+  /// (owner_rsvp_summary في security-fix/phase18_client_privacy.sql).
+  Map<String, dynamic>? _clientSummary;
 
   @override
   void initState() {
@@ -54,6 +57,29 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
 
       final invitationId = invitationRow['id'] as String;
 
+      // دعوة عميل؟ نعرض الأعداد بس. قاعدة بيانات قبل phase18 ما فيها
+      // الدالة، فنكمل بالطريقة القديمة.
+      Map<String, dynamic>? clientSummary;
+      try {
+        final sum = await supabase.rpc('owner_rsvp_summary', params: {
+          'p_invitation_ids': [invitationId],
+        }) as List;
+        final row = sum.isNotEmpty ? sum.first as Map<String, dynamic> : null;
+        if (row != null && row['is_client'] == true) clientSummary = row;
+      } catch (e) {
+        debugPrint('owner_rsvp_summary: $e');
+      }
+      if (clientSummary != null) {
+        if (!mounted) return;
+        setState(() {
+          _clientSummary = clientSummary;
+          _responses = [];
+          _totalResponses = (clientSummary!['responses'] as num?)?.toInt() ?? 0;
+          _loading = false;
+        });
+        return;
+      }
+
       // 🆕 نستخدم دالة تحترم حد باقة صاحب الحساب (بند 5.1/5.6) بدل
       // القراءة المباشرة - كل الردود مخزّنة دائماً بدون حد، هذي فقط
       // تتحكم بكم رد يظهر بلوحة العميل حسب باقته.
@@ -64,6 +90,7 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
       if (!mounted) return;
       final cast = rows.cast<Map<String, dynamic>>();
       setState(() {
+        _clientSummary = null;
         _invitationTitle = invitationRow['names'] as String?;
         _responses = cast;
         // لو الدالة ما ترجع عمود total_responses (نسخة أقدم بقاعدة البيانات)
@@ -148,6 +175,8 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
             ),
           ),
         )
+            : _clientSummary != null
+            ? RefreshIndicator(onRefresh: _load, child: _ClientCountsView(summary: _clientSummary!))
             : RefreshIndicator(
           onRefresh: _load,
           child: _responses.isEmpty
@@ -171,6 +200,53 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// دعوة عميل: أعداد الردود بس للدعم، والأسماء والأرقام للعميل على رابطه.
+class _ClientCountsView extends StatelessWidget {
+  final Map<String, dynamic> summary;
+  const _ClientCountsView({required this.summary});
+
+  int _n(String key) => (summary[key] as num?)?.toInt() ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final claimed = summary['client_claimed'] == true;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _SummaryRow(
+          attending: _n('attending_responses'),
+          declined: _n('declined_responses'),
+          totalGuests: _n('attending_people'),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.pinkDeep.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.lock_outline, color: AppColors.pinkDeep, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'هذي دعوة عميل، فأسماء الضيوف وأرقامهم وتهانيهم تظهر للعميل بس على رابطه. '
+                  'هنا الأعداد عشان تساعده لو احتاج.\n'
+                  '${claimed ? 'العميل اختار كلمة مرور خاصة فيه لرابط الردود.' : 'العميل ما فتح رابط الردود للحين.'}',
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textDark, fontWeight: FontWeight.w600, height: 1.6),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

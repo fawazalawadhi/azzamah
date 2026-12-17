@@ -193,8 +193,13 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       return;
     }
     final link = 'https://azzamah.com/r/${row['token']}';
-    final pin = '${row['pin']}';
-    final message = 'رابط متابعة ردود ضيوفك:\n$link\n\nالرمز: $pin';
+    // claimed: العميل اختار كلمة مرور خاصة فيه والرمز القديم وقف (phase18).
+    final claimed = row['claimed'] == true;
+    final pin = (row['pin'] as String?) ?? '';
+    final message = claimed
+        ? 'رابط متابعة ردود ضيوفك:\n$link\n\nادخل بكلمة المرور اللي اخترتها.'
+        : 'رابط متابعة ردود ضيوفك:\n$link\n\nالرمز: $pin\n\n'
+            'أول ما تفتح الرابط اكتب الرمز واختر كلمة مرور خاصة فيك. الردود وبيانات ضيوفك خاصة فيك، وفريق عزّامة ما يطّلع عليها.';
 
     showDialog(
       context: context,
@@ -204,9 +209,11 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'أرسل الرابط والرمز لصاحب المناسبة. يفتح الرابط ويكتب الرمز ويشوف الردود أول بأول ويحمّلها كملف Excel، بدون ما يسجّل حساب.',
-              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+            Text(
+              claimed
+                  ? 'العميل اختار كلمة مرور خاصة فيه، والرمز القديم وقف. الردود تظهر له بس على هذا الرابط.'
+                  : 'أرسل الرابط والرمز لصاحب المناسبة. أول ما يفتح الرابط يكتب الرمز ويختار كلمة مرور خاصة فيه، وبعدها يشوف الردود أول بأول ويحمّلها كملف Excel، بدون ما يسجّل حساب.',
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
             const SizedBox(height: 16),
             const Text('الرابط:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -218,16 +225,18 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ الرابط')));
               },
             ),
-            const SizedBox(height: 12),
-            const Text('الرمز:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 4),
-            _CopyRow(
-              value: pin,
-              onCopy: () {
-                Clipboard.setData(ClipboardData(text: pin));
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ الرمز')));
-              },
-            ),
+            if (!claimed && pin.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text('الرمز:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const SizedBox(height: 4),
+              _CopyRow(
+                value: pin,
+                onCopy: () {
+                  Clipboard.setData(ClipboardData(text: pin));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ الرمز')));
+                },
+              ),
+            ],
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
@@ -249,7 +258,9 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                 context: ctx,
                 builder: (c) => AlertDialog(
                   title: const Text('تغيير الرابط والرمز؟'),
-                  content: const Text('الرابط القديم بيوقف يشتغل، ولازم ترسل الجديد للعميل.'),
+                  content: Text(claimed
+                      ? 'الرابط الحالي وكلمة مرور العميل بيوقفون، ولازم ترسل له الرابط والرمز الجديدين.'
+                      : 'الرابط القديم بيوقف يشتغل، ولازم ترسل الجديد للعميل.'),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
                     FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('غيّرهم')),
