@@ -66,6 +66,13 @@ create trigger trg_e_pdf_by_plan
 commit;
 
 -- ---------------------------------------------------------------------
+-- اختياري: دعوات حساب الأدمن القديمة انحفظت على المجانية، فصفحتها طالعة
+-- بدون PDF وبدون أشكال الأقسام. هذا يرفعها لباقة البوابة (احذف -- من أول
+-- السطرين وشغّلهم)، وبعدها افتح كل دعوة منها بالتطبيق واضغط نشر عشان
+-- تنعاد صفحتها:
+-- update public.invitations set plan_tier = 'professional'
+--  where coalesce(plan_tier, 'free') = 'free' and owner_user_id in (select id from public.profiles where role = 'admin');
+-- ---------------------------------------------------------------------
 -- للتأكد بعد التشغيل:
 -- select tier, allow_pdf from public.plan_limits order by tier;
 -- للتراجع:
