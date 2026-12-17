@@ -23,6 +23,7 @@ const draftJson = {
   revealVideoPath: 'https://media.azzamah.com/videos/v.mp4'
 };
 let savedDraft = null;
+let failPatch = null, readMissing = false;
 
 function res(status, body, isText) {
   const text = isText ? body : JSON.stringify(body);
@@ -64,6 +65,7 @@ function mockFetch(url, opts = {}) {
     return res(201, [{ id: 'inv-1', slug: b.slug, reference_code: 'AZ-1234', plan_tier: 'free', payment_status: 'pending', requested_plan_tier: b.requested_plan_tier }]);
   }
   if (url.includes('/rest/v1/invitations?select=') && url.includes('id=eq.inv-1')) {
+    if (readMissing) return res(200, []);
     return res(200, [{ id: 'inv-1', slug: savedDraft.slug, reference_code: 'AZ-1234',
       plan_tier: opened ? 'plus' : 'free', payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft }]);
   }
@@ -80,6 +82,7 @@ function mockFetch(url, opts = {}) {
   }
   if (url.includes('/rest/v1/plan_limits')) return res(200, [{ tier: 'plus', max_rsvp: 300, max_guests: 300, max_qr_tickets: 0, allow_video: true, allow_slideshow: true, allow_music: true, allow_live_countdown: true }]);
   if (url.includes('/storage/v1/object/invitations-html/')) return res(200, { Key: 'ok' });
+  if (url.includes('/rest/v1/invitations?id=eq.inv-1') && method === 'PATCH' && failPatch) return res(403, failPatch);
   if (url.includes('/rest/v1/invitations?id=eq.inv-1') && method === 'PATCH') { savedDraft = JSON.parse(opts.body).draft_json || savedDraft; return res(204, '', true); }
   return res(404, { message: 'unmocked ' + url });
 }
@@ -213,6 +216,24 @@ async function until(fn, ms = 8000) {
 
   check('web never publishes guest page', !calls.some(c=>c.url.includes('/storage/v1/object/invitations-html/')));
   check('plus keeps PDF setting', insBody.draft_json.showPdfButton !== false);
+  // حفظ مرة ثانية: السيرفر يرفض -> سببه يظهر بدل الرسالة العامة
+  w.history.pushState({ s: 'details' }, '', '#details');
+  w.dispatchEvent(new w.PopStateEvent('popstate', { state: { s: 'details' } }));
+  await until(() => onScreen() === 'details', 3000);
+  failPatch = { code: '42501', message: 'تعديل slug غير مسموح' };
+  click($('publishBtn'));
+  await until(() => !$('formError').hidden && $('formError').textContent.includes('رد السيرفر'), 3000);
+  check('server reason shown on save failure', $('formError').textContent.includes('تعديل slug غير مسموح') && $('formError').textContent.includes('42501'), $('formError').textContent);
+  failPatch = null;
+  // الدعوة المحفوظة انحذفت: تنحفظ كدعوة جديدة وتكمل للدفع
+  readMissing = true;
+  const insBefore = calls.filter((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations')).length;
+  click($('publishBtn'));
+  await until(() => onScreen() === 'pay', 4000);
+  check('deleted invitation is saved again as new', onScreen() === 'pay' &&
+    calls.filter((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations')).length === insBefore + 1);
+  readMissing = false;
+
   opened = true; savedDraft.isPublished = true; // نشرها من التطبيق
   // ردود الضيوف من «دعواتي»
   click($('mineBtn'));
