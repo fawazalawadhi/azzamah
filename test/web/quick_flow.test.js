@@ -236,7 +236,10 @@ async function until(fn, ms = 8000) {
 
   opened = true; savedDraft.isPublished = true; // نشرها من التطبيق
   // ردود الضيوف من «دعواتي»
-  click($('mineBtn'));
+  check('no my-invitations button in the header or pay screen', !w.document.getElementById('mineBtn') && !w.document.querySelector('[data-screen="pay"] [data-go="mine"]'));
+  // القائمة لسه توصل من رابط «تسجيل الدخول» بالصفحة الرئيسية (/q/#mine)
+  w.history.pushState({ s: 'mine' }, '', '#mine');
+  w.dispatchEvent(new w.PopStateEvent('popstate', { state: { s: 'mine' } }));
   await until(() => w.document.querySelector('#mineList [data-replies]'), 3000);
   check('live invitation has a replies button', !!w.document.querySelector('#mineList [data-replies="inv-1"]'));
   click(w.document.querySelector('#mineList [data-replies="inv-1"]'));

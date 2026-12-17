@@ -238,7 +238,6 @@
     var inn = !!(session && session.access_token);
     $('loginBtn').hidden = inn;
     $('logoutBtn').hidden = !inn;
-    $('mineBtn').hidden = !inn;
   }
 
   // ---------------------------------------------------------------- الشبكة
@@ -1090,7 +1089,6 @@
       if (!state.templateId && state.draft) state.templateId = state.draft.baseTemplateId || 'saved';
       show('details');
     });
-    $('mineBtn').addEventListener('click', function () { show('mine'); });
     $('mineList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-replies]'); if (b) openReplies(b.getAttribute('data-replies'));
     });
