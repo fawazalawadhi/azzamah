@@ -1,6 +1,6 @@
 // تجربة كاملة لصفحة الدعوة السريعة (public/q) داخل jsdom، مع سيرفر وهمي:
 // الأسئلة ← الباقة ← القالب ← البيانات والمعاينة المختومة ← الدخول ←
-// الحفظ بانتظار الدفع ← فتح الأدمن ← رفع صفحة الضيوف.
+// الحفظ والرقم المرجعي (النشر من التطبيق) ← «دعواتي» وردود الضيوف.
 //
 // التشغيل من جذر المشروع (بعد tool/build_web_generator.sh):
 //   npm install --no-save jsdom@24 && node test/web/quick_flow.test.js
@@ -155,8 +155,8 @@ async function until(fn, ms = 8000) {
 
   click(w.document.querySelector('[data-screen="plan"] [data-go="templates"]'));
   await until(() => w.document.querySelectorAll('.tcard[data-id]').length > 0);
-  check('templates filtered to wedding', w.document.querySelectorAll('.tcard[data-id]').length === 2);
-  check('locked template badge', !!w.document.querySelector('.tcard[data-id="tpl-2"] .lock'));
+  check('templates filtered to wedding', w.document.querySelectorAll('.tcard[data-id]').length === 1);
+  check('above-plan template hidden, with change-plan link', !w.document.querySelector('.tcard[data-id="tpl-2"]') && !!w.document.querySelector('#tplGrid [data-go="plan"]'));
   click(w.document.querySelector('.tcard[data-id="' + TPL_ID + '"]'));
   await until(() => onScreen() === 'details');
   check('details screen', onScreen() === 'details');
@@ -211,24 +211,11 @@ async function until(fn, ms = 8000) {
   check('saved draft has date', insBody.draft_json.eventDate === '2027-02-12T21:30:00.000');
   check('nothing uploaded to guest pages yet', !calls.some((c) => c.url.includes('invitations-html')));
 
-  click($('checkNow'));
-  await sleep(200);
-  check('still waiting', onScreen() === 'pay');
-
-  opened = true;
-  click($('checkNow'));
-  await until(() => onScreen() === 'done', 15000);
-  check('done after admin opens', onScreen() === 'done');
-  const up = calls.find((c) => c.url.includes('/storage/v1/object/invitations-html/'));
-  const pageText = up && up.body ? await new Promise((ok) => { const fr = new w.FileReader(); fr.onload = () => ok(fr.result); fr.readAsText(up.body); }) : '';
-  check('guest page uploaded', !!up && up.headers['x-upsert'] === 'true');
-  check('guest page has names and no stamp', pageText.includes('سالم وريم') && !pageText.includes('معاينة من موقع عزامة'));
-  check('guest page has mark', pageText.includes('عزّامة') || pageText.includes('عزامة'));
-  check('guest link', $('guestLink').href.startsWith('https://invite.azzamah.com/'));
-  check('draft marked published', savedDraft.isPublished === true);
-
+  check('web never publishes guest page', !calls.some(c=>c.url.includes('/storage/v1/object/invitations-html/')));
+  check('plus keeps PDF setting', insBody.draft_json.showPdfButton !== false);
+  opened = true; savedDraft.isPublished = true; // نشرها من التطبيق
   // ردود الضيوف من «دعواتي»
-  click(w.document.querySelector('[data-screen="done"] [data-go="mine"]'));
+  click($('mineBtn'));
   await until(() => w.document.querySelector('#mineList [data-replies]'), 3000);
   check('live invitation has a replies button', !!w.document.querySelector('#mineList [data-replies="inv-1"]'));
   click(w.document.querySelector('#mineList [data-replies="inv-1"]'));
