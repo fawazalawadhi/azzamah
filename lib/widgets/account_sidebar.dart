@@ -135,12 +135,22 @@ class _AccountSidebarState extends State<AccountSidebar> {
           guestsTotal += ((row['allowed_count'] as num?) ?? 0).toInt();
         }
 
-        final rsvpRows = await supabase
-            .from('rsvp_responses')
-            .select('id')
-            .inFilter('invitation_id', invitationIds);
-
-        rsvpTotal = (rsvpRows as List).length;
+        // الأعداد من الدالة (تشمل دعوات العملاء بدون أسماء، phase18)، ولو
+        // القاعدة أقدم نعدّ الصفوف مثل قبل.
+        try {
+          final sums = await supabase.rpc('owner_rsvp_summary', params: {
+            'p_invitation_ids': invitationIds,
+          }) as List;
+          for (final row in sums) {
+            rsvpTotal += ((row['responses'] as num?) ?? 0).toInt();
+          }
+        } catch (_) {
+          final rsvpRows = await supabase
+              .from('rsvp_responses')
+              .select('id')
+              .inFilter('invitation_id', invitationIds);
+          rsvpTotal = (rsvpRows as List).length;
+        }
       }
 
       if (!mounted) return;
