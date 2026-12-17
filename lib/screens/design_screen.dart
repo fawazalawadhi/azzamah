@@ -19,7 +19,7 @@ import '../models/overlay_element.dart';
 import '../models/plan_limits.dart';
 import '../models/program_item.dart';
 import '../models/section_styles.dart';
-import '../models/template_model.dart' show kPlanTierOrder, planTierLabel;
+import '../models/template_model.dart' show kPaidPlanTiers, planTierLabel;
 import '../models/theme_preset.dart';
 import '../providers/auth_provider.dart';
 import '../services/pending_upload_cache.dart';
@@ -297,7 +297,8 @@ class _DesignScreenState extends State<DesignScreen> {
     final nameController = TextEditingController();
     bool isPublic = false;
     EventCategory category = design.draft.category;
-    String requiredPlan = 'free';
+    // القالب العام يحتاج باقة مدفوعة (ما فيه باقة مجانية)، نفس قائمة القوالب بالأدمن.
+    String requiredPlan = 'standard';
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -335,13 +336,10 @@ class _DesignScreenState extends State<DesignScreen> {
                   // "الأساسية"/"بلس"/"برو"، مو "قياسية"/"احترافية"). عميل
                   // بباقة "بلس" كان يشوف قوالب مقفلة عليه رغم دفعه فعلاً
                   // (راجع planTierRank بtemplate_model.dart).
-                  items: kPlanTierOrder
-                      .map((tier) => DropdownMenuItem(
-                            value: tier,
-                            child: Text(tier == 'free' ? '${planTierLabel(tier)} (متاح للجميع)' : '${planTierLabel(tier)} فأعلى'),
-                          ))
+                  items: kPaidPlanTiers
+                      .map((tier) => DropdownMenuItem(value: tier, child: Text('${planTierLabel(tier)} فأعلى')))
                       .toList(),
-                  onChanged: (v) => setState(() => requiredPlan = v ?? 'free'),
+                  onChanged: (v) => setState(() => requiredPlan = v ?? 'standard'),
                 ),
               ],
             ],
@@ -374,7 +372,7 @@ class _DesignScreenState extends State<DesignScreen> {
           userId: userId,
           isPublicTemplate: result['public'] as bool,
           category: result['category'] as EventCategory,
-          requiredPlan: result['requiredPlan'] as String? ?? 'free',
+          requiredPlan: result['requiredPlan'] as String? ?? 'standard',
         );
         messenger.hideCurrentSnackBar();
         if (context.mounted) {
@@ -384,7 +382,12 @@ class _DesignScreenState extends State<DesignScreen> {
         messenger.hideCurrentSnackBar();
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(StorageService.userMessage(e) ?? 'تعذّر حفظ القالب. قد تكون وصلت للحد الأقصى (3 قوالب) أو حدثت مشكلة اتصال.')),
+            // السبب الفعلي من السيرفر بدل رسالة عامة كانت تخبّي أخطاء مثل
+            // قيد الباقة (templates_required_plan_check).
+            SnackBar(
+              content: Text(StorageService.userMessage(e) ?? 'تعذّر حفظ القالب. ${ServerError.reason(e)}'),
+              duration: const Duration(seconds: 8),
+            ),
           );
         }
       }

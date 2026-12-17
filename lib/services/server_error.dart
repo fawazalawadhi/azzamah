@@ -50,6 +50,10 @@ class ServerError {
     if (isSessionExpired(e)) return 'انتهت جلسة الدخول. سجّل خروج وادخل مرة ثانية.';
     if (_isNetwork(e)) return 'ما فيه اتصال بالسيرفر. تحقق من النت وحاول مرة ثانية.';
     final raw = _text(e).replaceAll(RegExp(r'\s+'), ' ').trim();
+    // قيد قديم بقاعدة البيانات ما يعرف كل الباقات (يصلّحه ملف phase16).
+    if (raw.contains('templates_required_plan_check')) {
+      return 'قاعدة البيانات ما تقبل هالباقة للقوالب. شغّل ملف phase16_templates_plan_check.sql في Supabase.';
+    }
     final short = raw.length > 140 ? '${raw.substring(0, 140)}…' : raw;
     return 'السبب من السيرفر: $short';
   }
