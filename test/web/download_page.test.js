@@ -38,6 +38,7 @@ function boot(ua, apk) {
   const i = boot('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148', true);
   await sleep(50);
   check('iphone detected', i.document.documentElement.classList.contains('is-ios'));
+  check('no «دعواتي» link on the download page', !page.includes('/q/#mine') && !page.includes('دعواتي'));
 
   const m = boot('Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile', false);
   await sleep(50);
