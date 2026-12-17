@@ -197,8 +197,8 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     final claimed = row['claimed'] == true;
     final pin = (row['pin'] as String?) ?? '';
     final message = claimed
-        ? 'رابط متابعة ردود ضيوفك:\n$link\n\nادخل بكلمة المرور اللي اخترتها.'
-        : 'رابط متابعة ردود ضيوفك:\n$link\n\nالرمز: $pin\n\n'
+        ? 'رابط ردود ضيوفك وقائمة ضيوفك:\n$link\n\nادخل بكلمة المرور اللي اخترتها.'
+        : 'رابط ردود ضيوفك وقائمة ضيوفك:\n$link\n\nالرمز: $pin\n\n'
             'أول ما تفتح الرابط اكتب الرمز واختر كلمة مرور خاصة فيك. الردود وبيانات ضيوفك خاصة فيك، وفريق عزّامة ما يطّلع عليها.';
 
     showDialog(

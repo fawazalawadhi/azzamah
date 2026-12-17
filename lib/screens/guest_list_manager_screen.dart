@@ -35,6 +35,11 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
   // معبّأة به مباشرة من حوار الترقية الموحّد (plan_lock_widget.dart).
   String? _referenceCode;
   String? _invitationTitle; // أسماء الدعوة، لاسم ملف التصدير فقط
+  /// أعداد القائمة من owner_guest_summary (phase19). لو with_client = true
+  /// القائمة صارت عند العميل على رابطه، وهنا الأعداد بس.
+  Map<String, dynamic>? _summary;
+  bool get _withClient => _summary?['with_client'] == true;
+  bool get _isClient => _summary?['is_client'] == true;
 
   @override
   void initState() {
@@ -44,6 +49,26 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
+    // دعوة عميل استلم رابطه؟ نعرض الأعداد بس. قاعدة قبل phase19 ما فيها
+    // الدالة، فنكمل بالطريقة القديمة.
+    Map<String, dynamic>? summary;
+    try {
+      final sum = await supabase.rpc('owner_guest_summary', params: {
+        'p_invitation_ids': [widget.invitationId],
+      }) as List;
+      if (sum.isNotEmpty) summary = sum.first as Map<String, dynamic>;
+    } catch (e) {
+      debugPrint('owner_guest_summary: $e');
+    }
+    if (summary?['with_client'] == true) {
+      if (!mounted) return;
+      setState(() {
+        _summary = summary;
+        _guests = [];
+        _loading = false;
+      });
+      return;
+    }
     try {
       final rows = await supabase
           .from('invitation_guests')
@@ -73,6 +98,7 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
 
       if (!mounted) return;
       setState(() {
+        _summary = summary;
         _guests = (rows as List).cast<Map<String, dynamic>>();
         _planTier = tier;
         _planLimits = limits;
@@ -259,7 +285,7 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: _withClient ? null : FloatingActionButton.extended(
         onPressed: _addGuestDialog,
         icon: const Icon(Icons.person_add_alt_1),
         label: const Text('إضافة ضيف'),
@@ -270,8 +296,11 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
             ? const Center(child: CircularProgressIndicator())
             : _error != null
                 ? Center(child: Text(_error!))
+                : _withClient
+                ? _ClientGuestCounts(summary: _summary!)
                 : Column(
                     children: [
+                      if (_isClient) const _HandoverNotice(),
                       if (_planLimits?.guestListCap != null) _QrQuotaBanner(planLimits: _planLimits!, used: _guests.length),
                       if (_guests.isEmpty)
                         const Expanded(
@@ -297,6 +326,97 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
                     ],
                   ),
       ),
+    );
+  }
+}
+
+/// دعوة عميل قبل ما يستلم رابطه: القائمة تنتقل له بعد ما يختار كلمة مروره.
+class _HandoverNotice extends StatelessWidget {
+  const _HandoverNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.pinkDeep.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, color: AppColors.pinkDeep, size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'هذي دعوة عميل. تقدر تضيف الضيوف اللي يعطيك إياهم الحين، وأول ما يفتح العميل رابط الردود ويختار كلمة مروره، القائمة تنتقل له وتشوف أنت الأعداد بس.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textDark, fontWeight: FontWeight.w600, height: 1.6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// القائمة عند العميل: أعداد بس، بدون أسماء.
+class _ClientGuestCounts extends StatelessWidget {
+  final Map<String, dynamic> summary;
+  const _ClientGuestCounts({required this.summary});
+
+  int _n(String key) => (summary[key] as num?)?.toInt() ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(String label, int value) => Expanded(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+              child: Column(
+                children: [
+                  Text('$value', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.pinkDeep)),
+                  const SizedBox(height: 4),
+                  Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                ],
+              ),
+            ),
+          ),
+        );
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(children: [
+          card('ضيف بالقائمة', _n('guests')),
+          const SizedBox(width: 10),
+          card('شخص مسموح', _n('allowed_people')),
+          const SizedBox(width: 10),
+          card('دخلوا', _n('checked_in')),
+        ]),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.pinkDeep.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.lock_outline, color: AppColors.pinkDeep, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'العميل استلم رابطه، فقائمة الضيوف صارت عنده: يضيف ويحذف ويرسل التذاكر من رابط الردود. هنا الأعداد بس عشان تساعده لو احتاج.',
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textDark, fontWeight: FontWeight.w600, height: 1.6),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

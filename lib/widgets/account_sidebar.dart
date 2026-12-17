@@ -126,13 +126,23 @@ class _AccountSidebarState extends State<AccountSidebar> {
       int rsvpTotal = 0;
 
       if (invitationIds.isNotEmpty) {
-        final guestRows = await supabase
-            .from('invitation_guests')
-            .select('allowed_count')
-            .inFilter('invitation_id', invitationIds);
-
-        for (final row in (guestRows as List)) {
-          guestsTotal += ((row['allowed_count'] as num?) ?? 0).toInt();
+        // الأعداد من الدالة (تشمل قوائم العملاء بدون أسماء، phase19)، ولو
+        // القاعدة أقدم نجمع من الجدول مثل قبل.
+        try {
+          final sums = await supabase.rpc('owner_guest_summary', params: {
+            'p_invitation_ids': invitationIds,
+          }) as List;
+          for (final row in sums) {
+            guestsTotal += ((row['allowed_people'] as num?) ?? 0).toInt();
+          }
+        } catch (_) {
+          final guestRows = await supabase
+              .from('invitation_guests')
+              .select('allowed_count')
+              .inFilter('invitation_id', invitationIds);
+          for (final row in (guestRows as List)) {
+            guestsTotal += ((row['allowed_count'] as num?) ?? 0).toInt();
+          }
         }
 
         // الأعداد من الدالة (تشمل دعوات العملاء بدون أسماء، phase18)، ولو

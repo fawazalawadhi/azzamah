@@ -8,11 +8,14 @@ void main() {
   final html = File('public/r/index.html').readAsStringSync();
 
   test('owner page has the password and privacy screens', () {
-    for (final id in ['setView', 'passView', 'dataView', 'pinView']) {
+    for (final id in ['setView', 'passView', 'dataView', 'pinView', 'guestsPanel', 'addForm']) {
       expect(html.contains('id="$id"'), isTrue, reason: id);
     }
     expect(html.contains('owner_view_state'), isTrue);
     expect(html.contains('owner_view_claim'), isTrue);
+    expect(html.contains('owner_guests_view'), isTrue);
+    expect(html.contains('owner_guest_add'), isTrue);
+    expect(html.contains('owner_guest_remove'), isTrue);
     // الصياغة صادقة: "ما يطّلع عليها" مو "ما يقدر"
     expect(html.contains('فريق عزّامة ما يطّلع عليها'), isTrue);
     expect(html.contains('ما يقدر'), isFalse);
