@@ -23,6 +23,7 @@ import '../models/template_model.dart' show kPlanTierOrder, planTierLabel;
 import '../models/theme_preset.dart';
 import '../providers/auth_provider.dart';
 import '../services/pending_upload_cache.dart';
+import '../services/server_error.dart';
 import '../services/storage_service.dart';
 import '../providers/design_provider.dart';
 import '../widgets/shimmer_gold_button.dart';
@@ -406,7 +407,9 @@ class _DesignScreenState extends State<DesignScreen> {
     final isAdmin = context.read<AuthProvider>().isAdmin;
     messenger.showSnackBar(const SnackBar(content: Text('جاري الحفظ...'), duration: Duration(seconds: 60)));
     try {
-      final result = await design.publish(ownerUserId: userId, asAdmin: isAdmin);
+      final result = await ServerError.withFreshSession(
+        () => design.publish(ownerUserId: userId, asAdmin: isAdmin),
+      );
       slug = result.slug;
       awaitingPayment = result.awaitingPayment;
       messenger.hideCurrentSnackBar();
@@ -441,7 +444,8 @@ class _DesignScreenState extends State<DesignScreen> {
       }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(StorageService.userMessage(e) ?? 'تعذّر نشر الدعوة، تحقق من الاتصال وحاول مرة أخرى'),
+          content: Text(StorageService.userMessage(e) ?? 'تعذّر نشر الدعوة. ${ServerError.reason(e)}'),
+          duration: const Duration(seconds: 8),
         ));
       }
       return;
@@ -1586,11 +1590,13 @@ class _ControlsPanel extends StatelessWidget {
         children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            value: draft.showPdfButton,
+            // مطفي بالشكل لو الباقة ما تسمح، حتى لو القالب جاي مفعّله: صفحة
+            // الضيف ما تعرضه أصلاً بهالحالة.
+            value: draft.showPdfButton && design.planLimits.allowPdf,
             onChanged: design.planLimits.allowPdf ? design.setShowPdfButton : (_) => _showPlanLockDialog(context, design, body: 'تحميل/طباعة PDF غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
-            title: const Text('إظهار زر "تحميل/طباعة PDF" فوق الدعوة'),
+            title: const Text('إظهار زر "PDF" بشريط الأزرار تحت الدعوة'),
             subtitle: Text(
-              design.planLimits.allowPdf ? 'يظهر لك وللضيف على حد سواء' : 'غير متاح بباقتك الحالية - اضغط لمعرفة التفاصيل',
+              design.planLimits.allowPdf ? 'الضيف يحفظ الدعوة PDF من متصفح جواله (Chrome أو Safari)' : 'غير متاح بباقتك الحالية - اضغط لمعرفة التفاصيل',
               style: TextStyle(fontSize: 12, color: design.planLimits.allowPdf ? null : AppColors.pinkDeep),
             ),
           ),

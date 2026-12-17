@@ -32,7 +32,7 @@
       <li data-step="plan"><span class="n">2</span><span class="t">الباقة</span></li>
       <li data-step="templates"><span class="n">3</span><span class="t">القالب</span></li>
       <li data-step="details"><span class="n">4</span><span class="t">البيانات</span></li>
-      <li data-step="pay"><span class="n">5</span><span class="t">الدفع والنشر</span></li>
+      <li data-step="pay"><span class="n">5</span><span class="t">الدفع ثم التطبيق</span></li>
     </ol>
     <div class="acct">
       <button type="button" class="chip-btn" id="mineBtn" hidden>دعواتي</button>
@@ -52,7 +52,7 @@
     </svg>
     <div class="wrap intro-grid">
       <div class="intro-copy">
-        <span class="eyebrow">بدون تحميل تطبيق</span>
+        <span class="eyebrow">ابدأ من الموقع</span>
         <h1>دعوتك الإلكترونية<br><em>جاهزة من الموقع</em></h1>
         <p>جاوب على أربعة أسئلة، اختر قالبك، اكتب الأسماء والموعد، وشوف دعوتك كاملة قبل ما تدفع.</p>
         <div class="intro-actions">
@@ -60,8 +60,8 @@
           <button type="button" class="btn ghost big" id="resumeBtn" hidden>كمّل من حيث وقفت</button>
         </div>
         <ul class="intro-points">
-          <li><span class="dot"></span>المعاينة ببلاش، والدفع بس لما تبي تنشر</li>
-          <li><span class="dot"></span>تدفع بالتحويل وترسل الرقم المرجعي على واتساب</li>
+          <li><span class="dot"></span>المعاينة ببلاش، والدفع بس لما تحفظ دعوتك</li>
+          <li><span class="dot"></span>تدفع بالتحويل وترسل الإيصال على واتساب، وتكمّل في التطبيق</li>
           <li><span class="dot"></span>نفس جودة دعوات التطبيق بالضبط</li>
         </ul>
       </div>
@@ -247,8 +247,8 @@
 
         <div class="publish-box">
           <div class="publish-plan" id="publishPlan"></div>
-          <button type="button" class="btn gold big" id="publishBtn">انشر الدعوة</button>
-          <p class="publish-hint">نطلب تسجيل الدخول هنا فقط. بعدها ترسل الرقم المرجعي على واتساب وتنفتح دعوتك بعد تأكيد الدفع.</p>
+          <button type="button" class="btn gold big" id="publishBtn">احفظ الدعوة وكمّل للدفع</button>
+          <p class="publish-hint">نطلب تسجيل الدخول هنا بنفس حسابك في التطبيق. بعدها تدفع وترسل الإيصال على واتساب، وتنشر دعوتك من التطبيق.</p>
         </div>
         <div class="q-nav">
           <button type="button" class="btn ghost" data-go="templates">تغيير القالب</button>
@@ -265,19 +265,22 @@
               <div class="pv-loading" id="pvLoading"><span class="spinner"></span>نجهّز المعاينة...</div>
             </div>
           </div>
-          <p class="preview-cap">هذي معاينة فقط. ما تنفتح للضيوف إلا بعد النشر وتأكيد الدفع.</p>
+          <p class="preview-cap">هذي معاينة فقط. تنشرها من التطبيق بعد تأكيد الدفع.</p>
         </div>
       </aside>
     </div>
   </section>
 
-  <!-- ================= الدفع ================= -->
+  <!-- ================= الدفع ثم التطبيق ================= -->
+  <!-- رحلة الويب تخلص هنا: الدعوة محفوظة في «دعواتي» برقم مرجعي، العميل
+       يدفع ويرسل الإيصال على واتساب، وبعدها ينتقل للتطبيق (النشر والرابط
+       والردود هناك). الموقع ما ينشر الدعوة ولا يطلع رابط للضيوف. -->
   <section class="screen" data-screen="pay" data-step="pay">
     <div class="wrap pay">
       <div class="pay-card">
-        <span class="eyebrow dark">انحفظت دعوتك</span>
-        <h2>باقي خطوة الدفع</h2>
-        <p>حوّل قيمة الباقة، ثم أرسل لنا الرقم المرجعي على واتساب ونرسل لك طرق الدفع ونأكد التحويل. أول ما نأكد، تنفتح دعوتك هنا تلقائياً.</p>
+        <span class="eyebrow dark">انحفظت دعوتك في «دعواتي»</span>
+        <h2>ادفع وأرسل لنا الإيصال</h2>
+        <p>حوّل قيمة الباقة، وأرسل الإيصال مع الرقم المرجعي على واتساب.</p>
         <div class="ref">
           <span class="ref-label">الرقم المرجعي</span>
           <strong class="ref-code" id="refCode" dir="ltr">—</strong>
@@ -286,35 +289,19 @@
         <div class="pay-sum" id="paySum"></div>
         <a class="btn whatsapp big" id="waPay" target="_blank" rel="noopener">
           <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.4.7 4.6 1.9 6.5L4 29l7.7-1.9c1.3.6 2.8.9 4.3.9 6.6 0 12-5.4 12-12S22.6 3 16 3Zm0 21.8c-2 0-3.9-.6-5.4-1.5l-.4-.2-4.6 1.1 1.1-4.5-.2-.4A9.7 9.7 0 0 1 5.3 15C5.3 9.1 10.1 4.3 16 4.3S26.8 9.1 26.8 15 21.9 24.8 16 24.8Z"/></svg>
-          أرسل الرقم المرجعي على واتساب
+          أرسل الإيصال والرقم المرجعي على واتساب
         </a>
-        <div class="wait" id="waitBox">
-          <span class="pulse"></span>
-          <span id="waitText">بانتظار تأكيد الدفع... الصفحة تتحدّث لحالها.</span>
+        <div class="app-next">
+          <b>بعد ما تدفع وترسل الإيصال، انتقل للتطبيق لمعلومات دعوتك</b>
+          <p>في تطبيق عزّامة تنشر دعوتك وتاخذ رابطها وتتابع ردود ضيوفك. سجّل دخولك بنفس الحساب وتلقى دعوتك في «دعواتي».</p>
+          <div class="pay-actions">
+            <a class="btn primary" id="openApp" href="/download/" hidden>افتح في التطبيق</a>
+            <a class="btn gold" id="getApp" href="/download/">حمّل التطبيق</a>
+          </div>
         </div>
         <div class="pay-actions">
           <button type="button" class="btn ghost" id="editAgain">رجوع للتعديل</button>
-          <button type="button" class="btn ghost" id="checkNow">تحقق الحين</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= تم ================= -->
-  <section class="screen done" data-screen="done" data-step="pay">
-    <div class="wrap pay">
-      <div class="pay-card done-card">
-        <div class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-        <h2>دعوتك منشورة</h2>
-        <p>شارك الرابط مع ضيوفك. تلقى دعوتك وحالتها في «دعواتي».</p>
-        <div class="ref">
-          <a class="ref-code link" id="guestLink" target="_blank" rel="noopener" dir="ltr">—</a>
-          <button type="button" class="chip-btn" id="copyLink">نسخ</button>
-        </div>
-        <div class="pay-actions">
-          <a class="btn whatsapp" id="shareWa" target="_blank" rel="noopener">شارك على واتساب</a>
           <button type="button" class="btn ghost" data-go="mine">دعواتي</button>
-          <button type="button" class="btn ghost" id="newInvite">دعوة جديدة</button>
         </div>
       </div>
     </div>

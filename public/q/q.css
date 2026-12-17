@@ -363,6 +363,9 @@ body.flow .acct { margin-inline-start: 0; }
 .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 0 rgba(242,195,91,.7); animation: pulse 1.8s infinite; }
 @keyframes pulse { 70% { box-shadow: 0 0 0 14px rgba(242,195,91,0); } 100% { box-shadow: 0 0 0 0 rgba(242,195,91,0); } }
 .pay-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.app-next { display: flex; flex-direction: column; gap: 10px; padding: 20px 22px; border-radius: 20px; border: 1.5px dashed rgba(142,42,107,.35); }
+.app-next b { font-size: 17px; color: var(--mulberry-deep); line-height: 1.6; }
+.app-next p { margin: 0; color: var(--ink-soft); font-size: 15px; }
 .done-card { text-align: center; align-items: center; }
 .seal { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 30% 25%, var(--gold-soft), var(--gold)); box-shadow: 0 20px 40px -16px rgba(242,195,91,.9); animation: pop .6s var(--ease) both; }
 .seal svg { width: 44px; height: 44px; fill: none; stroke: var(--night); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }

@@ -263,6 +263,22 @@ class TemplateProvider extends ChangeNotifier {
     }
   }
 
+  /// يغيّر نوع المناسبة للقالب (زفاف، خطوبة...) من لوحة الأدمن.
+  Future<void> setCategory(String id, EventCategory category) async {
+    final index = _templates.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+    final previous = _templates[index];
+    _templates[index] = previous.copyWith(category: category);
+    notifyListeners();
+    try {
+      await supabase.from('templates').update({'category': category.name}).eq('id', id);
+    } catch (e) {
+      _templates[index] = previous;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   /// يُعيد توليد صفحة المعاينة HTML لكل القوالب العامة (يشمل القوالب التي
   /// حُفظت قبل إضافة نظام المعاينة الدائمة ولا تملك صفحة أصلاً). يُستخدم
   /// من لوحة الأدمن كعملية دفعة واحدة، ويرجع عدد الناجح والفاشل.

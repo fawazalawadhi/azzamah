@@ -56,7 +56,22 @@ class DesignProvider extends ChangeNotifier {
   /// لحد ما الأدمن يأكد الدفع.
   bool awaitingPayment = false;
 
-  String get _newInvitationTier => partnerPlanTier ?? requestedPlanTier;
+  /// حساب الأدمن: يصمم بكل المميزات (أعلى باقة)، ودعوته تنفتح بنفس الباقة
+  /// وقت النشر (راجع publish). يُمرَّر من AuthProvider عبر main.dart.
+  bool isAdmin = false;
+
+  String get _newInvitationTier =>
+      isAdmin ? 'professional' : (partnerPlanTier ?? requestedPlanTier);
+
+  /// يُستدعى من main.dart مع updatePartnerPlanTier.
+  void updateAdmin(bool value) {
+    if (value == isAdmin) return;
+    isAdmin = value;
+    if (editingInvitationId == null && viewingInvitationId == null) {
+      planTier = _newInvitationTier;
+      loadPlanLimits();
+    }
+  }
 
   /// يُستدعى من main.dart كل ما تغيّرت حالة الحساب. لو المستخدم فاتح
   /// تصميم جديد (ما نُشر بعد) نحدّث باقته وحدودها فوراً.
@@ -901,11 +916,21 @@ class DesignProvider extends ChangeNotifier {
     // السيرفر هو اللي يحدد باقة الدعوة (باقة الشريك، أو اللي يحددها الأدمن)،
     // فنعتمد قيمته قبل توليد صفحة الضيف عشان تطلع بحدود الباقة الصحيحة.
     awaitingPayment = false;
-    final serverTier = inserted['plan_tier'] as String?;
+    var serverTier = inserted['plan_tier'] as String?;
+    // السيرفر يحط دعوة الأدمن الجديدة على المجانية (trigger الحماية)، فكانت
+    // صفحتها تنرفع بحدود المجانية وتختفي منها مميزات مثل زر PDF وأشكال
+    // الأقسام. نفتحها بأعلى باقة بنفس دالة شاشة "بانتظار الدفع" قبل التوليد.
+    if (asAdmin && (serverTier == null || serverTier == 'free') && referenceCode != null) {
+      await supabase.rpc('admin_open_invitation', params: {
+        'p_reference_code': referenceCode,
+        'p_plan_tier': 'professional',
+      });
+      serverTier = 'professional';
+    }
     if (serverTier != null && serverTier != planTier) {
       planTier = serverTier;
-      await loadPlanLimits();
     }
+    await loadPlanLimits();
 
     _draft.isPublished = true;
     await supabase.from('invitations').update({'draft_json': _draft.toJson()}).eq('id', editingInvitationId!);

@@ -15,11 +15,9 @@
   var SB_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
   var SB_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
   var MEDIA_API = 'https://media-api.azzamah.com';
-  var GUEST_BASE = 'https://invite.azzamah.com/';
   var WA_NUMBER = '967783092182';
   var STORE_KEY = 'azz_q_v1';
   var SESSION_KEY = 'azz_q_session';
-  var POLL_MS = 15000;
 
   var GUEST_STEPS = [25, 50, 100, 150, 200, 250, 300, 301];
 
@@ -89,7 +87,7 @@
       allow_guard_gate: true, allow_video: true }
   };
 
-  var SCREENS_ORDER = ['intro', 'q-occasion', 'q-guests', 'q-gate', 'q-extras', 'plan', 'templates', 'details', 'pay', 'done', 'mine', 'replies'];
+  var SCREENS_ORDER = ['intro', 'q-occasion', 'q-guests', 'q-gate', 'q-extras', 'plan', 'templates', 'details', 'pay', 'mine', 'replies'];
   var STEP_ORDER = ['questions', 'plan', 'templates', 'details', 'pay'];
 
   // ---------------------------------------------------------------- أدوات
@@ -434,7 +432,7 @@
   function renderPlans() {
     var sug = suggestedTier();
     if (!state.planTouched || !state.plan) state.plan = sug;
-    if (rank(state.plan) < rank(state.templateTier)) state.plan = state.templateTier;
+    dropTemplateAbovePlan();
     $('planWhy').textContent = whySuggested(sug);
     $('bigLink').href = waLink('السلام عليكم، حفلي أكثر من 300 ضيف وأبي دعوة من عزّامة');
     $('plans').innerHTML = PLANS.map(function (p) {
@@ -457,17 +455,34 @@
     if (sel && wrap.scrollWidth > wrap.clientWidth + 4) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 
+  // العميل يختار الباقة اللي يبيها، والقوالب تنعرض حسبها (البسيطة ما يشتغل
+  // معها قالب الزفاف أو البوابة، والزفاف ما يشتغل معه قالب البوابة). لو
+  // نزّل الباقة تحت قالبه، نشيل القالب ويختار واحد من باقته.
+  // يرجّع true لو شال القالب لأنه فوق الباقة.
+  function dropTemplateAbovePlan() {
+    if (!state.templateId || rank(state.templateTier) <= rank(state.plan || 'standard')) return false;
+    toast('القالب اللي اخترته من باقة ' + plan(state.templateTier).name + '، اختر قالب من باقة ' + plan(state.plan).name);
+    state.templateId = null;
+    state.templateName = null;
+    state.templateTier = 'standard';
+    state.needTemplate = true; // التصميم الحالي من قالب فوق الباقة: لازم يختار قالب
+    return true;
+  }
   function pickPlan(tier) {
-    if (rank(tier) < rank(state.templateTier)) {
-      toast('القالب اللي اخترته يحتاج باقة ' + plan(state.templateTier).name + ' أو أعلى');
-      return;
-    }
     state.plan = tier;
     state.planTouched = true;
+    if (dropTemplateAbovePlan()) {
+      renderPlans();
+      if (templates) renderTemplates();
+      if (current === 'details') { save(); show('templates'); }
+      return;
+    }
     renderPlans();
     renderPublishPlan();
+    if (templates) renderTemplates();
     if (current === 'details') refreshPreview();
   }
+  function planAllows(t) { return rank(normTier(t.required_plan)) <= rank(state.plan || 'standard'); }
 
   // ---------------------------------------------------------------- القوالب
   var templates = null;
@@ -482,7 +497,12 @@
         templates = Array.isArray(rows) ? rows : [];
         var w = wantTemplate; wantTemplate = null;
         var hit = w && templates.filter(function (t) { return t.id === w; })[0];
-        if (hit) { tplFilter = 'all'; if (!state.occasion && hit.category) state.occasion = hit.category; }
+        if (hit) {
+          tplFilter = 'all';
+          if (!state.occasion && hit.category) state.occasion = hit.category;
+          // اختار القالب بنفسه من الصفحة الرئيسية وما حدد باقة: باقته باقة القالب.
+          if (!state.planTouched) { state.plan = normTier(hit.required_plan); state.planTouched = true; }
+        }
         renderTemplates();
         if (hit) chooseTemplate(hit.id);
       })
@@ -503,22 +523,33 @@
     $('tplFilter').innerHTML = cats.map(function (c) {
       return '<button type="button" role="tab" data-cat="' + c + '" aria-selected="' + (c === tplFilter) + '">' + (c === 'all' ? 'كل القوالب' : esc(catLabel(c))) + '</button>';
     }).join('');
-    var list = templates.filter(function (t) { return tplFilter === 'all' || (t.category || 'general') === tplFilter; });
-    if (!list.length) { $('tplGrid').innerHTML = '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>'; return; }
+    var inCat = templates.filter(function (t) { return tplFilter === 'all' || (t.category || 'general') === tplFilter; });
+    var list = inCat.filter(planAllows);
+    var hidden = inCat.length - list.length;
+    var more = hidden
+      ? '<div class="empty">فيه ' + hidden + ' ' + (hidden === 1 ? 'قالب' : 'قوالب') + ' من باقة أعلى من ' + esc(plan(state.plan || 'standard').name) +
+        '. <button type="button" class="link-btn" data-go="plan">غيّر الباقة</button></div>'
+      : '';
+    if (!list.length) {
+      $('tplGrid').innerHTML = more || '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>';
+      return;
+    }
     $('tplGrid').innerHTML = list.map(function (t) {
-      var req = normTier(t.required_plan);
-      var lock = rank(req) > 1 ? '<span class="lock">باقة ' + esc(plan(req).name) + '</span>' : '';
       var img = t.thumbnail_image_path ? '<img loading="lazy" alt="" src="' + esc(t.thumbnail_image_path) + '">' : '';
       return '<button type="button" class="tcard" data-id="' + esc(t.id) + '">' +
-        '<span class="shot">' + img + lock + '<span class="use">استخدم القالب</span></span>' +
+        '<span class="shot">' + img + '<span class="use">استخدم القالب</span></span>' +
         '<b>' + esc(t.name || 'قالب') + '</b><small>' + esc(catLabel(t.category)) + '</small></button>';
-    }).join('');
+    }).join('') + more;
   }
   function normTier(t) { return rank(t) >= 1 ? t : 'standard'; }
 
   function chooseTemplate(id) {
     var t = (templates || []).filter(function (x) { return x.id === id; })[0];
     if (!t) return;
+    if (!planAllows(t)) {
+      toast('هذا القالب من باقة ' + plan(normTier(t.required_plan)).name + '. غيّر الباقة أو اختر قالب ثاني');
+      return;
+    }
     var card = document.querySelector('.tcard[data-id="' + CSS.escape(id) + '"] .use');
     if (card) card.textContent = 'لحظة...';
     rest('templates?select=draft_json&id=eq.' + encodeURIComponent(id)).then(function (rows) {
@@ -538,7 +569,7 @@
     d.isPublished = false;
     d.baseTemplateId = t.id;
     // لو العميل كتب بياناته من قبل، تنتقل للقالب الجديد.
-    if (keep && state.templateId) {
+    if (keep && (state.templateId || state.needTemplate)) {
       ['titleText', 'hostIntroText', 'hostFamilyLine1', 'hostFamilyLine2', 'locationText', 'locationMapUrl',
         'closingNamesText', 'whatsappNumber', 'eventDate'].forEach(function (k) { if (keep[k]) d[k] = keep[k]; });
     }
@@ -546,10 +577,7 @@
     state.templateId = t.id;
     state.templateName = t.name;
     state.templateTier = normTier(t.required_plan);
-    if (rank(state.plan) < rank(state.templateTier)) {
-      state.plan = state.templateTier;
-      toast('هذا القالب ضمن باقة ' + plan(state.plan).name + '، فاخترناها لك');
-    }
+    state.needTemplate = false;
     state.draft = d;
     fillForm();
     save();
@@ -634,11 +662,11 @@
     $('publishPlan').innerHTML = '<div><b>' + esc(p.name) + '</b> <button type="button" id="changePlan">تغيير</button></div><span>' + fmt(p.price) + ' ﷼</span>';
     $('changePlan').onclick = function () { show('plan'); };
     var b = $('publishBtn');
-    b.textContent = state.invitation ? 'احفظ التعديلات وكمّل للدفع' : 'انشر الدعوة';
+    b.textContent = state.invitation ? 'احفظ التعديلات وكمّل للدفع' : 'احفظ الدعوة وكمّل للدفع';
   }
 
   function enterDetails() {
-    if (!state.draft) { show('templates', { noHistory: true }); return; }
+    if (!state.draft || state.needTemplate) { show('templates', { noHistory: true }); return; }
     fillForm();
     refreshPreview(true);
   }
@@ -733,6 +761,7 @@
   var publishing = false;
   function publish() {
     if (publishing) return;
+    if (dropTemplateAbovePlan() || state.needTemplate) { save(); show('templates'); return; }
     var err = validate();
     if (err) { showFormError(err); return; }
     if (!session || !session.access_token) {
@@ -746,6 +775,8 @@
     var btn = $('publishBtn');
     btn.disabled = true;
     btn.textContent = 'نحفظ دعوتك...';
+    // زر PDF يتبع الباقة (البسيطة ما فيها PDF)، ونفس الشي يسويه السيرفر.
+    if (state.draft && !(LIMITS[state.plan] || {}).allow_pdf) state.draft.showPdfButton = false;
     uploadCoverIfNeeded().then(function () {
       return state.invitation ? updateInvitation() : insertInvitation();
     }).then(function () {
@@ -847,8 +878,19 @@
   }
   function awaiting(row) { return row.payment_status === 'pending' && (row.plan_tier || 'free') === 'free'; }
 
-  // ---------------------------------------------------------------- الدفع
-  var pollTimer = null;
+  // ---------------------------------------------------------------- الدفع ثم التطبيق
+  // رحلة الويب تخلص هنا: رقم مرجعي + واتساب للإيصال + الانتقال للتطبيق.
+  // الموقع ما ينشر الدعوة ولا يعطي رابط للضيوف؛ بعد ما نأكد الدفع ينشرها
+  // صاحبها من التطبيق.
+  var APP_PACKAGE = 'com.azzamah.app';
+  var DOWNLOAD_URL = 'https://azzamah.com/download/';
+  function isAndroid() { return /Android/i.test(navigator.userAgent || ''); }
+  // أندرويد: يفتح التطبيق لو منزّل، ولو مو منزّل يروح لصفحة التحميل.
+  function appIntentUrl() {
+    return 'intent://open#Intent;scheme=azzamah;package=' + APP_PACKAGE +
+      ';S.browser_fallback_url=' + encodeURIComponent(DOWNLOAD_URL) + ';end';
+  }
+
   function enterPay() {
     var inv = state.invitation;
     if (!inv) { show(state.draft ? 'details' : 'intro', { noHistory: true }); return; }
@@ -856,82 +898,11 @@
     $('refCode').textContent = inv.ref || '—';
     $('paySum').innerHTML = '<span>باقة <b>' + esc(p.name) + '</b></span><strong>' + fmt(p.price) + ' ﷼</strong>';
     var title = (state.draft && state.draft.titleText) || '';
-    $('waPay').href = waLink('السلام عليكم، أبي أدفع دعوتي في عزّامة.\nالرقم المرجعي: ' + (inv.ref || '') +
+    $('waPay').href = waLink('السلام عليكم، دفعت لدعوتي في عزّامة وهذا الإيصال.\nالرقم المرجعي: ' + (inv.ref || '') +
       '\nالباقة: ' + p.name + ' (' + fmt(p.price) + ' ريال)' + (title ? '\nالدعوة: ' + title : ''));
-    $('waitText').textContent = 'بانتظار تأكيد الدفع... الصفحة تتحدّث لحالها.';
-    startPolling();
-  }
-
-  function startPolling() {
-    stopPolling();
-    checkOpen();
-    pollTimer = setInterval(checkOpen, POLL_MS);
-  }
-  function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
-  document.addEventListener('visibilitychange', function () {
-    if (current !== 'pay') return;
-    if (document.hidden) stopPolling(); else startPolling();
-  });
-
-  var checking = false;
-  function checkOpen(manual) {
-    if (checking || !state.invitation) return;
-    if (!session) { stopPolling(); openAuth(startPolling, 'سجّل دخولك عشان نتابع دعوتك.'); return; }
-    checking = true;
-    readInvitation(state.invitation.id).then(function (row) {
-      if (awaiting(row)) {
-        if (manual) toast('لسه ما تأكد الدفع');
-        return;
-      }
-      stopPolling();
-      $('waitText').textContent = 'تأكد الدفع! نجهّز صفحة ضيوفك...';
-      return finalize(row);
-    }).catch(function (e) {
-      if (e && e.status === 404) { stopPolling(); $('waitText').textContent = 'ما لقينا الدعوة. ممكن انحذفت.'; }
-      else if (manual) toast('تعذّر التحقق، حاول مرة ثانية');
-    }).then(function () { checking = false; });
-  }
-
-  // الدعوة انفتحت: نولّد صفحة الضيوف بحدود الباقة الفعلية من السيرفر ونرفعها.
-  function finalize(row) {
-    var d = row.draft_json || state.draft;
-    d.slug = row.slug;
-    d.isPublished = true;
-    var tier = row.plan_tier;
-    return rest('plan_limits?select=*&tier=eq.' + encodeURIComponent(tier)).then(function (rows) {
-      var limits = (rows && rows[0]) || LIMITS[tier] || LIMITS.standard;
-      return generatorReady().then(function (g) {
-        g.setFontBase('/q/fonts/');
-        return g.generate(JSON.stringify(d), JSON.stringify(limits), { preview: false });
-      });
-    }).then(function (html) {
-      return token().then(function (t) {
-        return fetch(SB_URL + '/storage/v1/object/invitations-html/' + encodeURIComponent(row.slug) + '.html', {
-          method: 'POST',
-          headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'text/html; charset=utf-8', 'x-upsert': 'true' },
-          body: new Blob([html], { type: 'text/html; charset=utf-8' })
-        });
-      });
-    }).then(function (r) {
-      if (!r.ok) throw new Error('page ' + r.status);
-      return rest('invitations?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: { draft_json: d }, prefer: 'return=minimal' });
-    }).then(function () {
-      state.draft = d;
-      state.invitation.tier = tier;
-      state.invitation.live = true;
-      save();
-      showDone(row.slug);
-    }).catch(function () {
-      $('waitText').textContent = 'تأكد الدفع، بس تعذّر نشر الصفحة. اضغط "تحقق الحين" لنحاول مرة ثانية.';
-    });
-  }
-
-  function showDone(slug) {
-    var url = GUEST_BASE + slug;
-    $('guestLink').href = url;
-    $('guestLink').textContent = url.replace(/^https:\/\//, '');
-    $('shareWa').href = 'https://wa.me/?text=' + encodeURIComponent('دعوتكم: ' + url);
-    show('done');
+    var android = isAndroid();
+    $('openApp').hidden = !android;
+    if (android) $('openApp').href = appIntentUrl();
   }
 
   function copy(text, okMsg) {
@@ -955,11 +926,13 @@
         box.innerHTML = rows.map(function (r) {
           var d = r.draft_json || {};
           var live = !awaiting(r) && d.isPublished === true;
-          var st = awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">جاهزة للنشر</span>';
-          var act = live
-            ? '<button type="button" class="btn primary small" data-replies="' + esc(r.id) + '">الردود</button>' +
-              '<a class="btn ghost small" target="_blank" rel="noopener" href="' + esc(GUEST_BASE + r.slug) + '">افتح</a>'
-            : '<button type="button" class="btn primary small" data-resume="' + esc(r.id) + '">' + (awaiting(r) ? 'الدفع' : 'انشر الحين') + '</button>';
+          var st = awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">تأكد الدفع، انشرها من التطبيق</span>';
+          // النشر ورابط الضيوف من التطبيق، فالموقع يودّي له بعد الدفع.
+          var appBtn = '<a class="btn ghost small" href="' + esc(isAndroid() ? appIntentUrl() : '/download/') + '">' +
+            (isAndroid() ? 'افتح في التطبيق' : 'حمّل التطبيق') + '</a>';
+          var act = awaiting(r)
+            ? '<button type="button" class="btn primary small" data-resume="' + esc(r.id) + '">الدفع</button>'
+            : (live ? '<button type="button" class="btn primary small" data-replies="' + esc(r.id) + '">الردود</button>' : '') + appBtn;
           return '<div class="mine-row"><b>' + esc(d.titleText || 'دعوة') + '</b>' + st +
             '<span class="sp">' + act + '</span></div>';
         }).join('');
@@ -1091,20 +1064,9 @@
     $('publishBtn').addEventListener('click', publish);
 
     $('copyRef').addEventListener('click', function () { if (state.invitation) copy(state.invitation.ref || '', 'نسخنا الرقم المرجعي'); });
-    $('copyLink').addEventListener('click', function () { copy($('guestLink').href, 'نسخنا الرابط'); });
-    $('checkNow').addEventListener('click', function () { checkOpen(true); });
     $('editAgain').addEventListener('click', function () {
-      stopPolling();
       if (!state.templateId && state.draft) state.templateId = state.draft.baseTemplateId || 'saved';
       show('details');
-    });
-    $('newInvite').addEventListener('click', function () {
-      var keepOcc = state.occasion;
-      state = freshState();
-      state.occasion = keepOcc;
-      save();
-      fillDecksFromState();
-      show('q-occasion');
     });
     $('mineBtn').addEventListener('click', function () { show('mine'); });
     $('mineList').addEventListener('click', function (e) {

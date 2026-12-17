@@ -37,6 +37,13 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="azzamah" android:host="login-callback"/>
             </intent-filter>
+            <!-- زر "افتح في التطبيق" بموقع الدعوة السريعة (azzamah://open): يفتح التطبيق بس -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="azzamah" android:host="open"/>
+            </intent-filter>
             <!-- supabase_flutter يلتقط الرابط بنفسه؛ نمنع Flutter من دفعه كمسار (Route) وإلا تظهر شاشة خطأ -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
