@@ -4,6 +4,7 @@ import '../../models/event_category.dart';
 import '../../models/template_model.dart' show kPaidPlanTiers, paidTierAtLeast, planTierLabel;
 import '../../providers/design_provider.dart';
 import '../../providers/template_provider.dart';
+import '../../services/server_error.dart';
 import '../../theme/app_theme.dart';
 import '../design_screen.dart';
 import 'admin_plans_screen.dart';
@@ -105,74 +106,106 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final t = templates[index];
+                  // كان ListTile والقائمة والأيقونات الثلاث بسطر واحد، فينعصر
+                  // اسم القالب وينكسر حرف حرف. الحين: الاسم بسطر كامل، وتحته
+                  // الباقة والأزرار.
                   return Card(
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      leading: CircleAvatar(
-                        // draftSnapshot قد ما يكون معبّى بعد (القائمة
-                        // المشتركة بين المعرض والأدمن مُقلَّصة عمداً لتسريع
-                        // فتح المعرض للعميل) - لون افتراضي بدل خطأ null.
-                        backgroundColor: t.draftSnapshot != null
-                            ? Color(t.draftSnapshot!.primaryColorValue)
-                            : AppColors.gold,
-                        child: const Icon(Icons.card_giftcard, color: Colors.white),
-                      ),
-                      title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text(t.category.arabicLabel),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          DropdownButton<String>(
-                            // القالب المسجّل 'free' (قبل إلغاء المجانية) يبان أساسي.
-                            value: paidTierAtLeast(t.requiredPlan),
-                            underline: const SizedBox.shrink(),
-                            // كانت التسميات هنا محلية ("قياسية+"/"بلس+"/"احترافية")
-                            // ومختلفة عن الأسماء الفعلية المعروضة للعميل بباقي
-                            // الشاشات - الآن موحّدة عبر kPlanTierLabels.
-                            items: kPaidPlanTiers
-                                .map((tier) => DropdownMenuItem(value: tier, child: Text(planTierLabel(tier), style: const TextStyle(fontSize: 12))))
-                                .toList(),
-                            onChanged: (v) async {
-                              if (v == null || v == paidTierAtLeast(t.requiredPlan)) return;
-                              try {
-                                await context.read<TemplateProvider>().setRequiredPlan(t.id, v);
-                              } catch (_) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('تعذّر تحديث الباقة، حاول مرة أخرى.')),
-                                  );
-                                }
-                              }
-                            },
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                // draftSnapshot قد ما يكون معبّى بعد (القائمة
+                                // المشتركة بين المعرض والأدمن مُقلَّصة عمداً) -
+                                // لون افتراضي بدل خطأ null.
+                                backgroundColor: t.draftSnapshot != null
+                                    ? Color(t.draftSnapshot!.primaryColorValue)
+                                    : AppColors.gold,
+                                child: const Icon(Icons.card_giftcard, color: Colors.white),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      t.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(t.category.arabicLabel, style: const TextStyle(fontSize: 13, color: AppColors.textSoft)),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            tooltip: 'فتح للتعديل في شاشة التصميم',
-                            onPressed: () async {
-                              final templatesProvider = context.read<TemplateProvider>();
-                              final design = context.read<DesignProvider>();
-                              final navigator = Navigator.of(context);
-                              try {
-                                final draft = await templatesProvider.fetchDraftFor(t.id);
-                                design.loadFromTemplate(t.copyWith(draftSnapshot: draft));
-                                navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
-                              } catch (_) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('تعذّر تحميل القالب، حاول مرة أخرى.')),
-                                  );
-                                }
-                              }
-                            },
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.drive_file_rename_outline),
-                            tooltip: 'إعادة تسمية',
-                            onPressed: () => _renameDialog(context, t.id, t.name),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-                            onPressed: () => _confirmDelete(context, t.id, t.name),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Text('الباقة:', style: TextStyle(fontSize: 13, color: AppColors.textSoft)),
+                              const SizedBox(width: 8),
+                              DropdownButton<String>(
+                                // القالب المسجّل 'free' (قبل إلغاء المجانية) يبان أساسي.
+                                value: paidTierAtLeast(t.requiredPlan),
+                                underline: const SizedBox.shrink(),
+                                // التسميات موحّدة عبر kPlanTierLabels.
+                                items: kPaidPlanTiers
+                                    .map((tier) => DropdownMenuItem(value: tier, child: Text(planTierLabel(tier), style: const TextStyle(fontSize: 13))))
+                                    .toList(),
+                                onChanged: (v) async {
+                                  if (v == null || v == paidTierAtLeast(t.requiredPlan)) return;
+                                  final provider = context.read<TemplateProvider>();
+                                  try {
+                                    await ServerError.withFreshSession(() => provider.setRequiredPlan(t.id, v));
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('تعذّر تحديث الباقة. ${ServerError.reason(e)}'),
+                                          duration: const Duration(seconds: 8),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined),
+                                tooltip: 'فتح للتعديل في شاشة التصميم',
+                                onPressed: () async {
+                                  final templatesProvider = context.read<TemplateProvider>();
+                                  final design = context.read<DesignProvider>();
+                                  final navigator = Navigator.of(context);
+                                  try {
+                                    final draft = await templatesProvider.fetchDraftFor(t.id);
+                                    design.loadFromTemplate(t.copyWith(draftSnapshot: draft));
+                                    navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('تعذّر تحميل القالب، حاول مرة أخرى.')),
+                                      );
+                                    }
+                                  }
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.drive_file_rename_outline),
+                                tooltip: 'إعادة تسمية',
+                                onPressed: () => _renameDialog(context, t.id, t.name),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                                tooltip: 'حذف',
+                                onPressed: () => _confirmDelete(context, t.id, t.name),
+                              ),
+                            ],
                           ),
                         ],
                       ),

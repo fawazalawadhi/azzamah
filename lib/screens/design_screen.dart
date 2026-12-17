@@ -23,6 +23,7 @@ import '../models/template_model.dart' show kPlanTierOrder, planTierLabel;
 import '../models/theme_preset.dart';
 import '../providers/auth_provider.dart';
 import '../services/pending_upload_cache.dart';
+import '../services/server_error.dart';
 import '../services/storage_service.dart';
 import '../providers/design_provider.dart';
 import '../widgets/shimmer_gold_button.dart';
@@ -406,7 +407,9 @@ class _DesignScreenState extends State<DesignScreen> {
     final isAdmin = context.read<AuthProvider>().isAdmin;
     messenger.showSnackBar(const SnackBar(content: Text('جاري الحفظ...'), duration: Duration(seconds: 60)));
     try {
-      final result = await design.publish(ownerUserId: userId, asAdmin: isAdmin);
+      final result = await ServerError.withFreshSession(
+        () => design.publish(ownerUserId: userId, asAdmin: isAdmin),
+      );
       slug = result.slug;
       awaitingPayment = result.awaitingPayment;
       messenger.hideCurrentSnackBar();
@@ -441,7 +444,8 @@ class _DesignScreenState extends State<DesignScreen> {
       }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(StorageService.userMessage(e) ?? 'تعذّر نشر الدعوة، تحقق من الاتصال وحاول مرة أخرى'),
+          content: Text(StorageService.userMessage(e) ?? 'تعذّر نشر الدعوة. ${ServerError.reason(e)}'),
+          duration: const Duration(seconds: 8),
         ));
       }
       return;
