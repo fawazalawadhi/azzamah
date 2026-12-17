@@ -238,7 +238,6 @@
     var inn = !!(session && session.access_token);
     $('loginBtn').hidden = inn;
     $('logoutBtn').hidden = !inn;
-    $('mineBtn').hidden = !inn;
   }
 
   // ---------------------------------------------------------------- الشبكة
@@ -778,18 +777,40 @@
     // زر PDF يتبع الباقة (البسيطة ما فيها PDF)، ونفس الشي يسويه السيرفر.
     if (state.draft && !(LIMITS[state.plan] || {}).allow_pdf) state.draft.showPdfButton = false;
     uploadCoverIfNeeded().then(function () {
-      return state.invitation ? updateInvitation() : insertInvitation();
+      if (!state.invitation) return insertInvitation();
+      return updateInvitation().catch(function (e) {
+        // الدعوة المحفوظة بهالجهاز انحذفت (أو ما صارت تخص هالحساب): نحفظها كدعوة جديدة.
+        if (e && e.status === 404) { state.invitation = null; return insertInvitation(); }
+        throw e;
+      });
     }).then(function () {
       save();
       show('pay');
     }).catch(function (e) {
       if (e && e.status === 401) { setSession(null); openAuth(publish, 'انتهت جلستك، سجّل دخولك مرة ثانية.'); return; }
-      showFormError(e && e.userMessage ? e.userMessage : 'تعذّر حفظ الدعوة. تأكد من الاتصال وحاول مرة ثانية.');
+      if (window.console) console.error('publish failed', e, e && e.body);
+      showFormError(saveErrorText(e));
     }).then(function () {
       publishing = false;
       btn.disabled = false;
       renderPublishPlan();
     });
+  }
+
+  // سبب فشل الحفظ كما رجع من السيرفر، عشان نعرف المشكلة بدل رسالة عامة.
+  function saveErrorText(e) {
+    if (e && e.userMessage) return e.userMessage;
+    var b = e && e.body;
+    var reason = b && (b.message || b.hint || b.details || b.error_description || b.error);
+    if (reason) {
+      var code = b.code ? ' (' + b.code + ')' : (e.status ? ' (' + e.status + ')' : '');
+      return 'تعذّر حفظ الدعوة. رد السيرفر: ' + String(reason).slice(0, 220) + code;
+    }
+    if (e && e.status === 413) return 'تعذّر حفظ الدعوة: حجم الدعوة كبير. جرّب صور أقل أو أصغر.';
+    if (e && e.status) return 'تعذّر حفظ الدعوة (خطأ ' + e.status + '). حاول مرة ثانية.';
+    var msg = e && e.message ? String(e.message) : '';
+    if (!msg || /fetch|network|load failed|internet/i.test(msg)) return 'تعذّر حفظ الدعوة. تأكد من الاتصال وحاول مرة ثانية.';
+    return 'تعذّر حفظ الدعوة (' + msg.slice(0, 120) + '). حاول مرة ثانية.';
   }
 
   function dataUrlToBlob(data) {
@@ -1068,7 +1089,6 @@
       if (!state.templateId && state.draft) state.templateId = state.draft.baseTemplateId || 'saved';
       show('details');
     });
-    $('mineBtn').addEventListener('click', function () { show('mine'); });
     $('mineList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-replies]'); if (b) openReplies(b.getAttribute('data-replies'));
     });
