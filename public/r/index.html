@@ -59,6 +59,9 @@
   .mini.del{background:var(--badbg);color:var(--bad)}
   .acts{display:flex;gap:6px;flex:none}
   .msg{min-height:22px;margin-top:10px;font-size:14px}
+  .gate{background:#fff;border-radius:20px;box-shadow:0 4px 16px rgba(74,18,56,.07);padding:4px 14px}
+  .gate .item b{direction:ltr;unicode-bidi:embed;text-align:start;font-size:16px;letter-spacing:.5px}
+  .gate-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
   .msg.err{color:var(--bad)}
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .stat{border-radius:18px;padding:14px 8px;text-align:center;background:var(--tint)}
@@ -147,6 +150,7 @@
     <div class="sect" id="sect" hidden>
       <button type="button" class="on" data-s="replies">الردود</button>
       <button type="button" data-s="guests">قائمة الضيوف</button>
+      <button type="button" data-s="gate" id="gateTab" hidden>البوابة</button>
     </div>
     <div class="privacy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>هذي الردود خاصة فيك، وفريق عزّامة ما يطّلع عليها.</span></div>
     <div id="repliesPanel">
@@ -188,6 +192,17 @@
       </div>
       <div class="list" id="gList"></div>
       <p class="info" id="gInfo"></p>
+    </div>
+
+    <div id="gatePanel" hidden>
+      <p class="info" style="margin:0 4px 12px">أرسل هذين الشيئين لحارس القاعة، كل واحد برسالة لحاله. الحارس يشوف أسماء ضيوفك على الباب ويسجّل دخولهم.</p>
+      <div class="gate">
+        <div class="item"><div class="main"><small>١) رابط بوابة الحضور</small><b id="gateLink"></b></div><div class="acts"><button type="button" class="mini" id="gateLinkCopy">نسخ</button></div></div>
+        <div class="item"><div class="main"><small>٢) الرمز السري لدعوتك</small><b id="gateCode"></b></div><div class="acts"><button type="button" class="mini" id="gateCodeCopy">نسخ</button></div></div>
+      </div>
+      <div class="gate-acts"><button class="btn light" type="button" id="gateChangeBtn">تغيير الرمز</button></div>
+      <div class="msg" id="gateMsg" aria-live="polite"></div>
+      <p class="info">لو غيّرت الرمز، القديم يوقف على طول وتحتاج ترسل الجديد للحارس. الرمز خاص فيك، وفريق عزّامة ما يطّلع عليه.</p>
     </div>
   </section>
 </div>
@@ -328,7 +343,9 @@
     });
     $('repliesPanel').hidden = s !== 'replies';
     $('guestsPanel').hidden = s !== 'guests';
+    $('gatePanel').hidden = s !== 'gate';
     if (s === 'guests') loadGuests();
+    if (s === 'gate') loadGate();
   }
 
   function guestStatus(res) {
@@ -347,8 +364,48 @@
   // أول تحميل بعد الردود: لو القاعدة ما فيها phase19 نخفي تبويب القائمة
   function probeGuests() {
     rpc('owner_guests_view', { p_token: token, p_pin: pin }).then(function (res) {
-      if (res && res.status === 'ok') { guests = res; $('sect').hidden = false; if (section === 'guests') renderGuests(); }
+      if (res && res.status === 'ok') { guests = res; $('sect').hidden = false; if (section === 'guests') renderGuests(); probeGate(); }
     }).catch(function () { $('sect').hidden = true; });
+  }
+
+  // ===== رمز البوابة (phase20): العميل يمسك رمز الحارس ويغيّره =====
+  var gate = null;
+
+  // يظهر تبويب البوابة بس لو باقة الدعوة فيها بوابة
+  function probeGate() {
+    rpc('owner_gate_view', { p_token: token, p_pin: pin }).then(function (res) {
+      if (res && res.status === 'ok' && res.allowed) { gate = res; $('gateTab').hidden = false; renderGate(); }
+    }).catch(function () {});
+  }
+
+  function loadGate() {
+    if (!pin) return;
+    rpc('owner_gate_view', { p_token: token, p_pin: pin }).then(function (res) {
+      if (!guestStatus(res)) return;
+      if (res.status !== 'ok' || !res.allowed) { $('gateTab').hidden = true; setSection('replies'); return; }
+      gate = res; renderGate();
+    }).catch(function () { $('gateMsg').className = 'msg err'; $('gateMsg').textContent = 'ما فيه اتصال بالإنترنت. حاول مرة ثانية.'; });
+  }
+
+  function renderGate() {
+    if (!gate) return;
+    $('gateLink').textContent = gate.link;
+    $('gateCode').textContent = gate.code;
+  }
+
+  function changeGate() {
+    if (!window.confirm('نغيّر رمز البوابة؟ الرمز القديم يوقف على طول، والحارس يحتاج الرمز الجديد.')) return;
+    $('gateChangeBtn').disabled = true; $('gateMsg').className = 'msg'; $('gateMsg').textContent = '';
+    rpc('owner_gate_change', { p_token: token, p_pin: pin }).then(function (res) {
+      $('gateChangeBtn').disabled = false;
+      if (!guestStatus(res)) return;
+      if (res.status !== 'ok' || !res.allowed) return;
+      gate = res; renderGate();
+      $('gateMsg').textContent = 'تغيّر الرمز. أرسل الرمز الجديد للحارس.';
+    }).catch(function () {
+      $('gateChangeBtn').disabled = false;
+      $('gateMsg').className = 'msg err'; $('gateMsg').textContent = 'ما فيه اتصال بالإنترنت. حاول مرة ثانية.';
+    });
   }
 
   function loadGuests() {
@@ -564,6 +621,9 @@
   $('gMinus').addEventListener('click', function () { gNum = Math.max(1, gNum - 1); $('gNum').textContent = gNum; });
   $('gPlus').addEventListener('click', function () { gNum = Math.min(30, gNum + 1); $('gNum').textContent = gNum; });
   $('gExportBtn').addEventListener('click', exportGuests);
+  $('gateLinkCopy').addEventListener('click', function () { if (gate) copyText(gate.link, $('gateLinkCopy')); });
+  $('gateCodeCopy').addEventListener('click', function () { if (gate) copyText(gate.code, $('gateCodeCopy')); });
+  $('gateChangeBtn').addEventListener('click', changeGate);
   Array.prototype.forEach.call(document.querySelectorAll('#sect button'), function (b) {
     b.addEventListener('click', function () { setSection(b.getAttribute('data-s')); });
   });

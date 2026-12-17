@@ -351,7 +351,7 @@ class _HandoverNotice extends StatelessWidget {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'هذي دعوة عميل. تقدر تضيف الضيوف اللي يعطيك إياهم الحين، وأول ما يفتح العميل رابط الردود ويختار كلمة مروره، القائمة تنتقل له وتشوف أنت الأعداد بس.',
+              'هذي دعوة عميل. تقدر تضيف الضيوف اللي يعطيك إياهم الحين، وأول ما يفتح العميل رابط الردود ويختار كلمة مروره، القائمة ورمز البوابة ينتقلون له وتشوف أنت الأعداد بس.',
               style: TextStyle(fontSize: 12.5, color: AppColors.textDark, fontWeight: FontWeight.w600, height: 1.6),
             ),
           ),
