@@ -137,14 +137,42 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(t.category.arabicLabel, style: const TextStyle(fontSize: 13, color: AppColors.textSoft)),
+
                                   ],
                                 ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Text('المناسبة:', style: TextStyle(fontSize: 13, color: AppColors.textSoft)),
+                              const SizedBox(width: 8),
+                              DropdownButton<EventCategory>(
+                                value: t.category,
+                                underline: const SizedBox.shrink(),
+                                items: EventCategory.values
+                                    .map((c) => DropdownMenuItem(value: c, child: Text(c.arabicLabel, style: const TextStyle(fontSize: 13))))
+                                    .toList(),
+                                onChanged: (c) async {
+                                  if (c == null || c == t.category) return;
+                                  final provider = context.read<TemplateProvider>();
+                                  try {
+                                    await ServerError.withFreshSession(() => provider.setCategory(t.id, c));
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('تعذّر تغيير المناسبة. ${ServerError.reason(e)}'),
+                                          duration: const Duration(seconds: 8),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
                           Row(
                             children: [
                               const Text('الباقة:', style: TextStyle(fontSize: 13, color: AppColors.textSoft)),

@@ -921,7 +921,7 @@ ${_sectionStylesCss(draft)}
          يجب ما تسمح بتحايل على علامة الباقة المجانية). */
       .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer,
       .cover-tap-area, .rsvp-submit { animation: none !important; }
-      .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer { display: none !important; }
+      .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer, #pdf-help, .pc-hint { display: none !important; }
       .cover { height: auto !important; min-height: 0 !important; page-break-after: always; }
       .section-shell, .timeline-dot, .timeline-line-fill, .timeline-card,
       .rsvp-reveal, .slideshow-img, .overlay-el {
@@ -1984,7 +1984,42 @@ String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool pr
 
   final pdfScript = hasPdf
       ? '''
-      window.__printPdf = function () { window.print(); };
+      // الطباعة (حفظ PDF) تشتغل بمتصفح الجوال (Chrome/Safari)، بس متصفحات
+      // التطبيقات (إنستقرام، سناب، معاينة تطبيق عزّامة...) تتجاهلها بصمت،
+      // فهناك نعرض للضيف كيف يفتحها بالمتصفح بدل ما الزر ما يسوي شي.
+      window.__printPdf = function () {
+        var ua = navigator.userAgent || '';
+        var inApp = /; wv\\)|FBAN|FBAV|FB_IAB|Instagram|Snapchat|Line\\/|TikTok|musical_ly|Twitter|WhatsApp/i.test(ua)
+          || (/iPhone|iPad|iPod/.test(ua) && !/Safari\\//.test(ua));
+        if (!inApp && typeof window.print === 'function') {
+          try { window.print(); return; } catch (e) {}
+        }
+        var old = document.getElementById('pdf-help');
+        if (old) { old.style.display = 'flex'; return; }
+        var o = document.createElement('div');
+        o.id = 'pdf-help';
+        o.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;');
+        o.innerHTML = '<div style="background:#fff;color:#2a2230;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:22px 20px 26px;text-align:center;font-family:inherit;line-height:1.7">'
+          + '<div style="font-size:30px">📄</div>'
+          + '<b style="display:block;font-size:17px;margin:4px 0 6px">حفظ الدعوة PDF</b>'
+          + (${preview ? 'true' : 'false'}
+              ? '<div style="font-size:14px;color:#6b6474">المعاينة داخل التطبيق ما تطبع. بعد النشر، الضيف يفتح رابط الدعوة في Chrome أو Safari ويضغط زر PDF ويختار «حفظ كـ PDF».</div>'
+              : '<div style="font-size:14px;color:#6b6474">هالميزة تشتغل من متصفح الجوال. افتح الرابط في Chrome أو Safari، واضغط زر PDF مرة ثانية، واختر «حفظ كـ PDF».</div>'
+                + '<button type="button" id="pdf-copy" style="margin-top:14px;width:100%;padding:13px;border:0;border-radius:999px;background:#4A1538;color:#fff;font:inherit;font-size:15px">انسخ رابط الدعوة</button>')
+          + '<button type="button" id="pdf-close" style="margin-top:8px;width:100%;padding:11px;border:0;background:none;color:#6b6474;font:inherit;font-size:14px">إغلاق</button>'
+          + '</div>';
+        document.body.appendChild(o);
+        o.addEventListener('click', function (e) { if (e.target === o) o.style.display = 'none'; });
+        document.getElementById('pdf-close').onclick = function () { o.style.display = 'none'; };
+        var copyBtn = document.getElementById('pdf-copy');
+        if (copyBtn) copyBtn.onclick = function () {
+          var url = location.href.split('#')[0];
+          var btn = this;
+          var done = function () { btn.textContent = 'نسخنا الرابط ✓'; };
+          if (navigator.clipboard) { navigator.clipboard.writeText(url).then(done, function () { prompt('انسخ الرابط:', url); }); }
+          else { prompt('انسخ الرابط:', url); }
+        };
+      };
 '''
       : '';
 

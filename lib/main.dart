@@ -152,7 +152,9 @@ class AzzamahApp extends StatelessWidget {
         // الشريك يبدأ دعواته الجديدة بباقته المتفق عليها بدل المجانية.
         ChangeNotifierProxyProvider<AuthProvider, DesignProvider>(
           create: (_) => DesignProvider(),
-          update: (_, auth, design) => design!..updatePartnerPlanTier(auth.partner?.planTier),
+          update: (_, auth, design) => design!
+            ..updateAdmin(auth.isAdmin)
+            ..updatePartnerPlanTier(auth.partner?.planTier),
         ),
         ChangeNotifierProvider(create: (_) => TemplateProvider()),
       ],

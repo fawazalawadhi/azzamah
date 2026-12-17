@@ -1590,11 +1590,13 @@ class _ControlsPanel extends StatelessWidget {
         children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            value: draft.showPdfButton,
+            // مطفي بالشكل لو الباقة ما تسمح، حتى لو القالب جاي مفعّله: صفحة
+            // الضيف ما تعرضه أصلاً بهالحالة.
+            value: draft.showPdfButton && design.planLimits.allowPdf,
             onChanged: design.planLimits.allowPdf ? design.setShowPdfButton : (_) => _showPlanLockDialog(context, design, body: 'تحميل/طباعة PDF غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
-            title: const Text('إظهار زر "تحميل/طباعة PDF" فوق الدعوة'),
+            title: const Text('إظهار زر "PDF" بشريط الأزرار تحت الدعوة'),
             subtitle: Text(
-              design.planLimits.allowPdf ? 'يظهر لك وللضيف على حد سواء' : 'غير متاح بباقتك الحالية - اضغط لمعرفة التفاصيل',
+              design.planLimits.allowPdf ? 'الضيف يحفظ الدعوة PDF من متصفح جواله (Chrome أو Safari)' : 'غير متاح بباقتك الحالية - اضغط لمعرفة التفاصيل',
               style: TextStyle(fontSize: 12, color: design.planLimits.allowPdf ? null : AppColors.pinkDeep),
             ),
           ),
