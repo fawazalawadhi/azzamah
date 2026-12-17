@@ -92,6 +92,23 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
   }
 
   Future<void> _showGuardAccessDialog(Map invitation) async {
+    // دعوة عميل اختار كلمة مروره على رابطه: رمز البوابة صار عنده
+    // (phase20_client_gate.sql) ورمز الدعوة القديم ما يفتح البوابة.
+    final isClient = ((invitation['client_name'] as String?) ?? '').trim().isNotEmpty;
+    if (isClient && invitation['owner_view_claimed_at'] != null) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('رمز البوابة عند العميل'),
+          content: const Text(
+            'العميل استلم رابطه واختار كلمة مروره، فصار رمز بوابة الحارس عنده على رابطه، '
+            'يرسله للحارس ويقدر يغيّره. الرمز القديم لهذي الدعوة ما يفتح البوابة الحين.',
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))],
+        ),
+      );
+      return;
+    }
     if (_allowGuardGateByTier.isEmpty) {
       await _loadPlanGuardGateFlags();
       if (!mounted) return;
@@ -162,6 +179,13 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ الرمز')));
               },
             ),
+            if (isClient) ...[
+              const SizedBox(height: 16),
+              const Text(
+                'هذي دعوة عميل: أول ما يختار العميل كلمة مروره على رابطه، هذا الرمز يوقف ويصير له رمز خاص فيه.',
+                style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+              ),
+            ],
           ],
         ),
         actions: [
@@ -197,8 +221,8 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     final claimed = row['claimed'] == true;
     final pin = (row['pin'] as String?) ?? '';
     final message = claimed
-        ? 'رابط متابعة ردود ضيوفك:\n$link\n\nادخل بكلمة المرور اللي اخترتها.'
-        : 'رابط متابعة ردود ضيوفك:\n$link\n\nالرمز: $pin\n\n'
+        ? 'رابط ردود ضيوفك وقائمة ضيوفك:\n$link\n\nادخل بكلمة المرور اللي اخترتها.'
+        : 'رابط ردود ضيوفك وقائمة ضيوفك:\n$link\n\nالرمز: $pin\n\n'
             'أول ما تفتح الرابط اكتب الرمز واختر كلمة مرور خاصة فيك. الردود وبيانات ضيوفك خاصة فيك، وفريق عزّامة ما يطّلع عليها.';
 
     showDialog(
