@@ -906,6 +906,11 @@
   var APP_PACKAGE = 'com.azzamah.app';
   var DOWNLOAD_URL = 'https://azzamah.com/download/';
   function isAndroid() { return /Android/i.test(navigator.userAgent || ''); }
+  // الآيفون ما له تطبيق للحين: الأدمن ينشر الدعوة لصاحبها بعد تأكيد الدفع.
+  function isIOS() {
+    var ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
   // أندرويد: يفتح التطبيق لو منزّل، ولو مو منزّل يروح لصفحة التحميل.
   function appIntentUrl() {
     return 'intent://open#Intent;scheme=azzamah;package=' + APP_PACKAGE +
@@ -920,7 +925,11 @@
     $('paySum').innerHTML = '<span>باقة <b>' + esc(p.name) + '</b></span><strong>' + fmt(p.price) + ' ﷼</strong>';
     var title = (state.draft && state.draft.titleText) || '';
     $('waPay').href = waLink('السلام عليكم، دفعت لدعوتي في عزّامة وهذا الإيصال.\nالرقم المرجعي: ' + (inv.ref || '') +
-      '\nالباقة: ' + p.name + ' (' + fmt(p.price) + ' ريال)' + (title ? '\nالدعوة: ' + title : ''));
+      '\nالباقة: ' + p.name + ' (' + fmt(p.price) + ' ريال)' + (title ? '\nالدعوة: ' + title : '') +
+      (isIOS() ? '\nجوالي آيفون، أبيكم تنشرون الدعوة لي.' : ''));
+    var ios = isIOS();
+    $('iosNext').hidden = !ios;
+    $('appNext').hidden = ios;
     var android = isAndroid();
     $('openApp').hidden = !android;
     if (android) $('openApp').href = appIntentUrl();
