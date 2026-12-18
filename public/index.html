@@ -64,7 +64,8 @@
        تتبعها أول.
 
   2) الرقم المتغيّر "دعوة منشورة حتى الآن" (بند 5 من خطة المرحلة 1):
-     - العنصر يحمل id="live-invitation-count"، حالياً يعرض رقم مبدئي ثابت.
+     - انشال من الصفحة في ١٨ ديسمبر ٢٠٢٦ بطلب صاحب المشروع (الموقع توه
+       بادي)، وانشال معه كود العدّ. الملاحظات تحت للرجوع بس.
      - يُستبدل بطلب JS بسيط لـ Supabase عند تحميل الصفحة (راجع التعليق
        بنهاية الملف قرب </body> لمكان الكود المقترح بالضبط) - بانتظار رابط
        مشروع Supabase + anon key.
@@ -756,7 +757,9 @@
     .trust-grid{ gap:12px; }
     .trust-grid > div{ background:#fff; border:1px solid rgba(142,42,107,.1); border-radius:var(--radius-md); padding:18px 10px; box-shadow:0 10px 24px -20px rgba(42,27,36,.35); display:flex; flex-direction:column; justify-content:center; }
     .trust-num{ font-size:24px; line-height:1.3; }
-    .trust-num.ar{ font-size:17px; }
+    .trust-num.ar{ font-size:17px; overflow-wrap:anywhere; }
+    .trust-grid > div{ min-width:0; }
+    .m-br{ display:block; }
     .trust-label{ font-size:12.5px; margin-top:6px; }
 
     .templates-grid, .features-grid, .steps{ margin-top:40px; }
@@ -825,7 +828,7 @@
         <span>حمّل تطبيق عزّامة للأندرويد</span>
       </a>
       <div class="hero-trustline">
-        <span>✦ بدون تسجيل دخول للتجربة &nbsp;·&nbsp; <b id="live-invitation-count">+2,000</b> دعوة صُممت حتى الآن</span>
+        <span>✦ بدون تسجيل دخول للتجربة</span>
       </div>
     </div>
 
@@ -839,15 +842,15 @@
 <div class="trust-bar">
   <div class="container trust-grid">
     <div class="reveal">
-      <div class="trust-num">+2,000</div>
-      <div class="trust-label">دعوة مُنشأة</div>
+      <div class="trust-num ar">جاهزة <span class="m-br">في دقائق</span></div>
+      <div class="trust-label">تصمّم دعوتك بنفسك</div>
     </div>
     <div class="reveal">
       <div class="trust-num">15+</div>
       <div class="trust-label">قالب احترافي</div>
     </div>
     <div class="reveal">
-      <div class="trust-num ar">كل محافظات اليمن</div>
+      <div class="trust-num ar">كل محافظات <span class="m-br">اليمن</span></div>
       <div class="trust-label">نخدم عملاءنا في</div>
     </div>
     <div class="reveal">
@@ -1210,13 +1213,13 @@
         <h4>الدعم</h4>
         <ul>
           <li><a href="mailto:support@azzamah.com">support@azzamah.com</a></li>
-          <li><a href="#">الأسئلة الشائعة</a></li>
+          <li><a href="/faq/">الأسئلة الشائعة</a></li>
         </ul>
       </div>
       <div>
         <h4>قانوني</h4>
         <ul>
-          <li><a href="#">سياسة الخصوصية</a></li>
+          <li><a href="/privacy/">سياسة الخصوصية</a></li>
           <li><a href="#">الشروط والأحكام</a></li>
         </ul>
       </div>
@@ -1240,31 +1243,6 @@
     });
   }, { threshold: 0.15 });
   revealEls.forEach(el => io.observe(el));
-
-  // ---- بند 5 من خطة المرحلة 1: عدد الدعوات الحقيقي من Supabase (مُفعّل فعلياً) ----
-  (function fetchLiveInvitationCount(){
-    const SUPABASE_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
-    const el = document.getElementById('live-invitation-count');
-    if (!el) return;
-
-    fetch(`${SUPABASE_URL}/rest/v1/invitations?select=id`, {
-      method: 'HEAD',
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-        Prefer: 'count=exact'
-      }
-    })
-    .then(res => {
-      const range = res.headers.get('content-range'); // مثال: "0-0/2437"
-      if (!range) throw new Error('no content-range header');
-      const total = Number(range.split('/')[1]);
-      if (!Number.isFinite(total) || total <= 0) return; // يبقى الرقم الثابت لو صفر أو خطأ
-      el.textContent = '+' + total.toLocaleString('ar');
-    })
-    .catch(() => { /* يبقى الرقم الثابت "+2,000" كخطة بديلة عند أي فشل بالشبكة */ });
-  })();
 
   // ---- قسم "شركاؤنا": يظهر فقط لو فيه شركاء مفعّلين للظهور ----
   (function loadPartners(){

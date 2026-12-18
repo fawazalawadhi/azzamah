@@ -1,0 +1,55 @@
+// الصفحة الرئيسية وصفحتي الخصوصية والأسئلة الشائعة.
+// التشغيل من جذر المشروع: npm install --no-save jsdom@24 && node test/web/site_pages.test.js
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+const root = path.join(__dirname, '..', '..');
+let failures = 0;
+function check(name, cond) { console.log((cond ? 'PASS ' : 'FAIL ') + name); if (!cond) failures++; }
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+
+// الصفحة الرئيسية: نسختين متطابقتين، بدون رقم الدعوات، والروابط القانونية موصولة.
+const home = read('public/index.html');
+check('public/index.html matches marketing-site/index.html', home === read('marketing-site/index.html'));
+check('no invitation count on the homepage', !home.includes('2,000') && !home.includes('live-invitation-count"') && !home.includes('fetchLiveInvitationCount'));
+check('trust card says جاهزة في دقائق', /trust-num ar">جاهزة <span class="m-br">في دقائق<\/span>/.test(home));
+check('governorates card can break on mobile', home.includes('كل محافظات <span class="m-br">اليمن</span>') && /\.m-br\{ display:block; \}/.test(home));
+check('footer links to /faq/', home.includes('<a href="/faq/">الأسئلة الشائعة</a>'));
+check('footer links to /privacy/', home.includes('<a href="/privacy/">سياسة الخصوصية</a>'));
+
+const firebase = JSON.parse(read('firebase.json'));
+const noCache = firebase.hosting.headers.map((h) => h.source);
+
+for (const page of ['privacy', 'faq']) {
+  const file = `public/${page}/index.html`;
+  const html = read(file);
+  const errors = [];
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', (e) => errors.push(e.message));
+  const dom = new JSDOM(html, { url: `https://azzamah.com/${page}/`, virtualConsole: vc });
+  const doc = dom.window.document;
+  check(`${page}: parses without errors`, errors.length === 0);
+  check(`${page}: rtl arabic with mobile viewport`, doc.documentElement.dir === 'rtl' && doc.documentElement.lang === 'ar' && !!doc.querySelector('meta[name=viewport]'));
+  check(`${page}: has a title and h1`, !!doc.title && !!doc.querySelector('h1'));
+  check(`${page}: no scripts`, doc.querySelectorAll('script').length === 0);
+  check(`${page}: no-cache header in firebase.json`, noCache.includes(`/${page}/index.html`));
+  const links = [...doc.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'));
+  const local = links.filter((h) => h.startsWith('/'));
+  const missing = local.filter((h) => {
+    const p = h.split('#')[0];
+    const f = p.endsWith('/') ? p + 'index.html' : p;
+    return !fs.existsSync(path.join(root, 'public', f));
+  });
+  check(`${page}: every local link exists (${local.length})`, missing.length === 0 || console.log('  missing', missing));
+  const external = links.filter((h) => !h.startsWith('/'));
+  check(`${page}: only WhatsApp and support email outside the site`, external.every((h) => h === 'https://wa.me/967783092182' || h === 'mailto:support@azzamah.com'));
+  check(`${page}: no em dash`, !html.includes('—'));
+}
+
+const faq = read('public/faq/index.html');
+check('faq: prices match the homepage', ['3,000', '8,000', '15,000', '5,000', '3,000'].every((p) => home.includes(p) && faq.includes(p)));
+check('faq: at least 15 questions', (faq.match(/<summary>/g) || []).length >= 15);
+
+console.log(failures ? failures + ' failed' : 'ALL PASSED');
+process.exit(failures ? 1 : 0);
