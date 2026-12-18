@@ -2,18 +2,40 @@
 <html>
 <head>
   <!--
-    الرابط القديم azzamah.com/app/?start=1 (زر «صمّم دعوتك» القديم) صار يودّي
-    للدعوة السريعة /q/ لأنها طريق الويب الحين. نحوّله هنا قبل ما يتحمّل
-    Flutter، ونحافظ على بارامترات utm_ إن وُجدت. باقي روابط /app (البوابة،
-    تسجيل الدخول، ?template= و ?plan=) ما تتأثر.
+    تطبيق الويب القديم ما يطلع للزوار. نحوّلهم للدعوة السريعة /q/ قبل ما
+    يتحمّل Flutter، في حالتين:
+      1) ?start=1 (زر «صمّم دعوتك» القديم)، أياً كان المسار.
+      2) /app أو /app/ بدون أي بارامتر غير utm_، وبدون رمز في الرابط،
+         ومافيه جلسة دخول سابقة لتطبيق الويب (الأدمن يظل يفتحه عادي).
+    ما يتأثر: الرجوع بعد تسجيل الدخول (?code= أو #access_token)، ?login=1،
+    ?template=، ?plan=، والمسارات تحت /app مثل /app/i/ و /app/g/.
+    (/app/guard يروح لصفحة البوابة الثابتة من firebase.json أصلاً.)
+    نحافظ على بارامترات utm_ في التحويل.
   -->
   <script>
     (function () {
       try {
         var p = new URLSearchParams(location.search);
-        if (p.get('start') !== '1') return;
         var keep = new URLSearchParams();
-        p.forEach(function (v, k) { if (k.indexOf('utm_') === 0) keep.append(k, v); });
+        var other = false;
+        p.forEach(function (v, k) {
+          if (k.indexOf('utm_') === 0) keep.append(k, v);
+          else if (k !== 'start') other = true;
+        });
+        var go = p.get('start') === '1';
+        if (!go && !p.has('start') && !other) {
+          var path = location.pathname.replace(/\/+$/, '');
+          var bare = path === '/app' || path === '/app/index.html';
+          var hash = location.hash || '';
+          var tokenInHash = /access_token|refresh_token|error/.test(hash);
+          var signedIn = false;
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i) || '';
+            if (/^sb-.+-auth-token$/.test(key)) { signedIn = true; break; }
+          }
+          go = bare && !tokenInHash && !signedIn;
+        }
+        if (!go) return;
         var qs = keep.toString();
         location.replace('/q/' + (qs ? '?' + qs : ''));
       } catch (e) {}
