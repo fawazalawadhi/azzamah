@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سياسة الخصوصية | عزّامة</title>
+<meta name="description" content="وش البيانات اللي تحفظها عزّامة عن دعوتك وضيوفك، وين تنحفظ، ومين يقدر يشوفها، وكيف تحذفها.">
+<meta property="og:title" content="سياسة الخصوصية | عزّامة">
+<meta property="og:image" content="https://azzamah.com/assets/images/og-image-v2.jpg">
+<link rel="icon" type="image/svg+xml" href="/brand/azzamah-icon.svg">
+<link rel="apple-touch-icon" href="/assets/images/azzamah-icon-180.png">
+<meta name="theme-color" content="#4A1238">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&display=swap');
+  @font-face{ font-family:'Tajawal'; src:url('/assets/fonts/Tajawal-Regular.ttf') format('truetype'); font-weight:400; font-display:swap; }
+  @font-face{ font-family:'Tajawal'; src:url('/assets/fonts/Tajawal-Bold.ttf') format('truetype'); font-weight:700; font-display:swap; }
+  :root{
+    --maroon:#8E2A6B; --maroon-deep:#4A1238; --gold:#F2C35B; --gold-soft:#FFD37A;
+    --cream:#FBF6F9; --ink:#2A1B24; --ink-soft:#6B5562; --tint:#F4E8F0;
+    --display:'Aref Ruqaa', serif; --body:'Tajawal', sans-serif;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{ font-family:var(--body); color:var(--ink); line-height:1.85; min-height:100vh;
+    background:radial-gradient(1200px 600px at 50% -10%, rgba(142,42,107,.14), transparent 60%), var(--cream); }
+  a{ color:var(--maroon); }
+  .top{ display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:1000px; margin:0 auto; padding:22px 24px; }
+  .brand{ display:flex; align-items:center; gap:10px; text-decoration:none; }
+  .brand img{ height:40px; }
+  .brand span{ font-family:var(--display); font-weight:700; font-size:26px; color:var(--maroon); }
+  .top .back{ font-size:14.5px; font-weight:700; color:var(--maroon); border:1.6px solid rgba(142,42,107,.35); border-radius:999px; padding:9px 20px; text-decoration:none; white-space:nowrap; }
+
+  main{ max-width:860px; margin:10px auto 60px; padding:0 20px; }
+  .hero{ position:relative; overflow:hidden; border-radius:28px; color:#fff; padding:46px 44px;
+    background:linear-gradient(155deg, #9B2F75 0%, var(--maroon-deep) 70%); box-shadow:0 40px 80px -40px rgba(74,18,56,.7); }
+  .hero::before{ content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(420px 260px at 90% 10%, rgba(242,195,91,.22), transparent 70%),
+               repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 2px, transparent 2px 22px); }
+  .hero > *{ position:relative; }
+  .eyebrow{ color:var(--gold); font-weight:700; font-size:13.5px; display:flex; align-items:center; gap:10px; }
+  .eyebrow::before{ content:""; width:28px; height:1.5px; background:var(--gold); }
+  h1{ font-family:var(--display); font-size:clamp(32px,6vw,46px); line-height:1.3; margin:10px 0 8px; }
+  .lead{ color:rgba(255,255,255,.88); font-size:16.5px; max-width:560px; }
+  .updated{ margin-top:14px; font-size:13px; color:rgba(255,255,255,.7); }
+
+  .panel{ background:#fff; border-radius:22px; padding:28px 30px; margin-top:18px; border:1px solid rgba(142,42,107,.12); box-shadow:0 20px 40px -30px rgba(42,27,36,.35); }
+  .panel h2{ font-size:19px; color:var(--maroon); margin-bottom:10px; display:flex; align-items:center; gap:10px; }
+  .panel h2 .n{ font-family:var(--display); color:var(--gold); font-size:20px; }
+  .panel p, .panel li{ font-size:15.5px; color:var(--ink); }
+  .panel p + p, .panel p + ul, .panel ul + p{ margin-top:10px; }
+  .panel ul{ list-style:none; display:grid; gap:8px; }
+  .panel li{ display:flex; gap:10px; align-items:flex-start; }
+  .panel li::before{ content:"◆"; color:var(--gold); font-size:9px; margin-top:9px; flex:none; }
+  .panel b{ color:var(--maroon-deep); }
+  .muted{ color:var(--ink-soft) !important; }
+
+  details{ background:#fff; border-radius:18px; margin-top:12px; border:1px solid rgba(142,42,107,.12); box-shadow:0 14px 30px -26px rgba(42,27,36,.4); }
+  summary{ cursor:pointer; list-style:none; padding:18px 22px; font-weight:700; font-size:16px; color:var(--maroon-deep); display:flex; justify-content:space-between; align-items:center; gap:14px; }
+  summary::-webkit-details-marker{ display:none; }
+  summary::after{ content:"+"; flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:18px; color:var(--maroon); background:var(--tint); transition:transform .2s; }
+  details[open] summary::after{ transform:rotate(45deg); }
+  details .a{ padding:0 22px 20px; font-size:15.5px; color:var(--ink); }
+  details .a p + p, details .a p + ul, details .a ul + p{ margin-top:8px; }
+  details .a ul{ list-style:none; display:grid; gap:6px; }
+  details .a li{ display:flex; gap:10px; }
+  details .a li::before{ content:"◆"; color:var(--gold); font-size:9px; margin-top:9px; flex:none; }
+  .group{ font-family:var(--display); color:var(--maroon); font-size:24px; margin:30px 4px 4px; }
+
+  .contact{ display:flex; flex-wrap:wrap; gap:12px; margin-top:14px; }
+  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:10px; font-family:var(--body); font-weight:700; font-size:15px; border-radius:999px; padding:13px 26px; text-decoration:none; }
+  .btn-maroon{ color:#fff; background:linear-gradient(100deg, var(--maroon-deep), var(--maroon)); }
+  .btn-line{ color:var(--maroon); border:1.6px solid rgba(142,42,107,.35); }
+
+  footer{ text-align:center; color:var(--ink-soft); font-size:13px; padding:0 20px 40px; }
+  footer a{ color:var(--ink-soft); margin:0 8px; }
+
+  @media (max-width:600px){
+    .top{ padding:16px 16px; }
+    .brand img{ height:34px; } .brand span{ font-size:22px; }
+    .top .back{ padding:8px 14px; font-size:13.5px; }
+    main{ padding:0 14px; }
+    .hero{ padding:34px 22px; border-radius:22px; }
+    .panel{ padding:22px 20px; border-radius:18px; }
+    summary{ padding:16px 18px; font-size:15.5px; }
+    details .a{ padding:0 18px 18px; }
+    .contact .btn{ flex:1 1 100%; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="/" class="brand"><img src="/brand/azzamah-icon.svg" alt="شعار عزّامة"><span>عزّامة</span></a>
+  <a href="/q/" class="back">صمّم دعوتك</a>
+</header>
+<main>
+  <section class="hero">
+    <div class="eyebrow">سياسة الخصوصية</div>
+    <h1>بياناتك وبيانات ضيوفك</h1>
+    <p class="lead">هنا نوضح وش نحفظ لما تصمم دعوتك في عزّامة ويرد عليها ضيوفك، ووين تنحفظ، ومين يقدر يشوفها، وكيف تحذفها.</p>
+    <p class="updated">آخر تحديث: ١٨ ديسمبر ٢٠٢٦</p>
+  </section>
+
+  <div class="panel">
+    <h2><span class="n">◆</span> وش نحفظ عنك</h2>
+    <ul>
+      <li><span><b>حسابك:</b> بريدك الإلكتروني وطريقة دخولك (كلمة مرور، أو حساب Google، أو Apple من التطبيق). كلمة المرور ما نشوفها، ينحفظ منها نسخة مشفّرة عند خدمة تسجيل الدخول.</span></li>
+      <li><span><b>دعوتك:</b> كل اللي تكتبه وترفعه وأنت تصمم: الأسماء، التاريخ والمكان، الصور والفيديو والصوت، وحسابات الهدايا لو أضفتها.</span></li>
+      <li><span><b>الدفع:</b> ما نستقبل أي دفع داخل الموقع أو التطبيق، ولا نطلب بيانات بطاقتك. تحوّل بنفسك وترسل الإيصال على واتساب. نحفظ عندنا الرقم المرجعي لدعوتك وحالة الدفع والباقة.</span></li>
+      <li><span><b>على جهازك:</b> الموقع يحفظ مسودة دعوتك وجلسة دخولك في متصفحك، عشان ما يضيع تصميمك لو قفلت الصفحة.</span></li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2><span class="n">◆</span> وش نحفظ عن ضيوفك</h2>
+    <ul>
+      <li><span><b>رد الحضور:</b> لما يرد الضيف على دعوتك نحفظ اسمه ورقم جواله، وهل هو حاضر أو معتذر، وعدد المرافقين، والتهنئة لو كتبها. ورده ينحفظ بعد في متصفحه عشان يشوفه لو رجع للدعوة.</span></li>
+      <li><span><b>قائمة الضيوف والتذاكر:</b> لو سويت قائمة ضيوف، نحفظ اسم كل ضيف وكم شخص مسموح له، ورمز تذكرته، وكم واحد دخل منهم يوم الحفل.</span></li>
+    </ul>
+    <p class="muted">أنت اللي تدخل بيانات ضيوفك أو يكتبونها بأنفسهم في الدعوة، فخلّها على قد حاجة مناسبتك.</p>
+  </div>
+
+  <div class="panel">
+    <h2><span class="n">◆</span> مين يشوف هذي البيانات</h2>
+    <ul>
+      <li><span><b>صفحة الدعوة</b> مفتوحة لأي أحد معه رابطها، بدون كلمة مرور. هذا المقصود منها عشان توصل لضيوفك، فلا تحط فيها شي ما تبي يشوفه غيرهم.</span></li>
+      <li><span><b>ردود الضيوف وقائمتهم</b> تظهر لصاحب الدعوة بس: في حسابه، أو على رابطه الخاص اللي ينفتح بكلمة المرور.</span></li>
+      <li><span><b>لو صممنا دعوتك لك:</b> نرسل لك رابط خاص ورمز. أول ما تفتحه تختار كلمة مرور خاصة فيك، والرمز اللي أرسلناه يوقف. بعدها ردود ضيوفك وقائمتهم ورمز بوابة الحارس تصير عندك، ولوحة الإدارة عندنا تعرض الأعداد بس (كم حاضر، كم معتذر، كم دخل)، بدون أسماء ولا أرقام ولا تهاني.</span></li>
+      <li><span><b>الحارس:</b> أي أحد تعطيه رمز البوابة يقدر يشوف أسماء ضيوفك ويسجّل دخولهم يوم الحفل، فأعطه للي تثق فيه بس. ولو صممنا دعوتك لك، تقدر تغيّر الرمز من رابطك الخاص.</span></li>
+      <li><span><b>فريق عزّامة</b> يشوف محتوى دعوتك نفسها (التصميم والنصوص) عشان نراجع الدفع ونفعّل الباقة أو ننشرها لك.</span></li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2><span class="n">◆</span> وين تنحفظ البيانات</h2>
+    <p>نستخدم خدمات تقنية معروفة، وممكن تكون خوادمها خارج اليمن:</p>
+    <ul>
+      <li><span><b>Supabase:</b> قاعدة البيانات وتسجيل الدخول وصفحات الدعوات.</span></li>
+      <li><span><b>Cloudflare:</b> الصور والفيديو والصوت اللي ترفعها، على media.azzamah.com، وملف تطبيق الأندرويد.</span></li>
+      <li><span><b>Firebase من Google:</b> استضافة صفحات الموقع.</span></li>
+      <li><span><b>واتساب:</b> لما ترسل لنا الإيصال أو تتواصل معنا، الرسالة تمر عبر واتساب وتبقى في محادثتنا معك.</span></li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2><span class="n">◆</span> قياس الزيارات</h2>
+    <p>الصفحة الرئيسية لعزّامة فيها أدوات قياس من Google (Google Analytics) ومن Meta (Meta Pixel)، نعرف منها كم زائر جانا ومن وين، وكم واحد ضغط على أزرار التصميم وواتساب، وهذا يساعدنا في الإعلانات. هذي الأدوات تحط ملفات تعريف (كوكيز) في متصفحك.</p>
+    <p>صفحات الدعوات نفسها اللي توصل لضيوفك ما فيها هذي الأدوات.</p>
+  </div>
+
+  <div class="panel">
+    <h2><span class="n">◆</span> كم نحتفظ بالبيانات، وكيف تحذفها</h2>
+    <p>دعوتك وردودها وقائمة ضيوفها تبقى محفوظة لين تحذفها أنت أو تطلب منّا نحذفها.</p>
+    <ul>
+      <li><span><b>من التطبيق:</b> افتح «دعواتي» واحذف الدعوة. ينحذف رابطها وردود ضيوفها وقائمتهم، والصور والفيديو الخاصة فيها، والحذف ما يرجع.</span></li>
+      <li><span><b>بطلب منك:</b> راسلنا على البريد أو واتساب تحت، وقل لنا وش تبي نحذف: دعوة معيّنة، أو حسابك كامل.</span></li>
+    </ul>
+    <p>وتقدر بعد تطلب نسخة من ردود ضيوفك: تحمّلها كملف Excel من التطبيق أو من رابطك الخاص.</p>
+  </div>
+
+  <div class="panel">
+    <h2><span class="n">◆</span> لو تغيّرت هذي السياسة</h2>
+    <p>لو غيّرنا شي هنا نحدّث هذي الصفحة ونغيّر تاريخ «آخر تحديث» فوق.</p>
+  </div>
+
+  <div class="panel">
+    <h2><span class="n">◆</span> تواصل معنا</h2>
+    <p>أي سؤال عن بياناتك أو بيانات ضيوفك، راسلنا:</p>
+    <div class="contact">
+      <a class="btn btn-maroon" href="https://wa.me/967783092182" target="_blank" rel="noopener noreferrer">واتساب عزّامة</a>
+      <a class="btn btn-line" href="mailto:support@azzamah.com">support@azzamah.com</a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <a href="/">الرئيسية</a> · <a href="/faq/">الأسئلة الشائعة</a> · <a href="/download/">حمّل التطبيق</a>
+  <div>© 2026 عزّامة</div>
+</footer>
+</body>
+</html>
