@@ -53,6 +53,14 @@ const faq = read('public/faq/index.html');
 check('faq: prices match the homepage', ['3,000', '8,000', '15,000', '5,000', '3,000'].every((p) => home.includes(p) && faq.includes(p)));
 const terms = read('public/terms/index.html');
 check('terms: refund and activation match the faq', terms.includes('70%') && terms.includes('12 ساعة') && faq.includes('70%') && faq.includes('12 ساعة'));
+const privacy = read('public/privacy/index.html');
+for (const [name, html] of [['privacy', privacy], ['faq', faq], ['terms', terms]]) {
+  check(`${name}: says 30 days after the event`, html.includes('بعد يوم المناسبة بـ 30 يوم'));
+  check(`${name}: says 90 days with no event date`, html.includes('بـ 90 يوم'));
+}
+check('privacy: no longer says data is kept until you delete it', !privacy.includes('تبقى محفوظة لين تحذفها'));
+check('home: partner join block always visible', /<section id="partner-join">/.test(home) && !/<section id="partner-join"[^>]*hidden/.test(home));
+check('home: partner join goes to WhatsApp', /id="partner-join">[\s\S]*?href="https:\/\/wa\.me\/967783092182\?text=/.test(home));
 check('faq: at least 15 questions', (faq.match(/<summary>/g) || []).length >= 15);
 
 console.log(failures ? failures + ' failed' : 'ALL PASSED');

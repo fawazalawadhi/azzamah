@@ -3,8 +3,9 @@
 // - DELETE /object/<bucket>/<name>      حذف ملف (صاحبه فقط)
 // - POST   /migrate/<bucket>?offset=N   نقل دفعة ملفات من Supabase (بكلمة سر)
 // - GET    /admin/deletion-preview      وش الدعوات اللي جا وقت حذفها (بكلمة سر، بدون حذف)
-// - مرة باليوم (cron): يحذف بيانات الدعوات بعد يوم المناسبة بـ 30 يوم،
-//   فقط لو AUTO_DELETE = "on" (راجع security-fix/phase5_auto_delete.sql)
+// - كل ساعة (cron): يحذف بيانات الدعوات اللي جا وقت حذفها (بعد يوم
+//   المناسبة بـ 30 يوم)، فقط لو AUTO_DELETE = "on"
+//   (راجع security-fix/phase21_auto_delete_all.sql)
 //
 // القراءة ما تمر من هنا: الزوار يقرؤون من media.azzamah.com المربوط
 // بالـ bucket مباشرة، عشان ما نستهلك حد طلبات الـ Worker اليومي.
@@ -82,11 +83,33 @@ export default {
   },
 };
 
-// ---------------- الحذف التلقائي بعد المناسبة بـ 30 يوم ----------------
+// ---------------- الحذف التلقائي (phase21) ----------------
 
 // نحدّ كل تشغيل بعدد قليل عشان نبقى تحت حد طلبات الـ Worker المجاني
 const DELETE_BATCH = 10;
 const SUPABASE_MEDIA_BUCKETS = ['covers', 'videos', 'audio'];
+
+// رابط صفحة الدعوة اللي يفتحه الضيف (invitation-proxy)، عشان نمسحه من الكاش
+const GUEST_PAGE_BASE = 'https://invite.azzamah.com/';
+// Cloudflare يقبل 30 رابط بالطلب الواحد لمسح الكاش
+const PURGE_CHUNK = 30;
+
+// يمسح روابط من كاش Cloudflare، عشان الملف المحذوف ما يظل يطلع من نسخة
+// مخزنة. يحتاج السرّين CF_ZONE_ID و CF_PURGE_TOKEN (README: الحذف التلقائي).
+// يرجع 'skipped' لو السرّين مو موجودين، أو يرمي خطأ لو Cloudflare رفض.
+async function purgeCache(env, urls) {
+  if (!urls.length) return 'nothing';
+  if (!env.CF_ZONE_ID || !env.CF_PURGE_TOKEN) return 'skipped';
+  for (let i = 0; i < urls.length; i += PURGE_CHUNK) {
+    const res = await fetch(`https://api.cloudflare.com/client/v4/zones/${env.CF_ZONE_ID}/purge_cache`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.CF_PURGE_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files: urls.slice(i, i + PURGE_CHUNK) }),
+    });
+    if (!res.ok) throw new Error(`cache purge failed (${res.status})`);
+  }
+  return 'purged';
+}
 
 function serviceHeaders(env) {
   return {
@@ -142,17 +165,19 @@ async function runAutoDelete(env) {
   if (!env.SUPABASE_SERVICE_KEY) return { skipped: 'service key not set' };
 
   const due = await serviceRpc(env, 'deletion_due', { p_limit: DELETE_BATCH });
-  const report = { due: due.length, deleted: 0, failed: [] };
+  const report = { due: due.length, deleted: 0, failed: [], cache: [] };
 
   for (const inv of due) {
     try {
       const media = Array.isArray(inv.media) ? inv.media : [];
       const bySupabaseBucket = {};
+      const cachedUrls = [];
       for (const url of media) {
         const loc = mediaLocation(env, url);
         if (!loc) continue;
         if (loc.where === 'r2') {
           await env.MEDIA.delete(loc.key);
+          cachedUrls.push(url);
         } else {
           (bySupabaseBucket[loc.bucket] ||= []).push(loc.path);
         }
@@ -163,6 +188,15 @@ async function runAutoDelete(env) {
       // صفحة الدعوة HTML
       if (typeof inv.slug === 'string' && /^[a-z0-9-]+$/i.test(inv.slug)) {
         await deleteSupabaseObjects(env, 'invitations-html', [`${inv.slug}.html`]);
+        cachedUrls.push(GUEST_PAGE_BASE + inv.slug);
+      }
+      // مسح النسخ المخزنة في كاش Cloudflare. لو فشل ما يوقف الحذف (الملفات
+      // انحذفت من مكانها)، بس ينكتب في التقرير.
+      try {
+        const c = await purgeCache(env, cachedUrls);
+        if (c === 'skipped') report.cache.push({ id: inv.invitation_id, cache: 'skipped (no CF secrets)' });
+      } catch (e) {
+        report.cache.push({ id: inv.invitation_id, cache: String(e && e.message || e) });
       }
       // آخر خطوة: صف الدعوة (الضيوف والردود معه). لو فشل، يعيد المحاولة بكرة.
       const ok = await serviceRpc(env, 'purge_invitation', {
@@ -187,6 +221,7 @@ async function handleDeletionPreview(request, env) {
   const due = await serviceRpc(env, 'deletion_due', { p_limit: 50 });
   return json({
     autoDelete: env.AUTO_DELETE === 'on' ? 'on' : 'off',
+    cachePurge: env.CF_ZONE_ID && env.CF_PURGE_TOKEN ? 'ready' : 'missing CF_ZONE_ID or CF_PURGE_TOKEN',
     count: due.length,
     invitations: due.map((d) => ({
       slug: d.slug,
