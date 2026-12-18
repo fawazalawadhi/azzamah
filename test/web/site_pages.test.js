@@ -1,4 +1,4 @@
-// الصفحة الرئيسية وصفحتي الخصوصية والأسئلة الشائعة.
+// الصفحة الرئيسية وصفحات الخصوصية والأسئلة الشائعة والشروط والأحكام.
 // التشغيل من جذر المشروع: npm install --no-save jsdom@24 && node test/web/site_pages.test.js
 const fs = require('fs');
 const path = require('path');
@@ -17,11 +17,13 @@ check('trust card says جاهزة في دقائق', /trust-num ar">جاهزة <s
 check('governorates card can break on mobile', home.includes('كل محافظات <span class="m-br">اليمن</span>') && /\.m-br\{ display:block; \}/.test(home));
 check('footer links to /faq/', home.includes('<a href="/faq/">الأسئلة الشائعة</a>'));
 check('footer links to /privacy/', home.includes('<a href="/privacy/">سياسة الخصوصية</a>'));
+check('footer links to /terms/', home.includes('<a href="/terms/">الشروط والأحكام</a>'));
+check('no dead footer links', !/<a href="#">/.test(home.slice(home.indexOf('<footer>'))));
 
 const firebase = JSON.parse(read('firebase.json'));
 const noCache = firebase.hosting.headers.map((h) => h.source);
 
-for (const page of ['privacy', 'faq']) {
+for (const page of ['privacy', 'faq', 'terms']) {
   const file = `public/${page}/index.html`;
   const html = read(file);
   const errors = [];
@@ -49,6 +51,8 @@ for (const page of ['privacy', 'faq']) {
 
 const faq = read('public/faq/index.html');
 check('faq: prices match the homepage', ['3,000', '8,000', '15,000', '5,000', '3,000'].every((p) => home.includes(p) && faq.includes(p)));
+const terms = read('public/terms/index.html');
+check('terms: refund and activation match the faq', terms.includes('70%') && terms.includes('12 ساعة') && faq.includes('70%') && faq.includes('12 ساعة'));
 check('faq: at least 15 questions', (faq.match(/<summary>/g) || []).length >= 15);
 
 console.log(failures ? failures + ' failed' : 'ALL PASSED');
