@@ -6,6 +6,7 @@ import '../../models/invitation_section.dart';
 import '../../models/overlay_element.dart';
 import '../../models/plan_limits.dart';
 import '../../models/program_item.dart';
+import '../../models/program_rule_icons.dart';
 import '../../models/section_styles.dart';
 import '../../theme/font_catalog.dart';
 import '../public_endpoints.dart';
@@ -2360,23 +2361,58 @@ $rsvpScript$giftsScript$pdfScript
 // المفتاحية العربية المستخدمة بـ _iconForLabel بفلاتر بالضبط. ما فيه
 // تطابق يرجع null فتُعرض نقطة بيضاء بسيطة بمكانها (dot-plain بالـ CSS).
 String? _iconForProgramLabel(String label) {
-  if (label.contains('استقبال')) return _iconCelebration;
-  if (label.contains('زفة') || label.contains('عرس') || label.contains('زواج')) return _iconHeart;
-  if (label.contains('عشاء') || label.contains('غداء') || label.contains('طعام') || label.contains('أكل')) {
-    return _iconRestaurant;
+  switch (programIconKind(label)) {
+    case ProgramIconKind.reception:
+      return _iconCelebration;
+    case ProgramIconKind.zaffa:
+      return _iconHeart;
+    case ProgramIconKind.dinner:
+      return _iconRestaurant;
+    case ProgramIconKind.cake:
+      return _iconCake;
+    case ProgramIconKind.gifts:
+      return _iconGift;
+    case ProgramIconKind.coffee:
+      return _iconCafe;
+    case ProgramIconKind.speech:
+      return _iconMic;
+    case ProgramIconKind.shabka:
+      return _iconRing;
+    case ProgramIconKind.farewell:
+      return _iconFarewell;
+    case ProgramIconKind.prayer:
+      return _iconPrayer;
+    case ProgramIconKind.poetry:
+      return _iconFeather;
+    case ProgramIconKind.music:
+      return _iconMusic;
+    case null:
+      return null;
   }
-  if (label.contains('كيك') || label.contains('قص الكيك')) return _iconCake;
-  if (label.contains('هداي')) return _iconGift;
-  if (label.contains('ضياف') || label.contains('قهوة') || label.contains('شاي')) return _iconCafe;
-  if (label.contains('فقر') ||
-      label.contains('عرض') ||
-      label.contains('فرقة') ||
-      label.contains('موسيقى') ||
-      label.contains('غناء')) {
-    return _iconMusic;
-  }
-  return null;
 }
+
+// أيقونات أضيفت مع اقتراحات البرنامج والقواعد (نفس سماكة الخط 2).
+const String _iconMic =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M18 11a6 6 0 0 1-12 0M12 17v4M8.5 21h7"/></svg>';
+const String _iconRing =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<circle cx="12" cy="15" r="6"/><path d="M9.5 3.5h5l1.5 2.5-4 3-4-3z"/></svg>';
+const String _iconFarewell =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M3 21h18M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M14 12h.01"/></svg>';
+const String _iconPrayer =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/><path d="M17 3v4M15 5h4"/></svg>';
+const String _iconFeather =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M20 4c-6 0-11 4-12 11l-1 5"/><path d="M8 15c4 0 8-2 10-6M11 10h5"/></svg>';
+const String _iconCamera =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const String _iconParking =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/></svg>';
 
 const String _iconCelebration =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
@@ -2415,8 +2451,6 @@ const String _iconPdf =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>'
     '<path d="M9 15v-3h1.3a1 1 0 1 1 0 2H9m4-2v3m0-3h1.2a.8.8 0 0 1 .8.8v1.4a.8.8 0 0 1-.8.8H13m4-3h1.5M17 15v-3"/></svg>';
-// أيقونات اختيار RSVP (celebration/event_busy) - مطابقة لـ _RsvpChoiceCard.
-const String _iconCelebrationChoice = _iconCelebration;
 // تأكيد الحضور: سأحضر = صح داخل دائرة (نفس أيقونة زر «الحضور» بالشريط)،
 // وأعتذر = X خفيفة داخل دائرة. نفس سماكة الخط لكل أيقونات الصفحة.
 const String _iconRsvpYes = _iconCheckCircle;
@@ -2427,9 +2461,6 @@ const String _noBadge = '<span class="no-badge"><svg viewBox="0 0 20 20">'
 const String _iconRsvpNo =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<circle cx="12" cy="12" r="9"/><path d="m9.5 9.5 5 5M14.5 9.5l-5 5"/></svg>';
-const String _iconEventBusy =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M9 15l6 6M15 15l-6 6"/></svg>';
 // تلميح الضغط لتشغيل الفيديو (Icons.play_arrow_rounded) وتلميح السكرول
 // (Icons.keyboard_arrow_down) فوق الغلاف - مطابقة لـ _TapHint/_ScrollHint.
 const String _iconPlay =

@@ -66,19 +66,18 @@ String _programIcon(_Sty st, String label) {
 /// أيقونة قاعدة من قواعد الحفل، من كلماتها. [no] = قاعدة منع (يمنع/ممنوع/
 /// عدم/نرجو عدم) فتنرسم الأيقونة بخط مائل فوقها.
 ({String svg, String emoji, bool no}) _ruleIcon(String rule) {
-  final no = rule.contains('يمنع') || rule.contains('ممنوع') || rule.contains('عدم') || rule.startsWith('لا ');
-  if (rule.contains('تدخين') || rule.contains('شيشة')) return (svg: _iconSmoke, emoji: '🚭', no: no);
-  if (rule.contains('تصوير') || rule.contains('جوال') || rule.contains('كاميرا') || rule.contains('الهاتف')) {
-    return (svg: _iconPhone, emoji: '📵', no: no);
-  }
-  if (rule.contains('أطفال') || rule.contains('اطفال') || rule.contains('الصغار')) return (svg: _iconChild, emoji: '🧒', no: no);
-  if (rule.contains('لبس') || rule.contains('ملابس') || rule.contains('اللباس') || rule.contains('الزي')) {
-    return (svg: _iconDress, emoji: '👗', no: no);
-  }
-  if (rule.contains('موعد') || rule.contains('وقت') || rule.contains('الساعة') || rule.contains('الحضور')) {
-    return (svg: _iconClock, emoji: '🕗', no: no);
-  }
-  return (svg: _iconCheckCircle, emoji: no ? '🚫' : '✅', no: false);
+  final k = ruleIconKind(rule);
+  final svg = switch (k.kind) {
+    RuleIconKind.smoking => _iconSmoke,
+    RuleIconKind.photo => _iconCamera,
+    RuleIconKind.phone => _iconPhone,
+    RuleIconKind.children => _iconChild,
+    RuleIconKind.dress => _iconDress,
+    RuleIconKind.time => _iconClock,
+    RuleIconKind.parking => _iconParking,
+    RuleIconKind.general => _iconCheckCircle,
+  };
+  return (svg: svg, emoji: '', no: k.no);
 }
 
 // ---------------- الموعد والقاعة ----------------

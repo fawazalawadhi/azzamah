@@ -1,6 +1,7 @@
 import 'package:azzamah/models/invitation_draft.dart';
 import 'package:azzamah/models/plan_catalog.dart';
 import 'package:azzamah/models/plan_limits.dart';
+import 'package:azzamah/models/program_rule_icons.dart';
 import 'package:azzamah/models/social_link.dart';
 import 'package:azzamah/services/html_export/invitation_html_generator.dart';
 import 'package:azzamah/widgets/plan_watermark.dart';
@@ -121,5 +122,20 @@ void main() {
         expect(emoji.allMatches(visible).map((m) => m.group(0)).toList(), isEmpty, reason: 'rsvp=$rsvp venue=$venue');
       }
     }
+  });
+
+  test('every editor suggestion has its own icon, same as the guest page', () {
+    for (final p in kProgramSuggestions) {
+      expect(programIconKind(p), isNotNull, reason: p);
+    }
+    expect(kProgramSuggestions.map(programIconKind).toSet().length, kProgramSuggestions.length);
+    for (final r in kRuleSuggestions) {
+      expect(ruleIconKind(r).kind, isNot(RuleIconKind.general), reason: r);
+    }
+    expect(ruleIconKind('يمنع التدخين').no, isTrue);
+    expect(ruleIconKind('المواقف متوفرة').no, isFalse);
+    expect(matchingSuggestions(kProgramSuggestions, 'كيك'), ['قطع الكيك']);
+    expect(matchingSuggestions(kRuleSuggestions, '', exclude: ['يمنع التدخين']), isNot(contains('يمنع التدخين')));
+    expect(matchingSuggestions(kRuleSuggestions, 'التصوير'), ['يمنع التصوير']);
   });
 }

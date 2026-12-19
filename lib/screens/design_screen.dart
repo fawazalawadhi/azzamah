@@ -34,6 +34,8 @@ import '../providers/template_provider.dart';
 import '../theme/app_fonts.dart';
 import '../theme/app_theme.dart';
 import '../widgets/plan_lock_widget.dart';
+import '../widgets/program_rule_suggestions.dart';
+import '../models/program_rule_icons.dart';
 import '../widgets/smart_image.dart';
 import '../widgets/title_design_picker.dart';
 import '../widgets/guest_page_preview.dart';
@@ -1918,6 +1920,13 @@ class _RulesEditorState extends State<_RulesEditor> {
   final _newRuleController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    // الاقتراحات تتصفّى مع الكتابة
+    _newRuleController.addListener(() => setState(() {}));
+  }
+
+  @override
   void dispose() {
     _newRuleController.dispose();
     super.dispose();
@@ -1949,6 +1958,8 @@ class _RulesEditorState extends State<_RulesEditor> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
+                RuleItemIcon(rule: rules[i], size: 32),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1981,7 +1992,7 @@ class _RulesEditorState extends State<_RulesEditor> {
               child: TextField(
                 controller: _newRuleController,
                 enabled: !atCap,
-                decoration: InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'اكتب شرط جديد واضغط إضافة...'),
+                decoration: InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'اكتب شرط أو اختر من الاقتراحات...'),
                 onSubmitted: atCap ? null : (_) => _submit(),
               ),
             ),
@@ -1993,6 +2004,15 @@ class _RulesEditorState extends State<_RulesEditor> {
             ),
           ],
         ),
+        if (!atCap)
+          ItemSuggestions(
+            rules: true,
+            suggestions: matchingSuggestions(kRuleSuggestions, _newRuleController.text, exclude: rules),
+            onPick: (s) {
+              widget.design.addRule(s);
+              _newRuleController.clear();
+            },
+          ),
       ],
     );
   }
@@ -2045,6 +2065,23 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
   final Map<String, TextEditingController> _labelControllers = {};
   final _newTimeController = TextEditingController();
   final _newLabelController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _newLabelController.addListener(() => setState(() {}));
+  }
+
+  /// اختيار اقتراح: يعبّي الوصف، ولو ما فيه وقت يفتح منتقي الوقت ثم يضيف.
+  Future<void> _pickSuggestion(String label) async {
+    _newLabelController.text = label;
+    if (_newTimeController.text.trim().isEmpty) {
+      final picked = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+      if (!mounted) return;
+      if (picked != null) _newTimeController.text = _formatProgramTime(picked);
+    }
+    _submit();
+  }
 
   @override
   void dispose() {
@@ -2113,6 +2150,8 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
+                ProgramItemIcon(label: item.label, size: 32),
+                const SizedBox(width: 8),
                 SizedBox(
                   width: 100,
                   child: TextField(
@@ -2187,7 +2226,7 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
               child: TextField(
                 controller: _newLabelController,
                 enabled: !atCap,
-                decoration: InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'وصف عنصر جديد...', isDense: true),
+                decoration: InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'اكتب وصف أو اختر من الاقتراحات...', isDense: true),
                 onSubmitted: atCap ? null : (_) => _submit(),
               ),
             ),
@@ -2201,6 +2240,16 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
             ),
           ],
         ),
+        if (!atCap)
+          ItemSuggestions(
+            rules: false,
+            suggestions: matchingSuggestions(
+              kProgramSuggestions,
+              _newLabelController.text,
+              exclude: items.map((e) => e.label),
+            ),
+            onPick: _pickSuggestion,
+          ),
       ],
     );
   }
