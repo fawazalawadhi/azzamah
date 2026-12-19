@@ -61,13 +61,34 @@ class DesignProvider extends ChangeNotifier {
   /// وقت النشر (راجع publish). يُمرَّر من AuthProvider عبر main.dart.
   bool isAdmin = false;
 
-  String get _newInvitationTier =>
-      isAdmin ? 'professional' : (partnerPlanTier ?? requestedPlanTier);
+  String get _newInvitationTier => isAdmin
+      ? (adminTemplatePlan ?? 'professional')
+      : (partnerPlanTier ?? requestedPlanTier);
+
+  /// للأدمن بس: باقة القالب اللي يصممه الحين (البسيطة/الزفاف/البوابة).
+  /// المحرر يشتغل بحدود هذي الباقة، والقالب ينحفظ عليها. null = تصميم
+  /// عادي (دعوة لعميل) بكل المميزات مثل قبل. الشريك والعميل ما يوصلون له.
+  String? adminTemplatePlan;
+
+  /// يبدأ/يغيّر وضع "تصميم قالب لباقة" (للأدمن بس، غيره يتجاهل).
+  void setAdminTemplatePlan(String? tier) {
+    if (!isAdmin) {
+      adminTemplatePlan = null;
+      return;
+    }
+    adminTemplatePlan = tier == null ? null : paidTierAtLeast(tier);
+    if (editingInvitationId == null && viewingInvitationId == null) {
+      planTier = _newInvitationTier;
+      loadPlanLimits();
+    }
+    notifyListeners();
+  }
 
   /// يُستدعى من main.dart مع updatePartnerPlanTier.
   void updateAdmin(bool value) {
     if (value == isAdmin) return;
     isAdmin = value;
+    if (!value) adminTemplatePlan = null;
     if (editingInvitationId == null && viewingInvitationId == null) {
       planTier = _newInvitationTier;
       loadPlanLimits();
@@ -138,10 +159,23 @@ class DesignProvider extends ChangeNotifier {
     _invitationOverrides = id == null ? null : await fetchInvitationOverrides(id);
   }
 
+  /// حدود باقة معيّنة (لفحص القالب قبل حفظه). null لو ما انقرت.
+  Future<PlanLimits?> fetchLimitsFor(String tier) async {
+    try {
+      final row = await supabase.from('plan_limits').select().eq('tier', tier).maybeSingle();
+      return row == null ? null : PlanLimits.fromJson(row);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> loadPlanLimits() async {
     try {
-      final row = await supabase.from('plan_limits').select().eq('tier', planTier).maybeSingle();
-      if (row != null) {
+      final tier = planTier;
+      final row = await supabase.from('plan_limits').select().eq('tier', tier).maybeSingle();
+      // لو تغيّرت الباقة وإحنا ننتظر (مثلاً الأدمن غيّر باقة القالب)، نترك
+      // الرد القديم عشان ما يغطي على حدود الباقة الجديدة.
+      if (row != null && tier == planTier) {
         planLimits = PlanLimits.fromJson(row).withOverridesFromRow(_invitationOverrides);
         notifyListeners();
       }
@@ -166,6 +200,7 @@ class DesignProvider extends ChangeNotifier {
     awaitingPayment = false;
     this.planTier = planTier ?? 'free';
     referenceCode = null; // وضع عرض للزوار - لا علاقة له بترقية أي أحد
+    adminTemplatePlan = null;
     _invitationOverrides = null;
     loadPlanLimits();
     notifyListeners();
@@ -183,6 +218,7 @@ class DesignProvider extends ChangeNotifier {
     // دعوة جديدة من قالب: لازم ننسى أي دعوة كنا نعدّلها قبل، وإلا النشر
     // يكتب فوق تلك الدعوة القديمة بدل ما ينشئ دعوة جديدة.
     editingInvitationId = null;
+    adminTemplatePlan = null;
     viewingInvitationId = null;
     // دعوة جديدة: باقة القالب (أقلها الأساسية) أو باقة الشريك المتفق عليها
     requestedPlanTier = paidTierAtLeast(template.requiredPlan);
@@ -215,6 +251,7 @@ class DesignProvider extends ChangeNotifier {
 
     editingInvitationId = null;
     viewingInvitationId = null;
+    adminTemplatePlan = null;
     requestedPlanTier = 'standard';
     awaitingPayment = false;
     planTier = _newInvitationTier;
@@ -779,6 +816,7 @@ class DesignProvider extends ChangeNotifier {
   }
   Future<void> loadInvitationForEdit(Map invitation) async {
     _draft = InvitationDraft.fromJson(invitation['draft_json']);
+    adminTemplatePlan = null;
 
     editingInvitationId = invitation['id'];
 

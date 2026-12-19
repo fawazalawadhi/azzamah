@@ -34,6 +34,8 @@ import '../providers/template_provider.dart';
 import '../theme/app_fonts.dart';
 import '../theme/app_theme.dart';
 import '../widgets/plan_lock_widget.dart';
+import '../widgets/admin_template_plan_bar.dart';
+import '../models/template_plan_check.dart';
 import '../widgets/program_rule_suggestions.dart';
 import '../models/program_rule_icons.dart';
 import '../widgets/smart_image.dart';
@@ -52,6 +54,29 @@ const _fallingPresetEmojis = ['🌹', '🌸', '❤️', '✨', '🎉', '❄️',
 /// تحكم غير مخوّل يجب إما تعطيله بوضوح مع رسالة، أو - أفضل - يبقى قابل
 /// للضغط لكن يشرح للمستخدم السبب ويقوده لصفحة الدفع مباشرة.
 void _showPlanLockDialog(BuildContext context, DesignProvider design, {String? body}) {
+  // الأدمن يصمم قالب لباقة: القفل من باقة القالب نفسها، مو دفع.
+  final templateTier = design.isAdmin ? design.adminTemplatePlan : null;
+  if (templateTier != null) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('مقفولة بباقة ${planTierLabel(templateTier)}'),
+        content: const Text('هذي الميزة مو ضمن باقة القالب. لو تبيها، غيّر باقة القالب من الشريط فوق المحرر.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final picked = await pickTemplatePlan(context, current: templateTier);
+              if (picked != null) design.setAdminTemplatePlan(picked);
+            },
+            child: const Text('تغيير الباقة'),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
   PlanLockedAction.show(
     context,
     title: 'ميزة مقفولة بباقتك الحالية',
@@ -298,10 +323,12 @@ class _DesignScreenState extends State<DesignScreen> {
     if (userId == null || !context.mounted) return;
     final isAdmin = context.read<AuthProvider>().isAdmin;
     final nameController = TextEditingController();
-    bool isPublic = false;
+    bool isPublic = isAdmin && design.adminTemplatePlan != null;
     EventCategory category = design.draft.category;
     // القالب العام يحتاج باقة مدفوعة (ما فيه باقة مجانية)، نفس قائمة القوالب بالأدمن.
-    String requiredPlan = 'standard';
+    // الأدمن اللي يصمم قالب لباقة: نفس باقته، ويقدر يحفظه عام مباشرة.
+    final templateTier = isAdmin ? design.adminTemplatePlan : null;
+    String requiredPlan = templateTier ?? 'standard';
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -363,6 +390,44 @@ class _DesignScreenState extends State<DesignScreen> {
       ),
     );
     nameController.dispose();
+
+    if (result != null && (result['name'] as String).isNotEmpty && isAdmin && result['public'] == true && context.mounted) {
+      // فحص قبل الحفظ: وش بالتصميم أكبر من باقة القالب
+      final tier = result['requiredPlan'] as String? ?? 'standard';
+      final limits = await design.fetchLimitsFor(tier);
+      if (!context.mounted) return;
+      final above = limits == null ? const <String>[] : featuresAbovePlan(design.draft, limits);
+      if (above.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('القالب فيه أشياء مو من باقة ${planTierLabel(tier)}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('شيلها قبل الحفظ، أو اختر باقة أعلى للقالب:'),
+                const SizedBox(height: 10),
+                for (final a in above)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.remove_circle_outline, size: 18, color: AppColors.danger),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(a)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام'))],
+          ),
+        );
+        return;
+      }
+    }
 
     if (result != null && (result['name'] as String).isNotEmpty) {
       final messenger = ScaffoldMessenger.of(context);
@@ -1021,6 +1086,7 @@ class _ControlsPanel extends StatelessWidget {
           if (isWide) {
             return Column(
               children: [
+                const AdminTemplatePlanBar(),
                 const SizedBox(height: 12),
                 bar,
                 Expanded(child: views),
@@ -1029,6 +1095,7 @@ class _ControlsPanel extends StatelessWidget {
           }
           return Column(
             children: [
+              const AdminTemplatePlanBar(),
               bar,
               Expanded(child: views),
             ],
