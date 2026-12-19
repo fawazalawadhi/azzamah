@@ -348,7 +348,8 @@ Future<String> generateInvitationHtml(
       font-weight: 600;
       text-decoration: none;
     }
-    .map-button svg { width: 18px; height: 18px; }
+    .map-button svg { width: 18px; height: 18px; flex: none; }
+    .map-button { white-space: nowrap; }
     .add-to-calendar { margin-top: 10px; }
 
     /* -------- قسم D: عنوان القسم + برنامج الحفل + قواعد وتعليمات -------- */
@@ -468,7 +469,7 @@ Future<String> generateInvitationHtml(
     .rules-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
     .rule-item {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 10px;
       width: 100%;
       padding: 12px 16px;
@@ -477,10 +478,14 @@ Future<String> generateInvitationHtml(
       border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.25)};
       text-align: right;
     }
-    .rule-item .rule-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent2); }
-    .rule-item .rule-icon svg { width: 18px; height: 18px; display: block; }
-    .rule-item .rule-icon.no { position: relative; }
-    .rule-item .rule-icon.no::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px; background: #C0392B; border-radius: 2px; transform: translate(-50%, -50%) rotate(-45deg); }
+    .rule-item .rule-icon {
+      position: relative; flex: none; width: 32px; height: 32px; border-radius: 999px;
+      display: flex; align-items: center; justify-content: center;
+      background: ${_accentRgba(draft.primaryColorValue, 0.10)}; color: var(--accent2);
+    }
+    .rule-item .rule-icon svg { width: 17px; height: 17px; display: block; }
+    .rule-item .rule-icon .no-badge { position: absolute; top: -3px; left: -3px; display: flex; width: 14px; height: 14px; border-radius: 999px; background: #fff; }
+    .rule-item .rule-icon .no-badge svg { width: 14px; height: 14px; }
     .rule-item .rule-text {
       flex: 1;
       min-width: 0;
@@ -666,12 +671,19 @@ Future<String> generateInvitationHtml(
       cursor: pointer;
       display: flex; flex-direction: column; align-items: center; gap: 6px;
     }
-    .rsvp-choice svg { width: 24px; height: 24px; }
-    .rsvp-choice.active {
-      background: ${_accentRgba(draft.primaryColorValue, 0.14)};
-      border-color: var(--accent);
+    .rsvp-choice svg { width: 28px; height: 28px; }
+    /* سأحضر بارزة بلون الدعوة، وأعتذر هادية */
+    .rsvp-choice[data-value="yes"] {
+      background: ${_accentRgba(draft.primaryColorValue, 0.10)};
+      border-color: ${_accentRgba(draft.primaryColorValue, 0.35)};
     }
-    .rsvp-choice[data-value="no"].active { color: #757575; border-color: #9e9e9e; }
+    .rsvp-choice[data-value="no"] { color: #8A8190; }
+    .rsvp-choice.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .rsvp-choice[data-value="no"].active { background: rgba(117,117,117,.12); color: #616161; border-color: #9e9e9e; }
     .rsvp-form { display: none; flex-direction: column; gap: 12px; width: 100%; text-align: right; }
     .rsvp-field {
       width: 100%;
@@ -1349,7 +1361,7 @@ String _buildRulesList(List<String> rules, _Sty st) {
     final ic = _ruleIcon(r);
     return '''
     <div class="rule-item">
-      <div class="rule-icon${ic.no ? ' no' : ''}">${ic.svg}</div>
+      <div class="rule-icon">${ic.svg}${ic.no ? _noBadge : ''}</div>
       <div class="rule-text">${_esc(r)}</div>
     </div>''';
   }).join();
@@ -2405,6 +2417,16 @@ const String _iconPdf =
     '<path d="M9 15v-3h1.3a1 1 0 1 1 0 2H9m4-2v3m0-3h1.2a.8.8 0 0 1 .8.8v1.4a.8.8 0 0 1-.8.8H13m4-3h1.5M17 15v-3"/></svg>';
 // أيقونات اختيار RSVP (celebration/event_busy) - مطابقة لـ _RsvpChoiceCard.
 const String _iconCelebrationChoice = _iconCelebration;
+// تأكيد الحضور: سأحضر = صح داخل دائرة (نفس أيقونة زر «الحضور» بالشريط)،
+// وأعتذر = X خفيفة داخل دائرة. نفس سماكة الخط لكل أيقونات الصفحة.
+const String _iconRsvpYes = _iconCheckCircle;
+// شارة "ممنوع" لقواعد المنع: دائرة حمراء فيها شرطة بيضاء، بزاوية الأيقونة
+// بدل خط مائل فوقها (كان يقطع الرسمة).
+const String _noBadge = '<span class="no-badge"><svg viewBox="0 0 20 20">'
+    '<circle cx="10" cy="10" r="9" fill="#C0392B"/><path d="M5.5 10h9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span>';
+const String _iconRsvpNo =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<circle cx="12" cy="12" r="9"/><path d="m9.5 9.5 5 5M14.5 9.5l-5 5"/></svg>';
 const String _iconEventBusy =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M9 15l6 6M15 15l-6 6"/></svg>';

@@ -209,7 +209,7 @@ String _programAgenda(List<ProgramItem> items, _Sty st) {
 String _rulesGrid(List<String> rules, _Sty st) {
   final items = rules.map((r) {
     final ic = _ruleIcon(r);
-    return '<div class="rg-item${ic.no ? ' no' : ''}"><div class="rg-icon">${_ico(st, ic.svg, ic.emoji)}</div>'
+    return '<div class="rg-item${ic.no ? ' no' : ''}"><div class="rg-icon">${ic.svg}${ic.no ? _noBadge : ''}</div>'
         '<div class="rg-text">${_esc(r)}</div></div>';
   }).join();
   return '<div class="rules-grid">$items</div>';
@@ -223,20 +223,20 @@ String _rulesGrid(List<String> rules, _Sty st) {
   switch (st.rsvp) {
     case 'cards':
       return (
-        yes: '<span class="rc-emoji">$_iconCelebrationChoice</span><span class="rc-t">سأحضر</span><span class="rc-s">بكون معكم</span>',
-        no: '<span class="rc-emoji">$_iconEventBusy</span><span class="rc-t">أعتذر</span><span class="rc-s">ما أقدر أحضر</span>',
+        yes: '<span class="rc-emoji">$_iconRsvpYes</span><span class="rc-t">سأحضر</span><span class="rc-s">بكون معكم</span>',
+        no: '<span class="rc-emoji">$_iconRsvpNo</span><span class="rc-t">أعتذر</span><span class="rc-s">ما أقدر أحضر</span>',
       );
     case 'wide':
       return (
-        yes: '${_ico(st, _iconCelebrationChoice, '🎉')}<span>سأحضر بإذن الله</span>',
-        no: '<span>أعتذر عن الحضور</span>',
+        yes: '$_iconRsvpYes<span>سأحضر بإذن الله</span>',
+        no: '$_iconRsvpNo<span>أعتذر عن الحضور</span>',
       );
     case 'question':
       return (yes: '<span>إي، بحضر</span>', no: '<span>ما أقدر</span>');
     default:
       return (
-        yes: '${_ico(st, _iconCelebrationChoice, '🎉')}<span>سأحضر</span>',
-        no: '${_ico(st, _iconEventBusy, '💐')}<span>أعتذر</span>',
+        yes: '$_iconRsvpYes<span>سأحضر</span>',
+        no: '$_iconRsvpNo<span>أعتذر</span>',
       );
   }
 }
@@ -310,7 +310,7 @@ String _sectionStylesCss(InvitationDraft draft) {
 
     /* الموعد والقاعة: أزرار الخريطة والتقويم جنب بعض */
     .venue-actions { display: flex; gap: 10px; width: 100%; }
-    .venue-actions .map-button { flex: 1; margin-top: 0; min-height: 46px; }
+    .venue-actions .map-button { flex: 1; min-width: 0; margin-top: 0; min-height: 46px; padding: 10px 8px; gap: 6px; font-size: 13.5px; }
     .venue-actions .va-fill { background: var(--accent); color: #fff; border-color: var(--accent); }
     .map-button .emo { font-size: 17px; }
 
@@ -395,7 +395,9 @@ String _sectionStylesCss(InvitationDraft draft) {
     .rg-item { padding: 14px 8px; border-radius: 16px; background: $a06; border: 1px solid $a25; display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .rg-icon { position: relative; width: 44px; height: 44px; border-radius: 999px; background: $d14; color: var(--accent2); display: flex; align-items: center; justify-content: center; font-size: 22px; }
     .rg-icon svg { width: 22px; height: 22px; }
-    .rg-item.no .rg-icon::after { content: ""; position: absolute; width: 34px; height: 2.5px; background: #C0392B; transform: rotate(-45deg); border-radius: 2px; }
+    /* قاعدة منع: شارة حمراء صغيرة بزاوية الدائرة، ما تلمس الأيقونة */
+    .no-badge { position: absolute; top: -3px; left: -3px; display: flex; width: 18px; height: 18px; border-radius: 999px; background: #fff; }
+    .no-badge svg { width: 18px !important; height: 18px !important; display: block; }
     .rg-text { font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--text); }
     .section-shell > .timeline + .rules-grid,
     .section-shell > .program-rail + .rules-list, .section-shell > .program-rail + .rules-grid,
@@ -410,8 +412,9 @@ String _sectionStylesCss(InvitationDraft draft) {
     /* تأكيد الحضور: بطاقتين كبار */
     .rsvp-s-cards .rsvp-choice { max-width: none; min-height: 128px; border-radius: 22px; background: rgba(255,255,255,.75); border: 1.5px solid $a25; justify-content: center; gap: 4px; }
     .rsvp-s-cards .rc-emoji { display: inline-flex; line-height: 1; margin-bottom: 4px; }
-    .rsvp-s-cards .rc-emoji svg { width: 34px; height: 34px; color: var(--accent2); }
-    .rsvp-s-cards .rsvp-choice[data-value="yes"].active .rc-emoji svg { color: #fff; }
+    .rsvp-s-cards .rc-emoji svg { width: 40px; height: 40px; color: currentColor; }
+    .rsvp-s-cards .rsvp-choice[data-value="yes"] { background: $a10; border-color: $a35; }
+    .rsvp-s-cards .rsvp-choice[data-value="no"] { color: #8A8190; }
     .rsvp-s-cards .rc-t { font-size: 16px; font-weight: 800; }
     .rsvp-s-cards .rc-s { font-size: 12px; font-weight: 600; color: var(--muted); }
     .rsvp-s-cards .rsvp-choice[data-value="yes"].active { background: var(--accent); color: #fff; border-color: var(--accent); }
