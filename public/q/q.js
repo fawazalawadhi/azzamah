@@ -58,14 +58,14 @@
 
   var TIER_RANK = { free: 0, standard: 1, plus: 2, professional: 3 };
   var PLANS = [
-    { tier: 'standard', name: 'البسيطة', price: 3000, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
+    { tier: 'standard', name: 'البسيطة', price: 3000, priceSar: 25, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
       ['حتى 50 رد تأكيد حضور'], ['القوالب العادية'], ['موسيقى وعدّ تنازلي ورابط الخريطة'],
       ['دفتر التهاني والهدايا ورابط الردود لك'], ['قائمة ضيوف حتى 50 وتصديرها'],
       ['فيديو الدعوة وعرض الصور', false], ['تذاكر الباركود والحارس', false]] },
-    { tier: 'plus', name: 'الزفاف', price: 8000, featured: true, tagline: 'كل شي لزفاف كامل', features: [
+    { tier: 'plus', name: 'الزفاف', price: 8000, priceSar: 60, featured: true, tagline: 'كل شي لزفاف كامل', features: [
       ['حتى 300 رد تأكيد حضور'], ['كل القوالب'], ['فيديو الدعوة وعرض الصور'], ['PDF وخلفيات الأقسام'],
       ['برنامج ومعرض وقواعد بدون حدود'], ['قائمة ضيوف حتى 300 وتصديرها'], ['تذاكر الباركود والحارس', false]] },
-    { tier: 'professional', name: 'البوابة', price: 15000, tagline: 'الزفاف ومعه ضبط الباب', features: [
+    { tier: 'professional', name: 'البوابة', price: 15000, priceSar: 110, tagline: 'الزفاف ومعه ضبط الباب', features: [
       ['كل مزايا الزفاف'], ['تذكرة باركود لكل ضيف (حتى 300)'], ['الحارس من أي عدد جوالات على الباب'],
       ['يشتغل حتى بدون نت'], ['تشوف مين دخل وكم باقي']] }
   ];
@@ -100,6 +100,9 @@
     });
   }
   function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  // أي سعر يطلع بالعملتين: "3,000 ريال يمني قديم · 25 ريال سعودي"
+  var YER = 'ريال يمني قديم', SAR = 'ريال سعودي';
+  function dualPrice(p) { return fmt(p.price) + ' ' + YER + ' · ' + fmt(p.priceSar) + ' ' + SAR; }
   function plan(tier) { return PLANS.filter(function (p) { return p.tier === tier; })[0] || PLANS[1]; }
   function rank(tier) { return TIER_RANK[tier] || 0; }
   function svg(paths, cls) { return '<svg viewBox="0 0 24 24" class="' + (cls || '') + '" aria-hidden="true">' + paths + '</svg>'; }
@@ -440,7 +443,8 @@
         (p.featured ? '<span class="badge">الأكثر طلباً</span>' : '') +
         '<span class="p-eyebrow">' + esc(p.tagline) + '</span>' +
         '<h3>' + esc(p.name) + '</h3>' +
-        '<div class="price"><strong>' + fmt(p.price) + '</strong><span>﷼ للدعوة</span></div>' +
+        '<div class="price"><strong>' + fmt(p.price) + '</strong><span>' + YER + ' للدعوة</span></div>' +
+        '<div class="price-sar">أو ' + fmt(p.priceSar) + ' ' + SAR + '</div>' +
         '<ul>' + p.features.map(function (f) {
           return '<li' + (f[1] === false ? ' class="off"' : '') + '><i></i>' + esc(f[0]) + '</li>';
         }).join('') + '</ul>' +
@@ -567,6 +571,9 @@
     d.slug = null;
     d.isPublished = false;
     d.baseTemplateId = t.id;
+    // دعوة جديدة = تبدأ بغطاء الفتح (الضيف يضغط الشكل فتنفتح الدعوة بالصوت).
+    d.openingGate = true;
+    if (['heart', 'circle', 'square'].indexOf(d.gateShape) < 0) d.gateShape = 'heart';
     // لو العميل كتب بياناته من قبل، تنتقل للقالب الجديد.
     if (keep && (state.templateId || state.needTemplate)) {
       ['titleText', 'hostIntroText', 'hostFamilyLine1', 'hostFamilyLine2', 'locationText', 'locationMapUrl',
@@ -658,7 +665,7 @@
 
   function renderPublishPlan() {
     var p = plan(state.plan || 'plus');
-    $('publishPlan').innerHTML = '<div><b>' + esc(p.name) + '</b> <button type="button" id="changePlan">تغيير</button></div><span>' + fmt(p.price) + ' ﷼</span>';
+    $('publishPlan').innerHTML = '<div><b>' + esc(p.name) + '</b> <button type="button" id="changePlan">تغيير</button></div><span>' + dualPrice(p) + '</span>';
     $('changePlan').onclick = function () { show('plan'); };
     var b = $('publishBtn');
     b.textContent = state.invitation ? 'احفظ التعديلات وكمّل للدفع' : 'احفظ الدعوة وكمّل للدفع';
@@ -922,10 +929,10 @@
     if (!inv) { show(state.draft ? 'details' : 'intro', { noHistory: true }); return; }
     var p = plan(inv.tier || state.plan);
     $('refCode').textContent = inv.ref || '—';
-    $('paySum').innerHTML = '<span>باقة <b>' + esc(p.name) + '</b></span><strong>' + fmt(p.price) + ' ﷼</strong>';
+    $('paySum').innerHTML = '<span>باقة <b>' + esc(p.name) + '</b></span><strong>' + dualPrice(p) + '</strong>';
     var title = (state.draft && state.draft.titleText) || '';
     $('waPay').href = waLink('السلام عليكم، دفعت لدعوتي في عزّامة وهذا الإيصال.\nالرقم المرجعي: ' + (inv.ref || '') +
-      '\nالباقة: ' + p.name + ' (' + fmt(p.price) + ' ريال)' + (title ? '\nالدعوة: ' + title : '') +
+      '\nالباقة: ' + p.name + ' (' + dualPrice(p) + ')' + (title ? '\nالدعوة: ' + title : '') +
       (isIOS() ? '\nجوالي آيفون، أبيكم تنشرون الدعوة لي.' : ''));
     var ios = isIOS();
     $('iosNext').hidden = !ios;

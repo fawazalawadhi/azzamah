@@ -29,6 +29,13 @@ class InvitationDraft {
   String? backgroundImagePath; // صورة خلفية عامة تغطي كامل الدعوة
   String? revealVideoPath;
 
+  /// غطاء الفتح (زر كبير بالنص فوق غلاف مغبّش، يضغطه الضيف فتنفتح الدعوة
+  /// ويشتغل الفيديو والموسيقى). الدعوات الجديدة تبدأ فيه، والمنشورة قبله
+  /// (ما عندها المفتاح) تبقى على فتحها القديم.
+  bool openingGate;
+  String gateShape; // heart | circle | square
+  String? gateImagePath; // صورة تتغلف على الزر، فاضي = الأسماء
+
   // ============================================================
   // قسم A: الترحيب والأسماء (العنوان + الشعر + يتشرف + العائلات + الحضور)
   // ============================================================
@@ -177,6 +184,9 @@ class InvitationDraft {
     this.coverImagePath,
     this.backgroundImagePath,
     this.revealVideoPath,
+    this.openingGate = true,
+    this.gateShape = 'heart',
+    this.gateImagePath,
     this.welcomeNoteText = '',
     this.welcomeNoteAlign = 'center',
     this.welcomeNoteFontSize = 16,
@@ -272,6 +282,9 @@ class InvitationDraft {
     'coverImagePath': coverImagePath,
     'backgroundImagePath': backgroundImagePath,
     'revealVideoPath': revealVideoPath,
+    'openingGate': openingGate,
+    'gateShape': gateShape,
+    'gateImagePath': gateImagePath,
     'welcomeNoteText': welcomeNoteText,
     'welcomeNoteAlign': welcomeNoteAlign,
     'welcomeNoteFontSize': welcomeNoteFontSize,
@@ -337,6 +350,10 @@ class InvitationDraft {
     coverImagePath: json['coverImagePath'] as String?,
     backgroundImagePath: json['backgroundImagePath'] as String?,
     revealVideoPath: json['revealVideoPath'] as String?,
+    // مسودة قديمة بدون المفتاح = دعوة قبل الغطاء، تبقى بدونه.
+    openingGate: json['openingGate'] as bool? ?? false,
+    gateShape: const {'heart', 'circle', 'square'}.contains(json['gateShape']) ? json['gateShape'] as String : 'heart',
+    gateImagePath: json['gateImagePath'] as String?,
     welcomeNoteText: json['welcomeNoteText'] as String? ?? '',
     welcomeNoteAlign: json['welcomeNoteAlign'] as String? ?? 'center',
     welcomeNoteFontSize: (json['welcomeNoteFontSize'] as num?)?.toDouble() ?? 16,

@@ -29,11 +29,17 @@ import '../providers/design_provider.dart';
 import '../widgets/shimmer_gold_button.dart';
 import '../widgets/brand_ui.dart';
 import '../widgets/audio_preset_picker.dart';
+import '../widgets/auto_delete_explainer.dart';
 import '../providers/template_provider.dart';
 import '../theme/app_fonts.dart';
 import '../theme/app_theme.dart';
 import '../widgets/plan_lock_widget.dart';
+import '../widgets/admin_template_plan_bar.dart';
+import '../models/template_plan_check.dart';
+import '../widgets/program_rule_suggestions.dart';
+import '../models/program_rule_icons.dart';
 import '../widgets/smart_image.dart';
+import '../widgets/opening_gate_editor.dart';
 import '../widgets/title_design_picker.dart';
 import '../widgets/guest_page_preview.dart';
 import '../widgets/overlay_elements_layer.dart';
@@ -49,6 +55,29 @@ const _fallingPresetEmojis = ['🌹', '🌸', '❤️', '✨', '🎉', '❄️',
 /// تحكم غير مخوّل يجب إما تعطيله بوضوح مع رسالة، أو - أفضل - يبقى قابل
 /// للضغط لكن يشرح للمستخدم السبب ويقوده لصفحة الدفع مباشرة.
 void _showPlanLockDialog(BuildContext context, DesignProvider design, {String? body}) {
+  // الأدمن يصمم قالب لباقة: القفل من باقة القالب نفسها، مو دفع.
+  final templateTier = design.isAdmin ? design.adminTemplatePlan : null;
+  if (templateTier != null) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('مقفولة بباقة ${planTierLabel(templateTier)}'),
+        content: const Text('هذي الميزة مو ضمن باقة القالب. لو تبيها، غيّر باقة القالب من الشريط فوق المحرر.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final picked = await pickTemplatePlan(context, current: templateTier);
+              if (picked != null) design.setAdminTemplatePlan(picked);
+            },
+            child: const Text('تغيير الباقة'),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
   PlanLockedAction.show(
     context,
     title: 'ميزة مقفولة بباقتك الحالية',
@@ -181,6 +210,16 @@ class _DesignScreenState extends State<DesignScreen> {
     }
   }
 
+  Future<void> _pickGateImage(DesignProvider design) async {
+    final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 90);
+    if (file == null) return;
+    final url = await _registerLocalFile(file, bucket: 'covers');
+    if (url != null) {
+      PendingUploadCache.discard(design.draft.gateImagePath);
+      design.setGateImage(url);
+    }
+  }
+
   Future<void> _pickBackgroundImage(DesignProvider design) async {
     final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
     if (file == null) return;
@@ -295,10 +334,12 @@ class _DesignScreenState extends State<DesignScreen> {
     if (userId == null || !context.mounted) return;
     final isAdmin = context.read<AuthProvider>().isAdmin;
     final nameController = TextEditingController();
-    bool isPublic = false;
+    bool isPublic = isAdmin && design.adminTemplatePlan != null;
     EventCategory category = design.draft.category;
     // القالب العام يحتاج باقة مدفوعة (ما فيه باقة مجانية)، نفس قائمة القوالب بالأدمن.
-    String requiredPlan = 'standard';
+    // الأدمن اللي يصمم قالب لباقة: نفس باقته، ويقدر يحفظه عام مباشرة.
+    final templateTier = isAdmin ? design.adminTemplatePlan : null;
+    String requiredPlan = templateTier ?? 'standard';
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -360,6 +401,44 @@ class _DesignScreenState extends State<DesignScreen> {
       ),
     );
     nameController.dispose();
+
+    if (result != null && (result['name'] as String).isNotEmpty && isAdmin && result['public'] == true && context.mounted) {
+      // فحص قبل الحفظ: وش بالتصميم أكبر من باقة القالب
+      final tier = result['requiredPlan'] as String? ?? 'standard';
+      final limits = await design.fetchLimitsFor(tier);
+      if (!context.mounted) return;
+      final above = limits == null ? const <String>[] : featuresAbovePlan(design.draft, limits);
+      if (above.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('القالب فيه أشياء مو من باقة ${planTierLabel(tier)}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('شيلها قبل الحفظ، أو اختر باقة أعلى للقالب:'),
+                const SizedBox(height: 10),
+                for (final a in above)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.remove_circle_outline, size: 18, color: AppColors.danger),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(a)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام'))],
+          ),
+        );
+        return;
+      }
+    }
 
     if (result != null && (result['name'] as String).isNotEmpty) {
       final messenger = ScaffoldMessenger.of(context);
@@ -461,10 +540,10 @@ class _DesignScreenState extends State<DesignScreen> {
     final link = StorageService.guestUrlForSlug(slug);
     // الشريك ما يدفع، فما نعرض له الرقم المرجعي الخاص بالدفع.
     final referenceCode = isPartnerAccount(context) ? null : design.referenceCode;
-    showDialog(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('تم نشر الدعوة 🎉'),
+        title: const Text('تم نشر الدعوة'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,6 +570,8 @@ class _DesignScreenState extends State<DesignScreen> {
         ],
       ),
     );
+    // أول نشر بهذا الجهاز: شرح الحذف التلقائي مرة وحدة بس
+    if (context.mounted) await maybeShowAutoDeleteExplainer(context);
   }
 
   /// الدعوة انحفظت بس ما انفتحت للضيوف: ما فيه نشر مجاني، فنوجّه العميل
@@ -499,7 +580,7 @@ class _DesignScreenState extends State<DesignScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('انحفظت دعوتك ✨'),
+        title: const Text('انحفظت دعوتك'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -570,6 +651,7 @@ class _DesignScreenState extends State<DesignScreen> {
       giftsController: _giftsController,
       whatsappController: _whatsappController,
       onPickCover: () => _pickCoverImage(design),
+      onPickGateImage: () => _pickGateImage(design),
       onPickBackgroundImage: () => _pickBackgroundImage(design),
       onPickFallingImage: () => _pickFallingParticleImage(design),
       onPickVideo: () => _pickRevealVideo(design),
@@ -925,6 +1007,7 @@ class _ControlsPanel extends StatelessWidget {
   final TextEditingController giftsController;
   final TextEditingController whatsappController;
   final VoidCallback onPickCover;
+  final VoidCallback onPickGateImage;
   final VoidCallback onPickBackgroundImage;
   final VoidCallback onPickFallingImage;
   final VoidCallback onPickVideo;
@@ -955,6 +1038,7 @@ class _ControlsPanel extends StatelessWidget {
     required this.giftsController,
     required this.whatsappController,
     required this.onPickCover,
+    required this.onPickGateImage,
     required this.onPickBackgroundImage,
     required this.onPickFallingImage,
     required this.onPickVideo,
@@ -1016,6 +1100,7 @@ class _ControlsPanel extends StatelessWidget {
           if (isWide) {
             return Column(
               children: [
+                const AdminTemplatePlanBar(),
                 const SizedBox(height: 12),
                 bar,
                 Expanded(child: views),
@@ -1024,6 +1109,7 @@ class _ControlsPanel extends StatelessWidget {
           }
           return Column(
             children: [
+              const AdminTemplatePlanBar(),
               bar,
               Expanded(child: views),
             ],
@@ -1342,7 +1428,7 @@ class _ControlsPanel extends StatelessWidget {
           ),
           if (!design.planLimits.allowPdf) ...[
             const SizedBox(height: 6),
-            const Text('🔒 غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep)),
+            const Text('غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep)),
           ],
         ],
       ),
@@ -1462,10 +1548,17 @@ class _ControlsPanel extends StatelessWidget {
             const SizedBox(height: 4),
           ],
           Text(
-            '💡 يفضّل رفع فيديو مضغوط الحجم (أقل من ١٥ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
+            'يفضّل رفع فيديو مضغوط الحجم (أقل من ١٥ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
             style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
         ],
+      ),
+      SettingsCard(
+        icon: Icons.touch_app_outlined,
+        title: 'غطاء الفتح',
+        subtitle: 'شكل بالنص يضغط عليه الضيف فتنفتح الدعوة',
+        initiallyExpanded: draft.openingGate,
+        children: [OpeningGateEditor(onPickImage: onPickGateImage)],
       ),
       SettingsCard(
         icon: Icons.layers_outlined,
@@ -1915,6 +2008,13 @@ class _RulesEditorState extends State<_RulesEditor> {
   final _newRuleController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    // الاقتراحات تتصفّى مع الكتابة
+    _newRuleController.addListener(() => setState(() {}));
+  }
+
+  @override
   void dispose() {
     _newRuleController.dispose();
     super.dispose();
@@ -1946,6 +2046,8 @@ class _RulesEditorState extends State<_RulesEditor> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
+                RuleItemIcon(rule: rules[i], size: 32),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1978,7 +2080,7 @@ class _RulesEditorState extends State<_RulesEditor> {
               child: TextField(
                 controller: _newRuleController,
                 enabled: !atCap,
-                decoration: InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'اكتب شرط جديد واضغط إضافة...'),
+                decoration: InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'اكتب شرط أو اختر من الاقتراحات...'),
                 onSubmitted: atCap ? null : (_) => _submit(),
               ),
             ),
@@ -1990,6 +2092,15 @@ class _RulesEditorState extends State<_RulesEditor> {
             ),
           ],
         ),
+        if (!atCap)
+          ItemSuggestions(
+            rules: true,
+            suggestions: matchingSuggestions(kRuleSuggestions, _newRuleController.text, exclude: rules),
+            onPick: (s) {
+              widget.design.addRule(s);
+              _newRuleController.clear();
+            },
+          ),
       ],
     );
   }
@@ -2042,6 +2153,23 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
   final Map<String, TextEditingController> _labelControllers = {};
   final _newTimeController = TextEditingController();
   final _newLabelController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _newLabelController.addListener(() => setState(() {}));
+  }
+
+  /// اختيار اقتراح: يعبّي الوصف، ولو ما فيه وقت يفتح منتقي الوقت ثم يضيف.
+  Future<void> _pickSuggestion(String label) async {
+    _newLabelController.text = label;
+    if (_newTimeController.text.trim().isEmpty) {
+      final picked = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+      if (!mounted) return;
+      if (picked != null) _newTimeController.text = _formatProgramTime(picked);
+    }
+    _submit();
+  }
 
   @override
   void dispose() {
@@ -2110,6 +2238,8 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
+                ProgramItemIcon(label: item.label, size: 32),
+                const SizedBox(width: 8),
                 SizedBox(
                   width: 100,
                   child: TextField(
@@ -2184,7 +2314,7 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
               child: TextField(
                 controller: _newLabelController,
                 enabled: !atCap,
-                decoration: InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'وصف عنصر جديد...', isDense: true),
+                decoration: InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'اكتب وصف أو اختر من الاقتراحات...', isDense: true),
                 onSubmitted: atCap ? null : (_) => _submit(),
               ),
             ),
@@ -2198,6 +2328,16 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
             ),
           ],
         ),
+        if (!atCap)
+          ItemSuggestions(
+            rules: false,
+            suggestions: matchingSuggestions(
+              kProgramSuggestions,
+              _newLabelController.text,
+              exclude: items.map((e) => e.label),
+            ),
+            onPick: _pickSuggestion,
+          ),
       ],
     );
   }
@@ -3601,7 +3741,7 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                         : (v) => design.toggleSection(section.type, v),
                     title: Text(section.type.arabicLabel),
                     subtitle: locked
-                        ? const Text('🔒 غير متاح بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep))
+                        ? const Text('غير متاح بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep))
                         : null,
                     secondary: const Icon(Icons.drag_handle),
                   );
@@ -3645,7 +3785,7 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                               onPressed: () => _showPlanLockDialog(context, design,
                                   body: 'صورة الخلفية المخصصة غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
                               icon: const Icon(Icons.workspace_premium, size: 16, color: AppColors.pinkDeep),
-                              label: const Text('🔒 غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 12, color: AppColors.pinkDeep)),
+                              label: const Text('غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 12, color: AppColors.pinkDeep)),
                             ),
                           )
                               : Row(

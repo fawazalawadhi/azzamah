@@ -6,6 +6,7 @@ import '../../providers/design_provider.dart';
 import '../../providers/template_provider.dart';
 import '../../services/server_error.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/admin_template_plan_bar.dart';
 import '../design_screen.dart';
 import 'admin_plans_screen.dart';
 
@@ -89,9 +90,15 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          context.read<DesignProvider>().resetBlank();
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const DesignScreen()));
+        onPressed: () async {
+          // أول شي: القالب لأي باقة، والمحرر يفتح بحدودها
+          final design = context.read<DesignProvider>();
+          final navigator = Navigator.of(context);
+          final tier = await pickTemplatePlan(context);
+          if (tier == null) return;
+          design.resetBlank();
+          design.setAdminTemplatePlan(tier);
+          navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
         },
         icon: const Icon(Icons.add),
         label: const Text('تصميم قالب جديد'),
@@ -213,6 +220,8 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
                                   try {
                                     final draft = await templatesProvider.fetchDraftFor(t.id);
                                     design.loadFromTemplate(t.copyWith(draftSnapshot: draft));
+                                    // يفتح بحدود باقة القالب نفسه، ويقدر يغيّرها من الشريط
+                                    design.setAdminTemplatePlan(paidTierAtLeast(t.requiredPlan));
                                     navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
                                   } catch (_) {
                                     if (context.mounted) {

@@ -417,8 +417,8 @@ class _QueueBanner extends StatelessWidget {
       color: hasReview ? AppColors.danger : AppColors.warning,
       child: Text(
         hasReview
-            ? '⚠ $reviewCount عملية تحتاج مراجعة يدوية (تعارض بعد انقطاع النت)'
-            : '⏳ $pendingCount عملية دخول مسجّلة محلياً، بانتظار المزامنة مع السيرفر',
+            ? '$reviewCount عملية تحتاج مراجعة يدوية (تعارض بعد انقطاع النت)'
+            : '$pendingCount عملية دخول مسجّلة محلياً، بانتظار المزامنة مع السيرفر',
         textAlign: TextAlign.center,
         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
       ),
@@ -478,7 +478,7 @@ class _ResultPanel extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Text(
-                '📴 بدون اتصال — تم الاعتماد على النسخة المحلية، وسيتزامن تلقائياً لاحقاً',
+                'بدون اتصال — تم الاعتماد على النسخة المحلية، وسيتزامن تلقائياً لاحقاً',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink),
               ),

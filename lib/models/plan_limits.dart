@@ -21,7 +21,8 @@ class PlanLimits {
   /// شكل صف public.plan_limits بقاعدة البيانات. علامة "صنع بواسطة عزّامة"
   /// إجبارية بكل الباقات بلا استثناء (انظر lib/widgets/plan_watermark.dart
   /// و_buildFooter بـ lib/services/html_export/invitation_html_generator.dart)
-  /// وهذا الحقل لا يُقرأ بأي منهما بعد الآن.
+  /// وهذا الحقل لا يُقرأ بأي منهما بعد الآن. الإخفاء الوحيد الممكن هو
+  /// تخصيص الأدمن لدعوة معيّنة ([hideWatermark]).
   final bool allowWatermarkRemoval;
   final bool allowPdf;
   final bool allowGifts;
@@ -41,6 +42,11 @@ class PlanLimits {
   /// الأعلى تختار بحرية.
   final bool allowSectionStyles;
 
+  /// إخفاء "صنع بواسطة عزّامة" لهذي الدعوة بس. ما يجي من plan_limits (العلامة
+  /// إجبارية بكل الباقات)، يجي من تخصيص الأدمن للدعوة نفسها
+  /// (invitations.hide_watermark، ملف phase22). انظر [withInvitationOverrides].
+  final bool hideWatermark;
+
   const PlanLimits({
     required this.tier,
     this.maxRsvp,
@@ -59,7 +65,49 @@ class PlanLimits {
     this.allowGuardGate = false,
     this.allowVideo = true,
     this.allowSectionStyles = true,
+    this.hideWatermark = false,
   });
+
+  /// حدود الباقة بعد تخصيص الأدمن لدعوة وحدة (phase22):
+  /// [qrTickets] عدد التذاكر/الضيوف لهذي الدعوة بدل حد الباقة (null = حسب
+  /// الباقة)، ولو أكبر من صفر تنفتح التذاكر والحارس حتى لو الباقة ما فيها.
+  /// [hideWatermark] يشيل "صنع بواسطة عزّامة" من هذي الدعوة.
+  /// نفس القواعد يطبّقها السيرفر (azz_invitation_qr_cap وأخواتها).
+  PlanLimits withInvitationOverrides({int? qrTickets, bool hideWatermark = false}) {
+    if (qrTickets == null && !hideWatermark) return this;
+    final q = qrTickets;
+    return PlanLimits(
+      tier: tier,
+      maxRsvp: maxRsvp,
+      maxGuests: q ?? maxGuests,
+      maxQrTickets: q ?? maxQrTickets,
+      maxProgramItems: maxProgramItems,
+      maxRulesLines: maxRulesLines,
+      maxGalleryImages: maxGalleryImages,
+      allowSlideshow: allowSlideshow,
+      allowWatermarkRemoval: allowWatermarkRemoval,
+      allowPdf: allowPdf,
+      allowGifts: allowGifts,
+      allowMusic: allowMusic,
+      allowParticles: allowParticles,
+      allowLiveCountdown: allowLiveCountdown,
+      allowGuardGate: allowGuardGate || (q != null && q > 0),
+      allowVideo: allowVideo,
+      allowSectionStyles: allowSectionStyles,
+      hideWatermark: hideWatermark,
+    );
+  }
+
+  /// يقرأ تخصيص الأدمن من صف دعوة (أعمدة phase22) ويطبّقه. صف ما فيه
+  /// الأعمدة (قبل تشغيل الملف) يرجّع نفس الحدود.
+  PlanLimits withOverridesFromRow(Map? row) {
+    if (row == null) return this;
+    final q = row['max_qr_tickets_override'];
+    return withInvitationOverrides(
+      qrTickets: q is num ? q.toInt() : null,
+      hideWatermark: row['hide_watermark'] == true,
+    );
+  }
 
   /// الحد الفعلي لقائمة الضيوف: [maxGuests] لو موجود، وإلا عدد التذاكر.
   int? get guestListCap => maxGuests ?? maxQrTickets;

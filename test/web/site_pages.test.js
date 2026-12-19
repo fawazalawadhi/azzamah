@@ -63,5 +63,13 @@ check('home: partner join block always visible', /<section id="partner-join">/.t
 check('home: partner join goes to WhatsApp', /id="partner-join">[\s\S]*?href="https:\/\/wa\.me\/967783092182\?text=/.test(home));
 check('faq: at least 15 questions', (faq.match(/<summary>/g) || []).length >= 15);
 
+// phase22: كل سعر يقول أي ريال، وروابط السوشيل بالفوتر مخفية لحد ما توصل من القاعدة
+for (const [name, html] of [['home', home], ['faq', faq]]) {
+  check(`${name}: no bare riyal sign`, !html.includes('\ufdfc'));
+  check(`${name}: prices name both currencies`, ['3,000 ريال يمني قديم', '25 ريال سعودي', '60 ريال سعودي', '110 ريال سعودي'].every((t) => html.replace(/<\/b><span>/g, ' ').replace(/<div class="price-sar">أو /g, '').includes(t.split(' ')[0]) && html.includes(t.split(' ').slice(1).join(' '))));
+}
+check('home: social links block hidden by default', /<div class="footer-social" id="footer-social" hidden>/.test(home));
+check('home: social links read from public_social_links', home.includes('/rest/v1/rpc/public_social_links'));
+
 console.log(failures ? failures + ' failed' : 'ALL PASSED');
 process.exit(failures ? 1 : 0);

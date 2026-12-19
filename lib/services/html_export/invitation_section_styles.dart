@@ -48,48 +48,36 @@ class _Sty {
       rules: s(SectionStyles.rules),
       rsvp: s(SectionStyles.rsvp),
       buttons: s(SectionStyles.buttons),
-      emoji: s(SectionStyles.icons) == 'emoji',
+      // خيار الإيموجي انشال (شكلها ما كان أنيق): أي دعوة محفوظة عليه
+      // تطلع بالأيقونات المرسومة بلون الدعوة.
+      emoji: false,
     );
   }
 }
 
-/// أيقونة مرسومة أو إيموجي حسب اختيار "الأيقونات".
-String _ico(_Sty st, String svg, String emoji) => st.emoji ? '<span class="emo">$emoji</span>' : svg;
-
-String _emojiForProgramLabel(String label) {
-  if (label.contains('استقبال')) return '🎉';
-  if (label.contains('زفة') || label.contains('عرس') || label.contains('زواج')) return '💍';
-  if (label.contains('عشاء') || label.contains('غداء') || label.contains('طعام') || label.contains('أكل')) return '🍽️';
-  if (label.contains('كيك')) return '🎂';
-  if (label.contains('هداي')) return '🎁';
-  if (label.contains('ضياف') || label.contains('قهوة') || label.contains('شاي')) return '☕';
-  if (label.contains('فقر') || label.contains('عرض') || label.contains('فرقة') || label.contains('موسيقى') || label.contains('غناء')) {
-    return '🎶';
-  }
-  return '✨';
-}
+/// أيقونة مرسومة بلون الدعوة. (الإيموجي انشالت من الصفحة كلها، وبقى
+/// الوسيط [emoji] عشان ما تتغيّر أماكن الاستدعاء.)
+String _ico(_Sty st, String svg, String emoji) => svg;
 
 String _programIcon(_Sty st, String label) {
-  if (st.emoji) return '<span class="emo">${_emojiForProgramLabel(label)}</span>';
   return _iconForProgramLabel(label) ?? _iconSparkle;
 }
 
 /// أيقونة قاعدة من قواعد الحفل، من كلماتها. [no] = قاعدة منع (يمنع/ممنوع/
 /// عدم/نرجو عدم) فتنرسم الأيقونة بخط مائل فوقها.
 ({String svg, String emoji, bool no}) _ruleIcon(String rule) {
-  final no = rule.contains('يمنع') || rule.contains('ممنوع') || rule.contains('عدم') || rule.startsWith('لا ');
-  if (rule.contains('تدخين') || rule.contains('شيشة')) return (svg: _iconSmoke, emoji: '🚭', no: no);
-  if (rule.contains('تصوير') || rule.contains('جوال') || rule.contains('كاميرا') || rule.contains('الهاتف')) {
-    return (svg: _iconPhone, emoji: '📵', no: no);
-  }
-  if (rule.contains('أطفال') || rule.contains('اطفال') || rule.contains('الصغار')) return (svg: _iconChild, emoji: '🧒', no: no);
-  if (rule.contains('لبس') || rule.contains('ملابس') || rule.contains('اللباس') || rule.contains('الزي')) {
-    return (svg: _iconDress, emoji: '👗', no: no);
-  }
-  if (rule.contains('موعد') || rule.contains('وقت') || rule.contains('الساعة') || rule.contains('الحضور')) {
-    return (svg: _iconClock, emoji: '🕗', no: no);
-  }
-  return (svg: _iconCheckCircle, emoji: no ? '🚫' : '✅', no: false);
+  final k = ruleIconKind(rule);
+  final svg = switch (k.kind) {
+    RuleIconKind.smoking => _iconSmoke,
+    RuleIconKind.photo => _iconCamera,
+    RuleIconKind.phone => _iconPhone,
+    RuleIconKind.children => _iconChild,
+    RuleIconKind.dress => _iconDress,
+    RuleIconKind.time => _iconClock,
+    RuleIconKind.parking => _iconParking,
+    RuleIconKind.general => _iconCheckCircle,
+  };
+  return (svg: svg, emoji: '', no: k.no);
 }
 
 // ---------------- الموعد والقاعة ----------------
@@ -102,7 +90,7 @@ String _venueActions(InvitationDraft draft, _Sty st) {
         '${_ico(st, _iconMap, '🗺️')} الخريطة</a>');
   }
   if (draft.eventDate != null) {
-    parts.add(_addToCalendarButton(draft).replaceFirst('$_iconCalendar أضف للتقويم', '${_ico(st, _iconCalendar, '🗓️')} أضف للتقويم'));
+    parts.add(_addToCalendarButton(draft));
   }
   if (parts.isEmpty) return '';
   return '<div class="venue-actions">${parts.join()}</div>';
@@ -220,7 +208,7 @@ String _programAgenda(List<ProgramItem> items, _Sty st) {
 String _rulesGrid(List<String> rules, _Sty st) {
   final items = rules.map((r) {
     final ic = _ruleIcon(r);
-    return '<div class="rg-item${ic.no ? ' no' : ''}"><div class="rg-icon">${_ico(st, ic.svg, ic.emoji)}</div>'
+    return '<div class="rg-item${ic.no ? ' no' : ''}"><div class="rg-icon">${ic.svg}${ic.no ? _noBadge : ''}</div>'
         '<div class="rg-text">${_esc(r)}</div></div>';
   }).join();
   return '<div class="rules-grid">$items</div>';
@@ -234,20 +222,20 @@ String _rulesGrid(List<String> rules, _Sty st) {
   switch (st.rsvp) {
     case 'cards':
       return (
-        yes: '<span class="rc-emoji">🎉</span><span class="rc-t">سأحضر</span><span class="rc-s">بكون معكم</span>',
-        no: '<span class="rc-emoji">💐</span><span class="rc-t">أعتذر</span><span class="rc-s">ما أقدر أحضر</span>',
+        yes: '<span class="rc-emoji">$_iconRsvpYes</span><span class="rc-t">سأحضر</span><span class="rc-s">بكون معكم</span>',
+        no: '<span class="rc-emoji">$_iconRsvpNo</span><span class="rc-t">أعتذر</span><span class="rc-s">ما أقدر أحضر</span>',
       );
     case 'wide':
       return (
-        yes: '${_ico(st, _iconCelebrationChoice, '🎉')}<span>سأحضر بإذن الله</span>',
-        no: '<span>أعتذر عن الحضور</span>',
+        yes: '$_iconRsvpYes<span>سأحضر بإذن الله</span>',
+        no: '$_iconRsvpNo<span>أعتذر عن الحضور</span>',
       );
     case 'question':
       return (yes: '<span>إي، بحضر</span>', no: '<span>ما أقدر</span>');
     default:
       return (
-        yes: '${_ico(st, _iconCelebrationChoice, '🎉')}<span>سأحضر</span>',
-        no: '${_ico(st, _iconEventBusy, '💐')}<span>أعتذر</span>',
+        yes: '$_iconRsvpYes<span>سأحضر</span>',
+        no: '$_iconRsvpNo<span>أعتذر</span>',
       );
   }
 }
@@ -321,7 +309,7 @@ String _sectionStylesCss(InvitationDraft draft) {
 
     /* الموعد والقاعة: أزرار الخريطة والتقويم جنب بعض */
     .venue-actions { display: flex; gap: 10px; width: 100%; }
-    .venue-actions .map-button { flex: 1; margin-top: 0; min-height: 46px; }
+    .venue-actions .map-button { flex: 1; min-width: 0; margin-top: 0; min-height: 46px; padding: 10px 8px; gap: 6px; font-size: 13.5px; }
     .venue-actions .va-fill { background: var(--accent); color: #fff; border-color: var(--accent); }
     .map-button .emo { font-size: 17px; }
 
@@ -406,7 +394,9 @@ String _sectionStylesCss(InvitationDraft draft) {
     .rg-item { padding: 14px 8px; border-radius: 16px; background: $a06; border: 1px solid $a25; display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .rg-icon { position: relative; width: 44px; height: 44px; border-radius: 999px; background: $d14; color: var(--accent2); display: flex; align-items: center; justify-content: center; font-size: 22px; }
     .rg-icon svg { width: 22px; height: 22px; }
-    .rg-item.no .rg-icon::after { content: ""; position: absolute; width: 34px; height: 2.5px; background: #C0392B; transform: rotate(-45deg); border-radius: 2px; }
+    /* قاعدة منع: شارة حمراء صغيرة بزاوية الدائرة، ما تلمس الأيقونة */
+    .no-badge { position: absolute; top: -3px; left: -3px; display: flex; width: 18px; height: 18px; border-radius: 999px; background: #fff; }
+    .no-badge svg { width: 18px !important; height: 18px !important; display: block; }
     .rg-text { font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--text); }
     .section-shell > .timeline + .rules-grid,
     .section-shell > .program-rail + .rules-list, .section-shell > .program-rail + .rules-grid,
@@ -420,7 +410,10 @@ String _sectionStylesCss(InvitationDraft draft) {
 
     /* تأكيد الحضور: بطاقتين كبار */
     .rsvp-s-cards .rsvp-choice { max-width: none; min-height: 128px; border-radius: 22px; background: rgba(255,255,255,.75); border: 1.5px solid $a25; justify-content: center; gap: 4px; }
-    .rsvp-s-cards .rc-emoji { font-size: 36px; line-height: 1.1; }
+    .rsvp-s-cards .rc-emoji { display: inline-flex; line-height: 1; margin-bottom: 4px; }
+    .rsvp-s-cards .rc-emoji svg { width: 40px; height: 40px; color: currentColor; }
+    .rsvp-s-cards .rsvp-choice[data-value="yes"] { background: $a10; border-color: $a35; }
+    .rsvp-s-cards .rsvp-choice[data-value="no"] { color: #8A8190; }
     .rsvp-s-cards .rc-t { font-size: 16px; font-weight: 800; }
     .rsvp-s-cards .rc-s { font-size: 12px; font-weight: 600; color: var(--muted); }
     .rsvp-s-cards .rsvp-choice[data-value="yes"].active { background: var(--accent); color: #fff; border-color: var(--accent); }
