@@ -595,6 +595,8 @@
   .price-value b{ font-family:var(--font-body); font-size:46px; font-weight:700; letter-spacing:-1px; line-height:1; }
   .price-value span{ font-family:var(--font-body); font-size:14px; color:var(--ink-soft); font-weight:600; }
   .price-card.featured .price-value span{ color:rgba(255,255,255,.7); }
+  .price-sar{ font-family:var(--font-body); font-size:16px; font-weight:700; color:var(--maroon-deep); margin:0 0 8px; }
+  .price-card.featured .price-sar{ color:var(--accent-gold-soft); }
   .price-note{ font-family:var(--font-body); font-size:14px; color:var(--ink-soft); padding-bottom:22px; margin-bottom:22px; border-bottom:1px solid rgba(142,42,107,.1); }
   .price-card.featured .price-note{ color:rgba(255,255,255,.75); border-bottom-color:rgba(255,255,255,.12); }
   .price-list{ display:flex; flex-direction:column; gap:12px; margin-bottom:30px; flex:1; }
@@ -721,6 +723,15 @@
   footer h4{ font-family:var(--font-body); color:#fff; font-size:14.5px; margin-bottom:16px; }
   footer ul{ display:flex; flex-direction:column; gap:11px; font-size:14px; font-family:var(--font-body); }
   footer ul a:hover{ color:var(--accent-gold); }
+  .footer-social{ margin-top:22px; }
+  .footer-social h4{ margin-bottom:12px; }
+  .footer-social-list{ display:flex; flex-wrap:wrap; gap:8px; }
+  .footer-social-list a{
+    display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:999px;
+    border:1px solid rgba(255,255,255,.22); color:#fff; font-family:var(--font-body); font-size:13.5px;
+    transition:background .2s, border-color .2s, color .2s;
+  }
+  .footer-social-list a:hover{ border-color:var(--accent-gold); color:var(--accent-gold); }
   .footer-bottom{
     display:flex; justify-content:space-between; align-items:center;
     padding:26px 0 0; font-size:13px; flex-wrap:wrap; gap:12px;
@@ -1044,7 +1055,8 @@
       <div class="price-card reveal">
         <div class="price-eyebrow">لمناسبة صغيرة</div>
         <h3>البسيطة</h3>
-        <div class="price-value"><b>3,000</b><span>﷼ للدعوة</span></div>
+        <div class="price-value"><b>3,000</b><span>ريال يمني قديم للدعوة</span></div>
+        <div class="price-sar">أو 25 ريال سعودي</div>
         <div class="price-note">دعوة أنيقة بكل الأساسيات، لحد 50 ضيف.</div>
         <ul class="price-list">
           <li>حتى 50 رد تأكيد حضور</li>
@@ -1063,7 +1075,8 @@
         <span class="price-badge">الأكثر طلباً</span>
         <div class="price-eyebrow">الباقة الرئيسية</div>
         <h3>الزفاف</h3>
-        <div class="price-value"><b>8,000</b><span>﷼ للدعوة</span></div>
+        <div class="price-value"><b>8,000</b><span>ريال يمني قديم للدعوة</span></div>
+        <div class="price-sar">أو 60 ريال سعودي</div>
         <div class="price-note">كل القوالب وكل المزايا، لحد 300 ضيف.</div>
         <ul class="price-list">
           <li>حتى 300 رد تأكيد حضور</li>
@@ -1080,7 +1093,8 @@
       <div class="price-card reveal">
         <div class="price-eyebrow">الزفاف + ضبط الباب</div>
         <h3>البوابة</h3>
-        <div class="price-value"><b>15,000</b><span>﷼ للدعوة</span></div>
+        <div class="price-value"><b>15,000</b><span>ريال يمني قديم للدعوة</span></div>
+        <div class="price-sar">أو 110 ريال سعودي</div>
         <div class="price-note">كل مزايا الزفاف، ومعها تذكرة لكل ضيف وحارس على الباب.</div>
         <ul class="price-list">
           <li>كل مزايا الزفاف</li>
@@ -1097,8 +1111,8 @@
       <div class="extras-card">
         <h4>خدمات إضافية مع أي باقة</h4>
         <div class="extras-list">
-          <div class="extra-pill">نجهّزها لك بالكامل <b>+5,000 ﷼</b></div>
-          <div class="extra-pill">التسليم المستعجل في نفس اليوم <b>+3,000 ﷼</b></div>
+          <div class="extra-pill">نجهّزها لك بالكامل <b>+5,000 ريال يمني قديم</b></div>
+          <div class="extra-pill">التسليم المستعجل في نفس اليوم <b>+3,000 ريال يمني قديم · 25 ريال سعودي</b></div>
         </div>
         <a class="btn-wa" target="_blank" rel="noopener noreferrer"
            href="https://wa.me/967783092182?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%A8%D8%BA%D9%89%20%D8%AE%D8%AF%D9%85%D8%A9%20%D8%A5%D8%B6%D8%A7%D9%81%D9%8A%D8%A9%20%D9%85%D8%B9%20%D8%AF%D8%B9%D9%88%D8%AA%D9%8A%20%D9%81%D9%8A%20%D8%B9%D8%B2%D9%91%D8%A7%D9%85%D8%A9"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.4.7 4.6 1.9 6.5L4 29l7.7-1.9c1.3.6 2.8.9 4.3.9 6.6 0 12-5.4 12-12S22.6 3 16 3Zm0 21.8c-2 0-3.9-.6-5.4-1.5l-.4-.2-4.6 1.1 1.1-4.5-.2-.4A9.7 9.7 0 0 1 5.3 15C5.3 9.1 10.1 4.3 16 4.3S26.8 9.1 26.8 15 21.9 24.8 16 24.8Z"/></svg>اطلبها على واتساب</a>
@@ -1221,6 +1235,11 @@
         <p style="font-size:14px; max-width:280px; color:rgba(255,255,255,.62); font-family:var(--font-body);">
           منصة دعوات رقمية يمنية، من فكرة الدعوة إلى ضبط الباب يوم الحفل.
         </p>
+        <!-- روابط السوشيل ميديا: الأدمن يضيفها من لوحة التحكم، ومخفية لو ما فيه ولا رابط -->
+        <div class="footer-social" id="footer-social" hidden>
+          <h4>تابعنا</h4>
+          <div class="footer-social-list" id="footer-social-list"></div>
+        </div>
       </div>
       <div>
         <h4>المنصة</h4>
@@ -1265,6 +1284,38 @@
     });
   }, { threshold: 0.15 });
   revealEls.forEach(el => io.observe(el));
+
+  // ---- روابط السوشيل ميديا بالفوتر (من لوحة الأدمن، phase22) ----
+  (function loadSocialLinks(){
+    const SUPABASE_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+    const NAMES = { instagram:'إنستغرام', tiktok:'تيك توك', snapchat:'سناب شات', x:'إكس', facebook:'فيسبوك',
+                    youtube:'يوتيوب', whatsapp:'واتساب', telegram:'تيليجرام', linkedin:'لينكد إن', other:'رابط' };
+    const box = document.getElementById('footer-social');
+    const list = document.getElementById('footer-social-list');
+    if (!box || !list) return;
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/public_social_links`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+      body: '{}'
+    })
+    .then(res => res.ok ? res.json() : [])
+    .then(rows => {
+      if (!Array.isArray(rows)) return;
+      rows.forEach(r => {
+        if (!r || typeof r.url !== 'string' || !/^https:\/\/[^\s]+$/.test(r.url)) return;
+        const a = document.createElement('a');
+        a.href = r.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        const label = (typeof r.label === 'string' && r.label.trim()) ? r.label.trim() : (NAMES[r.platform] || NAMES.other);
+        a.textContent = label;
+        list.appendChild(a);
+      });
+      if (list.children.length) box.hidden = false;
+    })
+    .catch(() => {});
+  })();
 
   // ---- قسم "شركاؤنا": يظهر فقط لو فيه شركاء مفعّلين للظهور ----
   (function loadPartners(){

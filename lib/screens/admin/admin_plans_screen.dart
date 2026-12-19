@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/template_model.dart' show kPaidPlanTiers, planTierLabel;
+import '../../services/invitation_overrides.dart';
 import '../../services/supabase_config.dart';
 import '../../theme/app_theme.dart';
 
@@ -102,7 +103,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                 checkingCode = false;
                 codeIsValid = row['valid'] == true;
                 codeCheckResult = codeIsValid
-                    ? '✓ صحيح - خصم ${row['discount_value']}${row['discount_type'] == 'percent' ? '٪' : ' ﷼'}'
+                    ? '✓ صحيح - خصم ${row['discount_value']}${row['discount_type'] == 'percent' ? '٪' : ' ريال يمني قديم'}'
                     : (reasons[row['reason']] ?? 'كود غير صالح');
               });
             } catch (_) {
@@ -215,7 +216,10 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _UsageSheet(referenceCode: referenceCode),
+      builder: (_) => _UsageSheet(
+        referenceCode: referenceCode,
+        invitationId: invitation['invitation_id'] as String,
+      ),
     );
   }
 
@@ -392,7 +396,8 @@ class _InvitationPlanTile extends StatelessWidget {
 /// كي تبقى الشاشة الرئيسية خفيفة ولا تجيب استهلاك كل دعوة مسبقاً.
 class _UsageSheet extends StatefulWidget {
   final String referenceCode;
-  const _UsageSheet({required this.referenceCode});
+  final String invitationId;
+  const _UsageSheet({required this.referenceCode, required this.invitationId});
 
   @override
   State<_UsageSheet> createState() => _UsageSheetState();
@@ -432,9 +437,9 @@ class _UsageSheetState extends State<_UsageSheet> {
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
-      initialChildSize: 0.45,
+      initialChildSize: 0.7,
       minChildSize: 0.3,
-      maxChildSize: 0.85,
+      maxChildSize: 0.95,
       expand: false,
       builder: (context, scrollController) => Container(
         decoration: const BoxDecoration(
@@ -484,6 +489,12 @@ class _UsageSheetState extends State<_UsageSheet> {
                         label: 'تذاكر QR',
                         used: (_usage!['qr_used'] as num?)?.toInt() ?? 0,
                         limit: (_usage!['qr_limit'] as num?)?.toInt(),
+                      ),
+                      const SizedBox(height: 20),
+                      _InvitationOverridesCard(
+                        invitationId: widget.invitationId,
+                        planQrLimit: (_usage!['qr_limit'] as num?)?.toInt(),
+                        onSaved: _load,
                       ),
                       const SizedBox(height: 20),
                       const Divider(),
@@ -555,6 +566,158 @@ class _UsageRow extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// تخصيص باقة دعوة وحدة (phase22): عدد تذاكر/ضيوف فوق حد الباقة، وإخفاء
+/// "صنع بواسطة عزّامة". الحفظ عبر admin_set_invitation_overrides (للأدمن بس
+/// بقاعدة البيانات)، وبعده نعيد توليد صفحة الضيف لو الدعوة منشورة عشان
+/// التغيير يطلع فوراً.
+class _InvitationOverridesCard extends StatefulWidget {
+  final String invitationId;
+  final int? planQrLimit;
+  final Future<void> Function() onSaved;
+
+  const _InvitationOverridesCard({required this.invitationId, required this.planQrLimit, required this.onSaved});
+
+  @override
+  State<_InvitationOverridesCard> createState() => _InvitationOverridesCardState();
+}
+
+class _InvitationOverridesCardState extends State<_InvitationOverridesCard> {
+  final _qr = TextEditingController();
+  bool _hideWatermark = false;
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+  String? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _qr.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final row = await fetchInvitationOverrides(widget.invitationId);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (row == null) {
+        _error = 'شغّل ملف phase22 في Supabase أول عشان يشتغل التخصيص.';
+        return;
+      }
+      final q = row['max_qr_tickets_override'];
+      _qr.text = q is num ? q.toInt().toString() : '';
+      _hideWatermark = row['hide_watermark'] == true;
+    });
+  }
+
+  Future<void> _save() async {
+    final raw = _qr.text.trim();
+    final qr = raw.isEmpty ? null : int.tryParse(raw);
+    if (raw.isNotEmpty && (qr == null || qr < 1 || qr > 5000)) {
+      setState(() => _status = 'اكتب رقم من 1 إلى 5000، أو خلّه فاضي عشان يرجع حسب الباقة.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _status = null;
+    });
+    try {
+      await supabase.rpc('admin_set_invitation_overrides', params: {
+        'p_invitation_id': widget.invitationId,
+        'p_max_qr_tickets': qr,
+        'p_hide_watermark': _hideWatermark,
+      });
+      final refreshed = await republishInvitationPage(widget.invitationId);
+      if (!mounted) return;
+      setState(() {
+        _status = refreshed
+            ? 'انحفظ التخصيص وتحدّثت صفحة الضيف.'
+            : 'انحفظ التخصيص. صفحة الضيف تتحدّث لما تنفتح الدعوة وتنشر.';
+      });
+      await widget.onSaved();
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() => _status = e.code == '42501' ? 'هذا الحساب ما عنده صلاحية أدمن فعلياً' : 'ما انحفظ: ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _status = 'انحفظ التخصيص، بس ما قدرت أحدّث صفحة الضيف. افتح الدعوة وانشرها من جديد.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final planText = widget.planQrLimit == null
+        ? 'حسب الباقة'
+        : widget.planQrLimit == 0
+            ? 'الباقة ما فيها تذاكر'
+            : 'حسب الباقة: ${widget.planQrLimit}';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.mulberryTint,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: _loading
+          ? const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()))
+          : _error != null
+              ? Text(_error!, style: const TextStyle(color: AppColors.danger, fontSize: 13))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.tune_rounded, size: 20, color: AppColors.mulberry),
+                        SizedBox(width: 8),
+                        Text('تخصيص باقة هذي الدعوة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _qr,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'عدد تذاكر الباركود (الضيوف)',
+                        hintText: planText,
+                        helperText: 'فاضي = حسب الباقة. الرقم يفتح التذاكر والحارس لهذي الدعوة.',
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('إخفاء «صنع بواسطة عزّامة»', style: TextStyle(fontSize: 14)),
+                      subtitle: const Text('من صفحة الضيف وملف PDF لهذي الدعوة بس', style: TextStyle(fontSize: 12)),
+                      value: _hideWatermark,
+                      onChanged: _saving ? null : (v) => setState(() => _hideWatermark = v),
+                    ),
+                    if (_status != null) ...[
+                      Text(_status!, style: const TextStyle(fontSize: 12.5, color: AppColors.ink, height: 1.5)),
+                      const SizedBox(height: 8),
+                    ],
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _saving ? null : _save,
+                        child: _saving
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Text('حفظ التخصيص'),
+                      ),
+                    ),
+                  ],
+                ),
     );
   }
 }

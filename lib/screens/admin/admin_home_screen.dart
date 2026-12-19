@@ -7,6 +7,7 @@ import 'admin_awaiting_payment_screen.dart';
 import 'admin_discount_codes_screen.dart';
 import 'admin_partners_screen.dart';
 import 'admin_plans_screen.dart';
+import 'admin_social_links_screen.dart';
 import 'admin_templates_screen.dart';
 
 /// نقطة الدخول الموحّدة للوحة الأدمن - حالياً قسمان (القوالب العامة،
@@ -67,6 +68,15 @@ class AdminHomeScreen extends StatelessWidget {
               subtitle: 'إنشاء كوبونات عامة وتحديد نسبتها وباقاتها وعدد استخداماتها',
               onTap: () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminDiscountCodesScreen()));
+              },
+            ),
+            const SizedBox(height: 12),
+            _AdminCard(
+              icon: Icons.share_outlined,
+              title: 'روابط السوشيل ميديا',
+              subtitle: 'حسابات عزّامة اللي تطلع بفوتر الموقع وبقائمة التطبيق (إضافة، ترتيب، إخفاء)',
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminSocialLinksScreen()));
               },
             ),
             const SizedBox(height: 12),

@@ -95,12 +95,23 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
     }
   }
 
+  /// السعر بعد الخصم. خصم النسبة ينطبق على العملتين، والخصم بمبلغ ثابت
+  /// مسجّل باليمني القديم فنعرضه باليمني بس.
+  String _discountedPriceText() {
+    final d = _appliedDiscount!;
+    if (d.discountType == 'percent') {
+      final sar = (planInfo(_selectedTier).priceSaudi * (1 - d.discountValue / 100)).round();
+      return formatDualPrice(d.finalPrice, sar);
+    }
+    return formatYer(d.finalPrice);
+  }
+
   Future<void> _openWhatsApp(BuildContext context) async {
     final refPart = widget.referenceCode != null ? '\nرقمي المرجعي: ${widget.referenceCode}' : '';
     final plan = planInfo(_selectedTier);
-    final planPart = '\nالباقة: ${plan.name} (${plan.priceText} ﷼)';
+    final planPart = '\nالباقة: ${plan.name} (${plan.dualPriceText})';
     final discountPart = _appliedDiscount != null
-        ? '\nكود الخصم: ${_appliedDiscount!.code} - السعر بعد الخصم: ${formatPrice(_appliedDiscount!.finalPrice)} ﷼'
+        ? '\nكود الخصم: ${_appliedDiscount!.code} - السعر بعد الخصم: ${_discountedPriceText()}'
         : '';
     final uri = Uri.parse(
       'https://wa.me/$_whatsappNumber?text=${Uri.encodeComponent('السلام عليكم، حوّلت مبلغ دعوتي بعزّامة وبرسل لكم إثبات التحويل.$refPart$planPart$discountPart')}',
@@ -187,7 +198,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'على باقة ${planTierLabel(_selectedTier)} (${planInfo(_selectedTier).priceText} ﷼)',
+                    'على باقة ${planTierLabel(_selectedTier)} (${planInfo(_selectedTier).dualPriceText})',
                     style: const TextStyle(fontSize: 12.5, color: AppColors.textSoft),
                   ),
                   const SizedBox(height: 10),
@@ -229,8 +240,8 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'تم تطبيق الكود "${_appliedDiscount!.code}" - السعر بعد الخصم: ${formatPrice(_appliedDiscount!.finalPrice)} ﷼ '
-                              '(بدلاً من ${planInfo(_selectedTier).priceText} ﷼)',
+                              'تم تطبيق الكود "${_appliedDiscount!.code}" - السعر بعد الخصم: ${_discountedPriceText()} '
+                              '(بدلاً من ${planInfo(_selectedTier).dualPriceText})',
                               style: const TextStyle(fontSize: 12.5, color: AppColors.success),
                             ),
                           ),

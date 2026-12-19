@@ -223,10 +223,15 @@ class _PlanCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Padding(
                             padding: const EdgeInsets.only(bottom: 5),
-                            child: Text('﷼ للدعوة', style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w600)),
+                            child: Text('$kYerLabel للدعوة', style: TextStyle(fontSize: 13, color: soft, fontWeight: FontWeight.w600)),
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'أو ${formatPrice(plan.priceSaudi)} $kSarLabel',
+                      style: TextStyle(fontSize: 14, color: fg, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 14),
                     Container(height: 1, color: (dark ? Colors.white : AppColors.mulberry).withOpacity(0.10)),

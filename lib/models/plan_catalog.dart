@@ -13,7 +13,8 @@ class PlanFeature {
 
 class PlanInfo {
   final String tier;
-  final int price; // بالريال اليمني
+  final int price; // بالريال اليمني القديم
+  final int priceSaudi; // نفس السعر بالريال السعودي
   final String tagline;
   final bool featured;
   final List<PlanFeature> features;
@@ -21,6 +22,7 @@ class PlanInfo {
   const PlanInfo({
     required this.tier,
     required this.price,
+    required this.priceSaudi,
     required this.tagline,
     required this.features,
     this.featured = false,
@@ -30,7 +32,21 @@ class PlanInfo {
 
   /// السعر بفواصل الآلاف: 15000 -> "15,000"
   String get priceText => formatPrice(price);
+
+  /// السعر بالعملتين: "3,000 ريال يمني قديم · 25 ريال سعودي"
+  String get dualPriceText => formatDualPrice(price, priceSaudi);
 }
+
+/// اسم العملتين. أي سعر يطلع للعميل لازم يقول أي ريال (ما فيه "ريال" لحاله).
+const kYerLabel = 'ريال يمني قديم';
+const kSarLabel = 'ريال سعودي';
+
+/// "3,000 ريال يمني قديم"
+String formatYer(int value) => '${formatPrice(value)} $kYerLabel';
+
+/// "3,000 ريال يمني قديم · 25 ريال سعودي"، أو اليمني بس لو ما عندنا السعودي.
+String formatDualPrice(int yer, int? sar) =>
+    sar == null ? formatYer(yer) : '${formatYer(yer)} · ${formatPrice(sar)} $kSarLabel';
 
 String formatPrice(int value) {
   final s = value.toString();
@@ -46,6 +62,7 @@ const kPlanCatalog = <PlanInfo>[
   PlanInfo(
     tier: 'standard',
     price: 3000,
+    priceSaudi: 25,
     tagline: 'دعوة أنيقة لمناسبة صغيرة',
     features: [
       PlanFeature('حتى 50 رد تأكيد حضور'),
@@ -61,6 +78,7 @@ const kPlanCatalog = <PlanInfo>[
   PlanInfo(
     tier: 'plus',
     price: 8000,
+    priceSaudi: 60,
     featured: true,
     tagline: 'كل شي لزفاف كامل',
     features: [
@@ -77,6 +95,7 @@ const kPlanCatalog = <PlanInfo>[
   PlanInfo(
     tier: 'professional',
     price: 15000,
+    priceSaudi: 110,
     tagline: 'الزفاف ومعه ضبط الباب',
     features: [
       PlanFeature('كل مزايا الزفاف'),

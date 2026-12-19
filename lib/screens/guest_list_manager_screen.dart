@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/plan_limits.dart';
+import '../services/invitation_overrides.dart';
 import '../services/csv_export.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
@@ -90,7 +91,11 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
         referenceCode = invitationRow?['reference_code'] as String?;
         title = invitationRow?['names'] as String?;
         final limitsRow = await supabase.from('plan_limits').select().eq('tier', tier).maybeSingle();
-        if (limitsRow != null) limits = PlanLimits.fromJson(limitsRow);
+        if (limitsRow != null) {
+          // تخصيص الأدمن لهذي الدعوة (عدد تذاكر أكبر من الباقة، phase22)
+          limits = PlanLimits.fromJson(limitsRow)
+              .withOverridesFromRow(await fetchInvitationOverrides(widget.invitationId));
+        }
       } catch (_) {
         // فشل جلب الباقة لا يمنع عرض القائمة أبداً - بس يفقدنا الفحص
         // المسبق، ونرجع للاعتماد على رسالة قاعدة البيانات وقت الإضافة.

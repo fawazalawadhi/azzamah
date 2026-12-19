@@ -944,7 +944,7 @@ ${_sectionStylesCss(draft)}
     ${hasGeneralBg ? '<div class="page-bg"><img src="${_esc(draft.backgroundImagePath!)}" alt="" decoding="async"></div>' : ''}
     ${_buildCover(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay)}
     ${_buildSections(draft, limits, st)}
-    ${_buildFooter()}
+    ${_buildFooter(limits)}
   </div>
   ${hasFalling ? '<div class="falling-layer" id="falling-layer"></div>' : ''}
   $floatingButtons
@@ -1536,12 +1536,14 @@ String _buildGiftsModal(InvitationDraft draft, PlanLimits limits) {
 }
 
 /// -------- شارة "صنع بواسطة عزّامة" - إجبارية بكل الباقات بلا استثناء،
-/// ولا توجد باقة تزيلها (حقل allowWatermarkRemoval لا يُقرأ هنا).
+/// ولا توجد باقة تزيلها (حقل allowWatermarkRemoval لا يُقرأ هنا). الاستثناء
+/// الوحيد: الأدمن يشيلها من دعوة معيّنة (limits.hideWatermark، phase22).
 /// مطابقة تصميماً لـ buildPlanWatermark بملف lib/widgets/plan_watermark.dart. --------
-String _buildFooter() {
+String _buildFooter(PlanLimits limits) {
+  if (limits.hideWatermark) return '';
   return '''
   <div class="azzamah-footer">
-    <a href="https://azzamah.com" target="_blank" rel="noopener">صنع بواسطة عزّامة</a>
+    <a href="https://azzamah.com/?utm_source=invite&amp;utm_medium=footer" target="_blank" rel="noopener">صنع بواسطة عزّامة</a>
   </div>''';
 }
 

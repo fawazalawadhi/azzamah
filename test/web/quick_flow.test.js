@@ -149,6 +149,8 @@ async function until(fn, ms = 8000) {
   check('suggests البسيطة for 50 + music', w.document.querySelector('.plan.sel').getAttribute('data-tier') === 'standard');
   check('3 plans, plus featured', w.document.querySelectorAll('.plan').length === 3 && w.document.querySelector('.plan.feat').getAttribute('data-tier') === 'plus');
   check('prices', w.document.querySelector('.plan[data-tier="plus"] .price strong').textContent === '8,000');
+  check('price names old Yemeni riyal', w.document.querySelector('.plan[data-tier="plus"] .price span').textContent === 'ريال يمني قديم للدعوة');
+  check('price shows Saudi riyal', w.document.querySelector('.plan[data-tier="plus"] .price-sar').textContent === 'أو 60 ريال سعودي');
 
   // نرجع ونختار فيديو: يقترح الزفاف
   click(w.document.querySelector('[data-screen="plan"] [data-go="q-extras"]'));

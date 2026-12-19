@@ -249,6 +249,7 @@ body.flow .acct { margin-inline-start: 0; }
 .plan .price strong { font-size: 44px; line-height: 1; font-weight: 700; letter-spacing: -.5px; }
 .plan .price span { font-size: 15px; color: var(--ink-soft); }
 .plan.feat .price span { color: #E7D3DF; }
+.plan .price-sar { margin-top: 6px; font-size: 15px; font-weight: 700; }
 .plan ul { list-style: none; margin: 4px 0 0; padding: 18px 0 0; border-top: 1px solid var(--line); display: grid; gap: 10px; font-size: 15px; }
 .plan.feat ul { border-top-color: rgba(255,255,255,.15); }
 .plan li { display: flex; gap: 10px; align-items: flex-start; }
@@ -322,7 +323,7 @@ body.flow .acct { margin-inline-start: 0; }
 }
 .publish-plan { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .publish-plan b { font-family: var(--display); font-size: 28px; color: var(--gold); font-weight: 700; }
-.publish-plan span { font-size: 20px; font-weight: 700; }
+.publish-plan span { font-size: 15px; font-weight: 700; text-align: left; }
 .publish-plan button { border: 0; background: none; color: var(--gold-soft); text-decoration: underline; font-size: 14px; padding: 0; }
 .publish-hint { margin: 0; font-size: 14px; color: #E2CCD9; }
 
@@ -357,7 +358,7 @@ body.flow .acct { margin-inline-start: 0; }
 .ref-code { font-size: 30px; font-weight: 700; color: var(--mulberry-deep); letter-spacing: 2px; }
 .ref-code.link { font-size: 18px; letter-spacing: 0; word-break: break-all; text-decoration: none; }
 .ref .chip-btn { margin-inline-start: auto; }
-.pay-sum { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 4px 0; font-size: 17px; }
+.pay-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 4px 0; font-size: 15px; }
 .pay-sum b { font-family: var(--display); font-size: 26px; color: var(--mulberry); }
 .wait { display: flex; align-items: center; gap: 12px; color: var(--ink-soft); font-weight: 600; }
 .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 0 rgba(242,195,91,.7); animation: pulse 1.8s infinite; }

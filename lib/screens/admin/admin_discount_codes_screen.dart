@@ -199,7 +199,7 @@ class _CodeTile extends StatelessWidget {
     final expiresAt = row['expires_at'] as String?;
     final note = row['note'] as String?;
 
-    final valueLabel = discountType == 'percent' ? '${discountValue}٪' : '$discountValue ﷼';
+    final valueLabel = discountType == 'percent' ? '${discountValue}٪' : '$discountValue ريال يمني قديم';
     final usesLabel = maxUses == null ? '$usedCount / بلا حد' : '$usedCount / $maxUses';
     final tiersLabel = tiers == null || tiers.isEmpty
         ? 'كل الباقات'
@@ -396,7 +396,7 @@ class _CreateCodeSheetState extends State<_CreateCodeSheet> {
                       decoration: const InputDecoration(labelText: 'نوع الخصم'),
                       items: const [
                         DropdownMenuItem(value: 'percent', child: Text('نسبة ٪')),
-                        DropdownMenuItem(value: 'fixed', child: Text('مبلغ ثابت ﷼')),
+                        DropdownMenuItem(value: 'fixed', child: Text('مبلغ ثابت (ريال يمني قديم)')),
                       ],
                       onChanged: (v) => setState(() => _discountType = v ?? 'percent'),
                     ),

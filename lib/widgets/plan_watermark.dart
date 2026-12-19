@@ -15,9 +15,16 @@ import '../models/plan_limits.dart';
 /// أُبقي بالموديل فقط لتوافق شكل الصف القادم من قاعدة البيانات
 /// (public.plan_limits) ولا يُقرأ هنا إطلاقاً - العلامة تُبنى دائماً
 /// بغض النظر عن قيمته أو عن الباقة.
+///
+/// الاستثناء الوحيد: الأدمن يقدر يشيلها من دعوة معيّنة (تخصيص الدعوة،
+/// phase22) وهذا يوصل هنا كـ `limits.hideWatermark`.
 Widget buildPlanWatermark(PlanLimits limits) {
+  if (limits.hideWatermark) return const SizedBox.shrink();
   return const _AzzamahMarkBadge();
 }
+
+/// رابط العلامة داخل الدعوات (بتتبّع المصدر).
+const kMadeByAzzamahUrl = 'https://azzamah.com/?utm_source=invite&utm_medium=footer';
 
 class _AzzamahMarkBadge extends StatelessWidget {
   const _AzzamahMarkBadge();
@@ -38,7 +45,7 @@ class _AzzamahMarkBadge extends StatelessWidget {
             ),
             child: GestureDetector(
               onTap: () async {
-                await launchUrl(Uri.parse('https://azzamah.com'), mode: LaunchMode.externalApplication);
+                await launchUrl(Uri.parse(kMadeByAzzamahUrl), mode: LaunchMode.externalApplication);
               },
               child: Text(
                 'صنع بواسطة عزّامة',

@@ -13,6 +13,7 @@ import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
 import 'plan_lock_widget.dart';
 import 'brand_ui.dart';
+import 'social_links_strip.dart';
 
 /// العرض الثابت المفضّل لـDrawer الشريط الجانبي (نفس القيمة تُستخدم بكل
 /// شاشة تفتح AccountSidebar عشان يكون العرض موحّد بكل مكان).
@@ -324,6 +325,7 @@ class _AccountSidebarState extends State<AccountSidebar> {
                     ],
                   ),
                 ),
+                const SocialLinksStrip(),
               ],
             ),
           ),

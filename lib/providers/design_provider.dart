@@ -9,6 +9,7 @@ import '../models/invitation_draft.dart';
 import '../models/invitation_section.dart';
 import '../models/overlay_element.dart';
 import '../models/plan_limits.dart';
+import '../services/invitation_overrides.dart';
 import '../models/program_item.dart';
 import '../models/template_model.dart';
 import '../models/theme_preset.dart';
@@ -127,11 +128,21 @@ class DesignProvider extends ChangeNotifier {
   /// شاشة التصميم عند فتحها ("didChangeDependencies"/initState)، وبعد أي
   /// تحميل لدعوة (loadInvitationForEdit/loadDraftForViewing/loadFromTemplate/
   /// resetBlank) لأن الباقة قد تختلف من دعوة لأخرى.
+  /// تخصيص الأدمن للدعوة المفتوحة حالياً (phase22): صف فيه
+  /// max_qr_tickets_override و hide_watermark، أو null = حسب الباقة.
+  Map<String, dynamic>? _invitationOverrides;
+
+  /// يقرأ تخصيص الأدمن للدعوة المفتوحة من السيرفر (قد يتغيّر بعد فتحها).
+  Future<void> _refreshInvitationOverrides() async {
+    final id = editingInvitationId;
+    _invitationOverrides = id == null ? null : await fetchInvitationOverrides(id);
+  }
+
   Future<void> loadPlanLimits() async {
     try {
       final row = await supabase.from('plan_limits').select().eq('tier', planTier).maybeSingle();
       if (row != null) {
-        planLimits = PlanLimits.fromJson(row);
+        planLimits = PlanLimits.fromJson(row).withOverridesFromRow(_invitationOverrides);
         notifyListeners();
       }
     } catch (_) {
@@ -155,6 +166,7 @@ class DesignProvider extends ChangeNotifier {
     awaitingPayment = false;
     this.planTier = planTier ?? 'free';
     referenceCode = null; // وضع عرض للزوار - لا علاقة له بترقية أي أحد
+    _invitationOverrides = null;
     loadPlanLimits();
     notifyListeners();
   }
@@ -178,6 +190,7 @@ class DesignProvider extends ChangeNotifier {
     planTier = _newInvitationTier;
     referenceCode = null; // ما فيه رقم مرجعي لحد أول نشر فعلي
     clientName = null;
+    _invitationOverrides = null;
     planLimits = PlanLimits.free(); // لا نحمل حدود باقة الدعوة السابقة
     loadPlanLimits();
     notifyListeners();
@@ -207,6 +220,7 @@ class DesignProvider extends ChangeNotifier {
     planTier = _newInvitationTier;
     referenceCode = null;
     clientName = null;
+    _invitationOverrides = null;
     planLimits = PlanLimits.free();
     loadPlanLimits();
 
@@ -783,6 +797,12 @@ class DesignProvider extends ChangeNotifier {
     }
     referenceCode = invitation['reference_code'] as String?;
     clientName = invitation['client_name'] as String?;
+    _invitationOverrides = invitation.containsKey('hide_watermark')
+        ? {
+            'max_qr_tickets_override': invitation['max_qr_tickets_override'],
+            'hide_watermark': invitation['hide_watermark'],
+          }
+        : await fetchInvitationOverrides(invitation['id'] as String);
     planLimits = PlanLimits.free();
     await loadPlanLimits();
 
@@ -859,6 +879,11 @@ class DesignProvider extends ChangeNotifier {
         planTier = row['plan_tier'] as String? ?? planTier;
         await loadPlanLimits();
       }
+
+      // الأدمن ممكن غيّر تخصيص الدعوة (إخفاء العلامة/عدد التذاكر) من بعد
+      // ما فتحناها: نقراه من جديد قبل توليد صفحة الضيف.
+      await _refreshInvitationOverrides();
+      await loadPlanLimits();
 
       _draft.isPublished = true;
       await supabase

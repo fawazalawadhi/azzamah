@@ -29,6 +29,7 @@ import '../providers/design_provider.dart';
 import '../widgets/shimmer_gold_button.dart';
 import '../widgets/brand_ui.dart';
 import '../widgets/audio_preset_picker.dart';
+import '../widgets/auto_delete_explainer.dart';
 import '../providers/template_provider.dart';
 import '../theme/app_fonts.dart';
 import '../theme/app_theme.dart';
@@ -461,7 +462,7 @@ class _DesignScreenState extends State<DesignScreen> {
     final link = StorageService.guestUrlForSlug(slug);
     // الشريك ما يدفع، فما نعرض له الرقم المرجعي الخاص بالدفع.
     final referenceCode = isPartnerAccount(context) ? null : design.referenceCode;
-    showDialog(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('تم نشر الدعوة 🎉'),
@@ -491,6 +492,8 @@ class _DesignScreenState extends State<DesignScreen> {
         ],
       ),
     );
+    // أول نشر بهذا الجهاز: شرح الحذف التلقائي مرة وحدة بس
+    if (context.mounted) await maybeShowAutoDeleteExplainer(context);
   }
 
   /// الدعوة انحفظت بس ما انفتحت للضيوف: ما فيه نشر مجاني، فنوجّه العميل

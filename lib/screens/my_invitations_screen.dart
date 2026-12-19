@@ -115,6 +115,9 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     }
     final tier = invitation['plan_tier'] as String? ?? 'free';
     var allowed = _allowGuardGateByTier[tier] ?? false;
+    // الأدمن أعطى هذي الدعوة تذاكر باركود فوق باقتها (phase22)
+    final qrOverride = invitation['max_qr_tickets_override'];
+    if (qrOverride is num && qrOverride > 0) allowed = true;
     if (!allowed && invitation['guard_access_code'] != null) {
       // دعوة قديمة عندها تذاكر قبل التسعيرة الجديدة: الخادم يسمح لها
       // بالحارس (guard_gate_allowed، المرحلة 13) حتى لو باقتها ما فيها حارس.
@@ -303,52 +306,75 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     );
   }
 
-  /// بيانات الدعوة تنحذف تلقائياً بعد يوم المناسبة بـ 30 يوم
-  /// (security-fix/phase5_auto_delete.sql + media-worker). نعرض التاريخ بعد
-  /// المناسبة عشان صاحب الحساب يحمّل الردود قبلها.
-  Widget? _deletionNotice(Map invitation) {
-    var draft = invitation['draft_json'];
-    if (draft is String) {
-      try {
-        draft = jsonDecode(draft);
-      } catch (_) {
-        return null;
-      }
+  /// يوم حذف بيانات الدعوة تلقائياً، بنفس قاعدة السيرفر
+  /// (azz_deletion_date في security-fix/phase21_auto_delete_all.sql):
+  /// بعد يوم المناسبة بـ 30 يوم، وبدون تاريخ مناسبة: بعد النشر بـ 90 يوم
+  /// (أو 30 يوم لو لسه بانتظار الدفع). null = ما تنحذف.
+  DateTime? _deletionDate(Map invitation) {
+    final draft = _draftOf(invitation);
+    final raw = draft?['eventDate'];
+    if (raw is String && raw.length >= 10) {
+      final event = DateTime.tryParse(raw.substring(0, 10));
+      if (event != null) return event.add(const Duration(days: 30));
     }
-    if (draft is! Map) return null;
-    final raw = draft['eventDate'];
-    if (raw is! String || raw.length < 10) return null;
-    final event = DateTime.tryParse(raw.substring(0, 10));
-    if (event == null) return null;
+    final publishedRaw = invitation['published_at'];
+    final published = publishedRaw is String ? DateTime.tryParse(publishedRaw)?.toLocal() : null;
+    if (published == null) return null;
+    final day = DateTime(published.year, published.month, published.day);
+    return day.add(Duration(days: invitationAwaitingPayment(invitation) ? 30 : 90));
+  }
+
+  /// تنبيه الحذف التلقائي: ما يطلع شي لو باقي أكثر من 7 أيام، وبآخر 7 أيام
+  /// يطلع مربع واضح "باقي X أيام" عشان صاحب الدعوة يحمّل الردود قبلها.
+  /// موعد الحذف نفسه ما تغيّر (السيرفر هو اللي يحذف).
+  Widget? _deletionNotice(Map invitation) {
+    final deleteOn = _deletionDate(invitation);
+    if (deleteOn == null) return null;
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    if (!today.isAfter(event)) return null;
+    final daysLeft = DateTime(deleteOn.year, deleteOn.month, deleteOn.day).difference(today).inDays;
+    if (daysLeft > 7) return null;
 
-    final deleteOn = event.add(const Duration(days: 30));
-    final daysLeft = deleteOn.difference(today).inDays;
-    final soon = daysLeft <= 7;
-    final dateText = '${deleteOn.day}/${deleteOn.month}/${deleteOn.year}';
     final from = _canShareWithClient ? '«رابط العميل للردود»' : 'زر Excel بشاشة الردود';
-    final text = daysLeft <= 0
-        ? 'بيانات هذي الدعوة بتنحذف خلال يوم. حمّل الردود الآن من $from.'
-        : 'بيانات هذي الدعوة (الضيوف والردود والصور) بتنحذف تلقائياً يوم $dateText. حمّل الردود قبلها من $from.';
+    final String headline;
+    if (daysLeft <= 0) {
+      headline = 'بيانات هذي الدعوة تنحذف اليوم';
+    } else if (daysLeft == 1) {
+      headline = 'باقي يوم واحد وتنحذف بيانات هذي الدعوة';
+    } else if (daysLeft == 2) {
+      headline = 'باقي يومين وتنحذف بيانات هذي الدعوة';
+    } else {
+      headline = 'باقي $daysLeft أيام وتنحذف بيانات هذي الدعوة';
+    }
+    final dateText = '${deleteOn.day}/${deleteOn.month}/${deleteOn.year}';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: soon ? AppColors.warningBg : AppColors.mulberryTint,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.warningBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.warning.withOpacity(0.55), width: 1.2),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.schedule_rounded, size: 18, color: soon ? AppColors.warning : AppColors.mulberry),
-          const SizedBox(width: 8),
+          const Icon(Icons.warning_amber_rounded, size: 22, color: AppColors.warning),
+          const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontSize: 12.5, height: 1.5, color: soon ? AppColors.warning : AppColors.ink),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  headline,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1.4, color: AppColors.warning),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'الضيوف والردود والصور تنحذف تلقائياً${daysLeft > 0 ? ' يوم $dateText' : ''}. حمّل الردود الآن من $from.',
+                  style: const TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.ink),
+                ),
+              ],
             ),
           ),
         ],
