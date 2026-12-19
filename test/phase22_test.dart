@@ -81,4 +81,45 @@ void main() {
     expect(const SocialLink(platform: 'tiktok', url: 'https://t.co').displayName, 'تيك توك');
     expect(const SocialLink(platform: 'x', label: ' حسابنا ', url: 'https://x.com').displayName, 'حسابنا');
   });
+
+  test('add to calendar uses the phone calendar, not Google Calendar on the web', () async {
+    final d = draft()..locationText = 'قاعة النخيل';
+    final html = await generateInvitationHtml(d, limits: PlanLimits.professional());
+    expect(html, isNot(contains('calendar.google.com')));
+    expect(html, contains('href="data:text/calendar;charset=utf-8,'));
+    expect(html, contains('download="azzamah-invitation.ics"'));
+    expect(html, contains('android.intent.action.INSERT'));
+    expect(html, contains('BEGIN:VEVENT'));
+  });
+
+  test('no emoji anywhere on the guest page, whatever style was saved', () async {
+    final emoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{2B50}\u{231A}-\u{23FF}]', unicode: true);
+    for (final rsvp in ['classic', 'cards', 'wide', 'question']) {
+      for (final venue in ['classic', 'ticket', 'tiles']) {
+        final d = InvitationDraft.fromJson({
+          'titleText': 'محمد & فاطمة',
+          'eventDate': '2027-02-12T20:00:00.000',
+          'category': 'wedding',
+          'slug': 'test-slug',
+          'locationText': 'قاعة النخيل',
+          'locationMapUrl': 'https://maps.google.com/?q=1',
+          'giftAccountsText': 'كريمي 123',
+          'showPdfButton': true,
+          'programItems': [
+            {'id': 'a', 'time': '8:00', 'label': 'الاستقبال'},
+            {'id': 'b', 'time': '9:00', 'label': 'العشاء'},
+          ],
+          'rulesList': ['يمنع التدخين', 'يمنع اصطحاب الأطفال'],
+          'sectionStyles': {'icons': 'emoji', 'rsvp': rsvp, 'venue': venue, 'buttons': 'bar'},
+          'primaryColorValue': 0xFF8E2A6B,
+          'secondaryColorValue': 0xFFF2C35B,
+          'backgroundColorValue': 0xFFF8F2F6,
+        });
+        final html = await generateInvitationHtml(d, limits: PlanLimits.professional());
+        // نتجاهل التعليقات بالـ CSS/JS: نفحص النص اللي يشوفه الضيف
+        final visible = html.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '').replaceAll(RegExp(r'(^|\s)//[^\n]*'), '');
+        expect(emoji.allMatches(visible).map((m) => m.group(0)).toList(), isEmpty, reason: 'rsvp=$rsvp venue=$venue');
+      }
+    }
+  });
 }

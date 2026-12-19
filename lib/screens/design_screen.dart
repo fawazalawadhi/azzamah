@@ -465,7 +465,7 @@ class _DesignScreenState extends State<DesignScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('تم نشر الدعوة 🎉'),
+        title: const Text('تم نشر الدعوة'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,7 +502,7 @@ class _DesignScreenState extends State<DesignScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('انحفظت دعوتك ✨'),
+        title: const Text('انحفظت دعوتك'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1345,7 +1345,7 @@ class _ControlsPanel extends StatelessWidget {
           ),
           if (!design.planLimits.allowPdf) ...[
             const SizedBox(height: 6),
-            const Text('🔒 غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep)),
+            const Text('غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep)),
           ],
         ],
       ),
@@ -1465,7 +1465,7 @@ class _ControlsPanel extends StatelessWidget {
             const SizedBox(height: 4),
           ],
           Text(
-            '💡 يفضّل رفع فيديو مضغوط الحجم (أقل من ١٥ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
+            'يفضّل رفع فيديو مضغوط الحجم (أقل من ١٥ ميقا) ليفتح بسرعة عند ضيوفك، خصوصاً لمن يفتح رابط الدعوة من الجوال',
             style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
         ],
@@ -3604,7 +3604,7 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                         : (v) => design.toggleSection(section.type, v),
                     title: Text(section.type.arabicLabel),
                     subtitle: locked
-                        ? const Text('🔒 غير متاح بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep))
+                        ? const Text('غير متاح بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep))
                         : null,
                     secondary: const Icon(Icons.drag_handle),
                   );
@@ -3648,7 +3648,7 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                               onPressed: () => _showPlanLockDialog(context, design,
                                   body: 'صورة الخلفية المخصصة غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
                               icon: const Icon(Icons.workspace_premium, size: 16, color: AppColors.pinkDeep),
-                              label: const Text('🔒 غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 12, color: AppColors.pinkDeep)),
+                              label: const Text('غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 12, color: AppColors.pinkDeep)),
                             ),
                           )
                               : Row(

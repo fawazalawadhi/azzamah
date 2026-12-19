@@ -76,7 +76,10 @@ void main() {
     expect(html, contains('class="rules-grid"'));
     expect(html, contains('rsvp-s-cards'));
     expect(html, contains('fab-single'));
-    expect(html, contains('🚭'));
+    // الإيموجي انشالت: حتى الدعوة المحفوظة على "إيموجي" تطلع بأيقونات مرسومة
+    expect(html, isNot(contains('🚭')));
+    expect(html, isNot(contains('class="emo"')));
+    expect(html, contains('<div class="rg-icon"><svg'));
     // نفس عناصر ودوال تأكيد الحضور بكل الأشكال
     expect(html, contains('id="rsvp-choices"'));
     expect(html, contains('__rsvpChoose(true)'));

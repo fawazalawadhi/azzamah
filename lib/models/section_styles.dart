@@ -98,7 +98,7 @@ class SectionStyles {
       subtitle: 'زرين سأحضر وأعتذر',
       options: [
         SectionStyleOption('classic', 'زرين صغار', 'زرين زجاجيين جنب بعض'),
-        SectionStyleOption('cards', 'بطاقتين كبار', 'بطاقتين كبار بإيموجي'),
+        SectionStyleOption('cards', 'بطاقتين كبار', 'بطاقتين كبار بأيقونة'),
         SectionStyleOption('wide', 'زرين عريضة', 'زر ملوّن عريض وتحته زر الاعتذار'),
         SectionStyleOption('question', 'سؤال', 'سؤال بخط جميل ومفتاح نعم أو لا'),
       ],
@@ -113,15 +113,8 @@ class SectionStyles {
         SectionStyleOption('classic', 'عمود جانبي', 'دوائر فوق بعض على اليسار'),
       ],
     ),
-    SectionStyleGroup(
-      key: icons,
-      title: 'الأيقونات',
-      subtitle: 'شكل الأيقونات بكل الصفحة',
-      options: [
-        SectionStyleOption('line', 'خطوط', 'أيقونات مرسومة بلون الدعوة'),
-        SectionStyleOption('emoji', 'إيموجي', 'إيموجي ملوّنة 🎉💍🍽️'),
-      ],
-    ),
+    // مجموعة "الأيقونات" (خطوط/إيموجي) انشالت: الصفحة كلها بأيقونات مرسومة
+    // بلون الدعوة. المفتاح [icons] باقي بس عشان الدعوات القديمة.
   ];
 
   static SectionStyleGroup group(String key) => groups.firstWhere((g) => g.key == key);

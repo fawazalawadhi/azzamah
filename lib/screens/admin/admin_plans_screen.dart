@@ -124,7 +124,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                 if (invitation['requested_plan_tier'] != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '💡 العميل طلب وقت الحجز: ${planTierLabel(invitation['requested_plan_tier'] as String? ?? 'free')}',
+                    'العميل طلب وقت الحجز: ${planTierLabel(invitation['requested_plan_tier'] as String? ?? 'free')}',
                     style: const TextStyle(fontSize: 12.5, color: AppColors.goldDeep, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -179,7 +179,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
         final redeemed = await supabase.rpc('redeem_discount_code', params: {'p_code': discountCode}) as bool;
         if (!redeemed && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('⚠️ الكود "$discountCode" غير صالح أو استُنفد - راح تكمل ترقية الباقة بدونه')),
+            SnackBar(content: Text('الكود "$discountCode" غير صالح أو استُنفد - راح تكمل ترقية الباقة بدونه')),
           );
         }
       }

@@ -48,29 +48,18 @@ class _Sty {
       rules: s(SectionStyles.rules),
       rsvp: s(SectionStyles.rsvp),
       buttons: s(SectionStyles.buttons),
-      emoji: s(SectionStyles.icons) == 'emoji',
+      // خيار الإيموجي انشال (شكلها ما كان أنيق): أي دعوة محفوظة عليه
+      // تطلع بالأيقونات المرسومة بلون الدعوة.
+      emoji: false,
     );
   }
 }
 
-/// أيقونة مرسومة أو إيموجي حسب اختيار "الأيقونات".
-String _ico(_Sty st, String svg, String emoji) => st.emoji ? '<span class="emo">$emoji</span>' : svg;
-
-String _emojiForProgramLabel(String label) {
-  if (label.contains('استقبال')) return '🎉';
-  if (label.contains('زفة') || label.contains('عرس') || label.contains('زواج')) return '💍';
-  if (label.contains('عشاء') || label.contains('غداء') || label.contains('طعام') || label.contains('أكل')) return '🍽️';
-  if (label.contains('كيك')) return '🎂';
-  if (label.contains('هداي')) return '🎁';
-  if (label.contains('ضياف') || label.contains('قهوة') || label.contains('شاي')) return '☕';
-  if (label.contains('فقر') || label.contains('عرض') || label.contains('فرقة') || label.contains('موسيقى') || label.contains('غناء')) {
-    return '🎶';
-  }
-  return '✨';
-}
+/// أيقونة مرسومة بلون الدعوة. (الإيموجي انشالت من الصفحة كلها، وبقى
+/// الوسيط [emoji] عشان ما تتغيّر أماكن الاستدعاء.)
+String _ico(_Sty st, String svg, String emoji) => svg;
 
 String _programIcon(_Sty st, String label) {
-  if (st.emoji) return '<span class="emo">${_emojiForProgramLabel(label)}</span>';
   return _iconForProgramLabel(label) ?? _iconSparkle;
 }
 
@@ -102,7 +91,7 @@ String _venueActions(InvitationDraft draft, _Sty st) {
         '${_ico(st, _iconMap, '🗺️')} الخريطة</a>');
   }
   if (draft.eventDate != null) {
-    parts.add(_addToCalendarButton(draft).replaceFirst('$_iconCalendar أضف للتقويم', '${_ico(st, _iconCalendar, '🗓️')} أضف للتقويم'));
+    parts.add(_addToCalendarButton(draft));
   }
   if (parts.isEmpty) return '';
   return '<div class="venue-actions">${parts.join()}</div>';
@@ -234,8 +223,8 @@ String _rulesGrid(List<String> rules, _Sty st) {
   switch (st.rsvp) {
     case 'cards':
       return (
-        yes: '<span class="rc-emoji">🎉</span><span class="rc-t">سأحضر</span><span class="rc-s">بكون معكم</span>',
-        no: '<span class="rc-emoji">💐</span><span class="rc-t">أعتذر</span><span class="rc-s">ما أقدر أحضر</span>',
+        yes: '<span class="rc-emoji">$_iconCelebrationChoice</span><span class="rc-t">سأحضر</span><span class="rc-s">بكون معكم</span>',
+        no: '<span class="rc-emoji">$_iconEventBusy</span><span class="rc-t">أعتذر</span><span class="rc-s">ما أقدر أحضر</span>',
       );
     case 'wide':
       return (
@@ -420,7 +409,9 @@ String _sectionStylesCss(InvitationDraft draft) {
 
     /* تأكيد الحضور: بطاقتين كبار */
     .rsvp-s-cards .rsvp-choice { max-width: none; min-height: 128px; border-radius: 22px; background: rgba(255,255,255,.75); border: 1.5px solid $a25; justify-content: center; gap: 4px; }
-    .rsvp-s-cards .rc-emoji { font-size: 36px; line-height: 1.1; }
+    .rsvp-s-cards .rc-emoji { display: inline-flex; line-height: 1; margin-bottom: 4px; }
+    .rsvp-s-cards .rc-emoji svg { width: 34px; height: 34px; color: var(--accent2); }
+    .rsvp-s-cards .rsvp-choice[data-value="yes"].active .rc-emoji svg { color: #fff; }
     .rsvp-s-cards .rc-t { font-size: 16px; font-weight: 800; }
     .rsvp-s-cards .rc-s { font-size: 12px; font-weight: 600; color: var(--muted); }
     .rsvp-s-cards .rsvp-choice[data-value="yes"].active { background: var(--accent); color: #fff; border-color: var(--accent); }

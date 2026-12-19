@@ -61,8 +61,8 @@ class _GuardEntryScreenState extends State<GuardEntryScreen> {
       setState(() {
         _preloading = false;
         _preloadInfo = existing.isEmpty
-            ? '⚠ تعذّر تحميل نسخة الطوارئ الآن (ولا فيه نسخة قديمة محفوظة)'
-            : '⚠ تعذّر التحديث الآن، بس فيه نسخة سابقة محفوظة (${existing.length} ضيف)';
+            ? 'تعذّر تحميل نسخة الطوارئ الآن (ولا فيه نسخة قديمة محفوظة)'
+            : 'تعذّر التحديث الآن، بس فيه نسخة سابقة محفوظة (${existing.length} ضيف)';
       });
     }
   }

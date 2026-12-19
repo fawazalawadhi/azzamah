@@ -478,6 +478,9 @@ Future<String> generateInvitationHtml(
       text-align: right;
     }
     .rule-item .rule-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent2); }
+    .rule-item .rule-icon svg { width: 18px; height: 18px; display: block; }
+    .rule-item .rule-icon.no { position: relative; }
+    .rule-item .rule-icon.no::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 2px; background: #C0392B; border-radius: 2px; transform: translate(-50%, -50%) rotate(-45deg); }
     .rule-item .rule-text {
       flex: 1;
       min-width: 0;
@@ -1142,18 +1145,20 @@ String _sectionCInner(InvitationDraft draft, _Sty st) {
       label: 'الوقت',
       value: DateFormat('hh:mm a', 'ar').format(date),
     ));
-    blocks.add(st.emoji
-        ? _addToCalendarButton(draft).replaceFirst('$_iconCalendar أضف للتقويم', '${_ico(st, _iconCalendar, '🗓️')} أضف للتقويم')
-        : _addToCalendarButton(draft));
+    blocks.add(_addToCalendarButton(draft));
   }
 
   return blocks.join();
 }
 
-/// زر "أضف للتقويم": على الآيفون ينزّل ملف تقويم (.ics) يفتح تطبيق التقويم
-/// مباشرة مع تذكير قبل يوم، وعلى باقي الأجهزة يفتح تقويم Google بالموعد
-/// والمكان معبّأين. الوقت "محلي" (بدون منطقة زمنية) فيظهر بنفس الساعة
-/// المكتوبة بالدعوة. مدة الحفل الافتراضية 3 ساعات.
+/// زر "أضف للتقويم": يضيف الموعد لتقويم الجوال نفسه، بدون صفحة تقويم Google
+/// على الويب.
+/// - أندرويد: يفتح شاشة "حدث جديد" بتطبيق التقويم اللي بالجوال (Samsung أو
+///   Google Calendar) والعنوان والوقت والمكان معبّأين. لو المتصفح ما فتحه
+///   (مثل متصفح داخل تطبيق)، ينزّل ملف تقويم (.ics) يفتح بتطبيق التقويم.
+/// - آيفون وباقي الأجهزة: ملف تقويم (.ics) يفتح تطبيق التقويم مباشرة.
+/// الملف فيه تذكير قبل يوم، ورابط الدعوة والخريطة بالوصف. الوقت "محلي"
+/// (بدون منطقة زمنية) فيظهر بنفس الساعة المكتوبة بالدعوة. المدة 3 ساعات.
 String _addToCalendarButton(InvitationDraft draft) {
   final start = draft.eventDate!;
   final end = start.add(const Duration(hours: 3));
@@ -1165,7 +1170,7 @@ String _addToCalendarButton(InvitationDraft draft) {
   final mapUrl = (draft.locationMapUrl ?? '').trim();
   final slug = (draft.slug ?? '').trim();
   final pageUrl = slug.isEmpty ? '' : PublicEndpoints.guestUrlForSlug(slug);
-  final details = [if (mapUrl.isNotEmpty) mapUrl, if (pageUrl.isNotEmpty) pageUrl].join('\n');
+  final details = [if (pageUrl.isNotEmpty) pageUrl, if (mapUrl.isNotEmpty) mapUrl].join('\n');
 
   String ics(String v) =>
       v.replaceAll('\\', '\\\\').replaceAll(';', '\\;').replaceAll(',', '\\,').replaceAll('\n', '\\n');
@@ -1175,6 +1180,7 @@ String _addToCalendarButton(InvitationDraft draft) {
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Azzamah//Invitation//AR',
+    'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     'UID:${slug.isEmpty ? stamp(start) : slug}@azzamah.com',
     'DTSTAMP:${stamp(DateTime.now().toUtc())}Z',
@@ -1183,6 +1189,7 @@ String _addToCalendarButton(InvitationDraft draft) {
     'SUMMARY:${ics(title)}',
     if (location.isNotEmpty) 'LOCATION:${ics(location)}',
     if (details.isNotEmpty) 'DESCRIPTION:${ics(details)}',
+    if (pageUrl.isNotEmpty) 'URL:$pageUrl',
     'BEGIN:VALARM',
     'TRIGGER:-P1D',
     'ACTION:DISPLAY',
@@ -1192,28 +1199,54 @@ String _addToCalendarButton(InvitationDraft draft) {
     'END:VCALENDAR',
   ].join('\r\n');
 
-  final googleUrl = Uri.https('calendar.google.com', '/calendar/render', {
-    'action': 'TEMPLATE',
-    'text': title,
-    'dates': '${stamp(start)}/${stamp(end)}',
-    if (location.isNotEmpty) 'location': location,
-    if (details.isNotEmpty) 'details': details,
-  }).toString();
+  // رابط الزر نفسه ملف التقويم، فيشتغل حتى لو السكربت ما اشتغل.
+  final dataUrl = 'data:text/calendar;charset=utf-8,${Uri.encodeComponent(icsText)}';
+  // تاريخ البداية للأندرويد بأرقام، ويتحوّل لوقت الجوال بالسكربت.
+  final startParts = '${start.year},${start.month - 1},${start.day},${start.hour},${start.minute}';
+  final endParts = '${end.year},${end.month - 1},${end.day},${end.hour},${end.minute}';
 
-  return '<a class="map-button add-to-calendar" href="${_esc(googleUrl)}" target="_blank" rel="noopener" '
+  return '<a class="map-button add-to-calendar" href="${_esc(dataUrl)}" download="azzamah-invitation.ics" '
       'onclick="return window.__azzAddToCalendar(event);">$_iconCalendar أضف للتقويم</a>'
       '<script>'
-      'window.__azzAddToCalendar = function (e) {'
-      '  var isApple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && "ontouchend" in document;'
-      '  if (!isApple) return true;'
-      '  e.preventDefault();'
-      "  var blob = new Blob(['${js(icsText)}'], { type: 'text/calendar;charset=utf-8' });"
-      '  var a = document.createElement("a");'
-      '  a.href = URL.createObjectURL(blob);'
-      '  a.download = "azzamah-invitation.ics";'
-      '  document.body.appendChild(a); a.click(); a.remove();'
-      '  return false;'
-      '};'
+      '(function () {'
+      "  var ICS = '${js(icsText)}';"
+      "  var TITLE = '${js(title)}', LOC = '${js(location)}', DESC = '${js(details)}';"
+      '  function downloadIcs() {'
+      "    var blob = new Blob([ICS], { type: 'text/calendar;charset=utf-8' });"
+      '    var a = document.createElement("a");'
+      '    a.href = URL.createObjectURL(blob);'
+      '    a.download = "azzamah-invitation.ics";'
+      '    document.body.appendChild(a); a.click(); a.remove();'
+      '    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);'
+      '  }'
+      '  function enc(v) { return encodeURIComponent(v).replace(/;/g, "%3B"); }'
+      '  window.__azzAddToCalendar = function (e) {'
+      '    if (e) e.preventDefault();'
+      '    var ua = navigator.userAgent || "";'
+      '    if (/Android/i.test(ua)) {'
+      '      var s = new Date($startParts).getTime(), en = new Date($endParts).getTime();'
+      '      var intent = "intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event;"'
+      '        + "S.title=" + enc(TITLE) + ";"'
+      '        + (LOC ? "S.eventLocation=" + enc(LOC) + ";" : "")'
+      '        + (DESC ? "S.description=" + enc(DESC) + ";" : "")'
+      '        + "l.beginTime=" + s + ";l.endTime=" + en + ";end";'
+      '      var left = false;'
+      // انفتح التقويم أو قائمة اختيار التطبيق = الصفحة راحت للخلف أو فقدت التركيز
+      '      var onHide = function () { left = true; };'
+      '      document.addEventListener("visibilitychange", onHide);'
+      '      window.addEventListener("blur", onHide);'
+      '      try { window.location.href = intent; } catch (err) {}'
+      '      setTimeout(function () {'
+      '        document.removeEventListener("visibilitychange", onHide);'
+      '        window.removeEventListener("blur", onHide);'
+      '        if (!left && !document.hidden) downloadIcs();'
+      '      }, 1600);'
+      '      return false;'
+      '    }'
+      '    downloadIcs();'
+      '    return false;'
+      '  };'
+      '})();'
       '</script>';
 }
 
@@ -1282,7 +1315,7 @@ String _buildProgramTimeline(List<ProgramItem> items, _Sty st) {
     final isLast = i == items.length - 1;
     final dir = alignRight ? '1' : '-1';
 
-    final icon = st.emoji ? '<span class="emo">${_emojiForProgramLabel(item.label)}</span>' : _iconForProgramLabel(item.label);
+    final icon = _iconForProgramLabel(item.label);
     final dotContent = icon ?? '<span class="dot-plain"></span>';
 
     final cardParts = <String>[];
@@ -1311,13 +1344,15 @@ String _buildProgramTimeline(List<ProgramItem> items, _Sty st) {
 }
 
 String _buildRulesList(List<String> rules, _Sty st) {
-  final items = rules
-      .map((r) => '''
+  // نفس أيقونات شكل "شبكة": أيقونة من كلمات القاعدة، وقاعدة المنع بخط مائل.
+  final items = rules.map((r) {
+    final ic = _ruleIcon(r);
+    return '''
     <div class="rule-item">
-      <div class="rule-icon">${st.emoji ? '<span class="emo">${_ruleIcon(r).emoji}</span>' : _iconCheckCircle}</div>
+      <div class="rule-icon${ic.no ? ' no' : ''}">${ic.svg}</div>
       <div class="rule-text">${_esc(r)}</div>
-    </div>''')
-      .join();
+    </div>''';
+  }).join();
   return '<div class="rules-list">$items</div>';
 }
 
@@ -2002,7 +2037,7 @@ String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool pr
         o.id = 'pdf-help';
         o.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;');
         o.innerHTML = '<div style="background:#fff;color:#2a2230;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:22px 20px 26px;text-align:center;font-family:inherit;line-height:1.7">'
-          + '<div style="font-size:30px">📄</div>'
+          + '<div style="display:inline-flex;width:34px;height:34px;color:#4A1538">$_iconPdf</div>'
           + '<b style="display:block;font-size:17px;margin:4px 0 6px">حفظ الدعوة PDF</b>'
           + (${preview ? 'true' : 'false'}
               ? '<div style="font-size:14px;color:#6b6474">المعاينة داخل التطبيق ما تطبع. بعد النشر، الضيف يفتح رابط الدعوة في Chrome أو Safari ويضغط زر PDF ويختار «حفظ كـ PDF».</div>'
@@ -2017,7 +2052,7 @@ String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool pr
         if (copyBtn) copyBtn.onclick = function () {
           var url = location.href.split('#')[0];
           var btn = this;
-          var done = function () { btn.textContent = 'نسخنا الرابط ✓'; };
+          var done = function () { btn.textContent = 'نسخنا الرابط'; };
           if (navigator.clipboard) { navigator.clipboard.writeText(url).then(done, function () { prompt('انسخ الرابط:', url); }); }
           else { prompt('انسخ الرابط:', url); }
         };
@@ -2295,7 +2330,7 @@ String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool pr
         }
         var span = document.querySelector('#gifts-copy-btn span');
         var original = span.textContent;
-        span.textContent = 'تم النسخ ✓';
+        span.textContent = 'تم النسخ';
         setTimeout(function () { span.textContent = original; }, 1500);
       };
 '''
