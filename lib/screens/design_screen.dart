@@ -39,6 +39,7 @@ import '../models/template_plan_check.dart';
 import '../widgets/program_rule_suggestions.dart';
 import '../models/program_rule_icons.dart';
 import '../widgets/smart_image.dart';
+import '../widgets/opening_gate_editor.dart';
 import '../widgets/title_design_picker.dart';
 import '../widgets/guest_page_preview.dart';
 import '../widgets/overlay_elements_layer.dart';
@@ -206,6 +207,16 @@ class _DesignScreenState extends State<DesignScreen> {
     if (url != null) {
       PendingUploadCache.discard(design.draft.coverImagePath);
       design.setCoverImage(url);
+    }
+  }
+
+  Future<void> _pickGateImage(DesignProvider design) async {
+    final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 90);
+    if (file == null) return;
+    final url = await _registerLocalFile(file, bucket: 'covers');
+    if (url != null) {
+      PendingUploadCache.discard(design.draft.gateImagePath);
+      design.setGateImage(url);
     }
   }
 
@@ -640,6 +651,7 @@ class _DesignScreenState extends State<DesignScreen> {
       giftsController: _giftsController,
       whatsappController: _whatsappController,
       onPickCover: () => _pickCoverImage(design),
+      onPickGateImage: () => _pickGateImage(design),
       onPickBackgroundImage: () => _pickBackgroundImage(design),
       onPickFallingImage: () => _pickFallingParticleImage(design),
       onPickVideo: () => _pickRevealVideo(design),
@@ -995,6 +1007,7 @@ class _ControlsPanel extends StatelessWidget {
   final TextEditingController giftsController;
   final TextEditingController whatsappController;
   final VoidCallback onPickCover;
+  final VoidCallback onPickGateImage;
   final VoidCallback onPickBackgroundImage;
   final VoidCallback onPickFallingImage;
   final VoidCallback onPickVideo;
@@ -1025,6 +1038,7 @@ class _ControlsPanel extends StatelessWidget {
     required this.giftsController,
     required this.whatsappController,
     required this.onPickCover,
+    required this.onPickGateImage,
     required this.onPickBackgroundImage,
     required this.onPickFallingImage,
     required this.onPickVideo,
@@ -1538,6 +1552,13 @@ class _ControlsPanel extends StatelessWidget {
             style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
         ],
+      ),
+      SettingsCard(
+        icon: Icons.touch_app_outlined,
+        title: 'غطاء الفتح',
+        subtitle: 'شكل بالنص يضغط عليه الضيف فتنفتح الدعوة',
+        initiallyExpanded: draft.openingGate,
+        children: [OpeningGateEditor(onPickImage: onPickGateImage)],
       ),
       SettingsCard(
         icon: Icons.layers_outlined,

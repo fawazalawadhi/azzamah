@@ -116,6 +116,9 @@ Future<String> generateInvitationHtml(
   // أشكال الأقسام المختارة (بعد حدود الباقة) - invitation_section_styles.dart.
   final st = _Sty.of(draft, limits);
   final floatingButtons = _buildFloatingButtons(draft, limits, st);
+  // غطاء الفتح: بالمعاينة وقت الكتابة (instant) ما نعرضه عشان ما يغطي
+  // اللي يعدّله صاحب الدعوة مع كل حرف.
+  final showGate = draft.openingGate && !(preview && previewInstant);
   final bodyClass = floatingButtons.isEmpty
       ? ''
       : ' class="has-fab-${st.buttons == 'classic' ? 'col' : st.buttons}"';
@@ -930,7 +933,10 @@ ${_sectionStylesCss(draft)}
     /* -------- تنسيق الطباعة (زر PDF): يفرض ظهور كل شي كامل بدون انتظار
        حركات السكرول، ويخفي العناصر التفاعلية اللي ما لها معنى بورقة
        مطبوعة (أزرار عائمة، تلميحات، تساقط، نافذة الهدايا). -------- */
+${_gateCss(draft)}
     @media print {
+      .az-gate { display: none !important; }
+      html.gate-on, html.gate-on body { overflow: visible !important; }
       /* الشارة الإجبارية (azzamah-footer) عمداً غير مذكورة هنا بأي قاعدة
          إخفاء - يجب أن تبقى ظاهرة بالمطبوع/PDF بالضبط متل الشاشة (نفس
          سبب الثغرة المُصلَحة سابقاً بالمرحلة 6: أي طباعة متصفح مباشرة
@@ -956,6 +962,7 @@ ${_sectionStylesCss(draft)}
   ${preview ? _previewHeadExtras(instant: previewInstant) : ''}
 </head>
 <body$bodyClass>
+  ${showGate ? _buildGate(draft) : ''}
   <div class="page">
     ${hasGeneralBg ? '<div class="page-bg"><img src="${_esc(draft.backgroundImagePath!)}" alt="" decoding="async"></div>' : ''}
     ${_buildCover(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay)}
@@ -1003,6 +1010,154 @@ String _buildCover(InvitationDraft draft, {required bool hasVideo, required bool
     <div class="scroll-hint" id="scroll-hint">$_iconChevronDown</div>
   </div>''';
 }
+
+/// -------- غطاء الفتح: الغلاف مغبّش ورا زجاج بلون الدعوة، وبالنص زر كبير
+/// (قلب أو دائرة أو مربع) فيه صورة العميل أو حروف الأسماء. الضغطة تفتح
+/// الدعوة وتشغّل الفيديو والموسيقى بالصوت (المتصفح يسمح بالتشغيل بعد ضغطة).
+const _gateShapes = <String, String>{
+  'heart': 'M50 90 C22 70 4 54 4 33 C4 18 15 8 29 8 C38 8 45 13 50 21 C55 13 62 8 71 8 C85 8 96 18 96 33 C96 54 78 70 50 90 Z',
+  'circle': 'M50 4 A46 46 0 1 1 49.99 4 Z',
+  'square': 'M24 5 H76 A19 19 0 0 1 95 24 V76 A19 19 0 0 1 76 95 H24 A19 19 0 0 1 5 76 V24 A19 19 0 0 1 24 5 Z',
+};
+
+/// حروف الأسماء للزر لو ما فيه صورة: "سالم وريم" -> "س & ر".
+String _gateInitials(InvitationDraft d) {
+  final raw = (d.closingNamesText.trim().isNotEmpty ? d.closingNamesText : d.titleText).trim();
+  final parts = raw
+      .split(RegExp(r'\s*&\s*|\s*،\s*|\s*,\s*|\s+و(?=\S)'))
+      .map((p) => p.trim())
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return '';
+  String first(String p) {
+    final t = p.replaceFirst(RegExp(r'^ال'), '');
+    return t.isEmpty ? p.substring(0, 1) : t.substring(0, 1);
+  }
+  return parts.length >= 2 ? '${first(parts[0])} & ${first(parts[1])}' : first(parts[0]);
+}
+
+String _buildGate(InvitationDraft d) {
+  final path = _gateShapes[d.gateShape] ?? _gateShapes['heart']!;
+  final img = (d.gateImagePath ?? '').trim();
+  final cover = (d.coverImagePath ?? '').trim();
+  final names = d.closingNamesText.trim().isNotEmpty ? d.closingNamesText.trim() : d.titleText.trim();
+  final initials = _gateInitials(d);
+  final fill = img.isNotEmpty
+      ? '<image href="${_esc(img)}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" clip-path="url(#az-gate-clip)"/>'
+      : '<path d="$path" fill="url(#az-gate-grad)"/>'
+          '<path d="$path" fill="url(#az-gate-gloss)"/>'
+          '<text x="50" y="${d.gateShape == 'heart' ? 47 : 52}" text-anchor="middle" dominant-baseline="middle" class="az-gate-initials">${_esc(initials)}</text>';
+  // صورة الغلاف المضمّنة (data:، من الدعوة السريعة) ما نكررها بالصفحة: ننسخها
+  // من صورة الغلاف نفسها أول ما تنقرأ، عشان حجم الصفحة ما يتضاعف.
+  final bg = cover.isEmpty
+      ? ''
+      : cover.startsWith('data:')
+          ? '<div class="az-gate-bg" id="az-gate-bg"></div>'
+          : '<div class="az-gate-bg" style="background-image:url(&quot;${_esc(cover)}&quot;)"></div>';
+  return '''
+  <script>document.documentElement.classList.add('gate-on');</script>
+  <div class="az-gate" id="az-gate">
+    $bg
+    <div class="az-gate-tint"></div>
+    <button type="button" class="az-gate-btn" id="az-gate-btn" aria-label="اضغط لفتح الدعوة">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <clipPath id="az-gate-clip"><path d="$path"/></clipPath>
+          <linearGradient id="az-gate-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" class="az-gs1"/><stop offset="1" class="az-gs2"/>
+          </linearGradient>
+          <radialGradient id="az-gate-gloss" cx=".32" cy=".25" r=".8">
+            <stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="az-gate-shine" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        $fill
+        <g clip-path="url(#az-gate-clip)"><rect class="az-gate-sweep" x="-60" y="-20" width="40" height="140" fill="url(#az-gate-shine)"/></g>
+        <path d="$path" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.6"/>
+      </svg>
+    </button>
+    ${names.isNotEmpty ? '<div class="az-gate-names">${_esc(names)}</div>' : ''}
+    <div class="az-gate-hint">اضغط لفتح الدعوة</div>
+  </div>
+  <script>
+    (function () {
+      var gate = document.getElementById('az-gate');
+      var btn = document.getElementById('az-gate-btn');
+      if (!gate || !btn) return;
+      var opened = false;
+      function open() {
+        if (opened) return;
+        opened = true;
+        // نفس الضغطة تشغّل الفيديو والموسيقى (زر الغلاف)، عشان المتصفح يسمح بالصوت
+        var tap = document.getElementById('cover-tap');
+        if (tap) { tap.click(); }
+        else { var a = document.getElementById('bg-audio'); if (a) a.play().catch(function () {}); }
+        gate.classList.add('opening');
+        setTimeout(function () {
+          document.documentElement.classList.remove('gate-on');
+          if (gate.parentNode) gate.parentNode.removeChild(gate);
+        }, 1100);
+      }
+      btn.addEventListener('click', open);
+      var bg = document.getElementById('az-gate-bg');
+      if (bg) document.addEventListener('DOMContentLoaded', function () {
+        var img = document.getElementById('cover-img');
+        if (img && img.src) bg.style.backgroundImage = 'url("' + img.src + '")';
+      });
+    })();
+  </script>''';
+}
+
+String _gateCss(InvitationDraft d) => '''
+    /* -------- غطاء الفتح -------- */
+    html.gate-on, html.gate-on body { overflow: hidden; }
+    .az-gate {
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9000; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px; overflow: hidden;
+      background: #2a1b24; transition: opacity .55s ease .45s;
+    }
+    .az-gate-bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(22px) saturate(1.15); transform: scale(1.1); }
+    .az-gate-tint {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, ${_accentRgba(d.primaryColorValue, 0.38)}, rgba(20,10,18,.55));
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    }
+    .az-gate-btn {
+      position: relative; z-index: 1; width: min(64vw, 270px); height: min(64vw, 270px); border: 0; padding: 0;
+      background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+      filter: drop-shadow(0 18px 38px rgba(0,0,0,.38));
+      animation: azGateBreath 2.6s ease-in-out infinite;
+      transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .6s ease .15s;
+    }
+    .az-gate-btn svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .az-gs1 { stop-color: var(--accent); }
+    .az-gs2 { stop-color: var(--accent2); }
+    .az-gate-initials { font-family: ${_cssFontStack(d.namesFontFamily)}; font-size: 17px; font-weight: 700; fill: #fff; }
+    .az-gate-sweep { animation: azGateSweep 3.2s ease-in-out infinite; }
+    .az-gate-names {
+      position: relative; z-index: 1; max-width: 86vw; text-align: center; color: #fff;
+      font-family: ${_cssFontStack(d.namesFontFamily)}; font-size: 26px; line-height: 1.35;
+      text-shadow: 0 2px 14px rgba(0,0,0,.35); transition: opacity .4s ease;
+    }
+    .az-gate-hint {
+      position: relative; z-index: 1; padding: 9px 20px; border-radius: 999px;
+      background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.45); color: #fff;
+      font-family: ${_cssFontStack(d.bodyFontFamily)}; font-size: 15px; font-weight: 700;
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+      animation: azGateHint 1.6s ease-in-out infinite alternate; transition: opacity .3s ease;
+    }
+    @keyframes azGateBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+    @keyframes azGateSweep { 0% { transform: translateX(0) skewX(-18deg); } 60%, 100% { transform: translateX(200px) skewX(-18deg); } }
+    @keyframes azGateHint { from { opacity: .72; } to { opacity: 1; } }
+    .az-gate.opening { opacity: 0; pointer-events: none; }
+    .az-gate.opening .az-gate-btn { animation: none; transform: scale(2.6); opacity: 0; }
+    .az-gate.opening .az-gate-names, .az-gate.opening .az-gate-hint { animation: none; opacity: 0; }
+    @media (prefers-reduced-motion: reduce) {
+      .az-gate-btn, .az-gate-sweep, .az-gate-hint { animation: none; }
+    }
+''';
 
 /// -------- يبني كل الأقسام المفعّلة بترتيب المستخدم الفعلي (نفس
 /// draft.enabledSectionsInOrder المستخدم بفلاتر بالضبط) - بدل ترتيب

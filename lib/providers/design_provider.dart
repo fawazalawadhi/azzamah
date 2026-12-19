@@ -169,6 +169,22 @@ class DesignProvider extends ChangeNotifier {
     }
   }
 
+  // --- غطاء الفتح ---
+  void setOpeningGate(bool value) {
+    _draft.openingGate = value;
+    notifyListeners();
+  }
+
+  void setGateShape(String shape) {
+    _draft.gateShape = shape;
+    notifyListeners();
+  }
+
+  void setGateImage(String? path) {
+    _draft.gateImagePath = (path == null || path.isEmpty) ? null : path;
+    notifyListeners();
+  }
+
   Future<void> loadPlanLimits() async {
     try {
       final tier = planTier;
@@ -214,7 +230,9 @@ class DesignProvider extends ChangeNotifier {
     _draft = template.draftSnapshot!.copy()
       ..baseTemplateId = template.id
       ..isPublished = false
-      ..slug = null;
+      ..slug = null
+      // دعوة جديدة: غطاء الفتح دايم (حتى لو القالب أقدم منه)
+      ..openingGate = true;
     // دعوة جديدة من قالب: لازم ننسى أي دعوة كنا نعدّلها قبل، وإلا النشر
     // يكتب فوق تلك الدعوة القديمة بدل ما ينشئ دعوة جديدة.
     editingInvitationId = null;
@@ -1031,6 +1049,7 @@ class DesignProvider extends ChangeNotifier {
     await resolveField(() => _draft.coverImagePath, (v) => _draft.coverImagePath = v);
     await resolveField(() => _draft.backgroundImagePath, (v) => _draft.backgroundImagePath = v);
     await resolveField(() => _draft.revealVideoPath, (v) => _draft.revealVideoPath = v);
+    await resolveField(() => _draft.gateImagePath, (v) => _draft.gateImagePath = v);
     await resolveField(() => _draft.backgroundAudioPath, (v) => _draft.backgroundAudioPath = v);
     await resolveField(() => _draft.fallingParticleImagePath, (v) => _draft.fallingParticleImagePath = v);
 

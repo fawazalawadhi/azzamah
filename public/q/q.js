@@ -571,6 +571,9 @@
     d.slug = null;
     d.isPublished = false;
     d.baseTemplateId = t.id;
+    // دعوة جديدة = تبدأ بغطاء الفتح (الضيف يضغط الشكل فتنفتح الدعوة بالصوت).
+    d.openingGate = true;
+    if (['heart', 'circle', 'square'].indexOf(d.gateShape) < 0) d.gateShape = 'heart';
     // لو العميل كتب بياناته من قبل، تنتقل للقالب الجديد.
     if (keep && (state.templateId || state.needTemplate)) {
       ['titleText', 'hostIntroText', 'hostFamilyLine1', 'hostFamilyLine2', 'locationText', 'locationMapUrl',
