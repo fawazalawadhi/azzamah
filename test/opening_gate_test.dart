@@ -59,6 +59,11 @@ void main() {
       expect(h, contains('href="https://example.com/g.jpg"'));
       expect(h, contains("getElementById('cover-tap')"));
       expect(h, contains('.az-gate { display: none !important; }'));
+      // ستارة: لوحين يسار ويمين، والشكل يختفي قبلهم
+      expect(h, contains('class="az-gate-half az-gate-l"'));
+      expect(h, contains('class="az-gate-half az-gate-r"'));
+      expect(h, contains('.az-gate.opening .az-gate-l { transform: translate3d(-102%, 0, 0); }'));
+      expect(h, contains('.az-gate.opening .az-gate-face { transform: scale(.82); opacity: 0; }'));
     });
 
     test('بدون صورة: حروف الأسماء داخل الشكل', () async {
@@ -82,7 +87,7 @@ void main() {
       const data = 'data:image/jpeg;base64,QUJDREVGRw==';
       final h = await html({'openingGate': true, 'coverImagePath': data});
       expect(RegExp(RegExp.escape(data)).allMatches(h).length, 1);
-      expect(h, contains('id="az-gate-bg"'));
+      expect(h, isNot(contains('az-gate-bg')));
     });
   });
 }
