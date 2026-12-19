@@ -1036,10 +1036,12 @@ String _gateInitials(InvitationDraft d) {
   return parts.length >= 2 ? '${first(parts[0])} & ${first(parts[1])}' : first(parts[0]);
 }
 
+/// الغطاء: لوحين زجاج (يسار ويمين) يغبّشون الدعوة اللي وراهم، بينهم خط
+/// خفيف بالنص، وفوقهم الشكل (صورة العميل أو حروف الأسماء). عند الضغط
+/// يختفي الشكل بسرعة، وبعدها ينسحب كل لوح لجهته مثل الستارة.
 String _buildGate(InvitationDraft d) {
   final path = _gateShapes[d.gateShape] ?? _gateShapes['heart']!;
   final img = (d.gateImagePath ?? '').trim();
-  final cover = (d.coverImagePath ?? '').trim();
   final names = d.closingNamesText.trim().isNotEmpty ? d.closingNamesText.trim() : d.titleText.trim();
   final initials = _gateInitials(d);
   final fill = img.isNotEmpty
@@ -1047,39 +1049,35 @@ String _buildGate(InvitationDraft d) {
       : '<path d="$path" fill="url(#az-gate-grad)"/>'
           '<path d="$path" fill="url(#az-gate-gloss)"/>'
           '<text x="50" y="${d.gateShape == 'heart' ? 47 : 52}" text-anchor="middle" dominant-baseline="middle" class="az-gate-initials">${_esc(initials)}</text>';
-  // صورة الغلاف المضمّنة (data:، من الدعوة السريعة) ما نكررها بالصفحة: ننسخها
-  // من صورة الغلاف نفسها أول ما تنقرأ، عشان حجم الصفحة ما يتضاعف.
-  final bg = cover.isEmpty
-      ? ''
-      : cover.startsWith('data:')
-          ? '<div class="az-gate-bg" id="az-gate-bg"></div>'
-          : '<div class="az-gate-bg" style="background-image:url(&quot;${_esc(cover)}&quot;)"></div>';
   return '''
   <script>document.documentElement.classList.add('gate-on');</script>
   <div class="az-gate" id="az-gate">
-    $bg
-    <div class="az-gate-tint"></div>
-    <button type="button" class="az-gate-btn" id="az-gate-btn" aria-label="اضغط لفتح الدعوة">
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <defs>
-          <clipPath id="az-gate-clip"><path d="$path"/></clipPath>
-          <linearGradient id="az-gate-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" class="az-gs1"/><stop offset="1" class="az-gs2"/>
-          </linearGradient>
-          <radialGradient id="az-gate-gloss" cx=".32" cy=".25" r=".8">
-            <stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/>
-          </radialGradient>
-          <linearGradient id="az-gate-shine" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-          </linearGradient>
-        </defs>
-        $fill
-        <g clip-path="url(#az-gate-clip)"><rect class="az-gate-sweep" x="-60" y="-20" width="40" height="140" fill="url(#az-gate-shine)"/></g>
-        <path d="$path" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.6"/>
-      </svg>
-    </button>
-    ${names.isNotEmpty ? '<div class="az-gate-names">${_esc(names)}</div>' : ''}
-    <div class="az-gate-hint">اضغط لفتح الدعوة</div>
+    <div class="az-gate-half az-gate-l"></div>
+    <div class="az-gate-half az-gate-r"></div>
+    <div class="az-gate-face" aria-hidden="true">
+      <div class="az-gate-shape">
+        <svg viewBox="0 0 100 100">
+          <defs>
+            <clipPath id="az-gate-clip"><path d="$path"/></clipPath>
+            <linearGradient id="az-gate-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" class="az-gs1"/><stop offset="1" class="az-gs2"/>
+            </linearGradient>
+            <radialGradient id="az-gate-gloss" cx=".32" cy=".25" r=".8">
+              <stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="az-gate-shine" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          $fill
+          <g clip-path="url(#az-gate-clip)"><rect class="az-gate-sweep" x="-60" y="-20" width="40" height="140" fill="url(#az-gate-shine)"/></g>
+          <path d="$path" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.6"/>
+        </svg>
+      </div>
+      ${names.isNotEmpty ? '<div class="az-gate-names">${_esc(names)}</div>' : ''}
+      <div class="az-gate-hint">اضغط لفتح الدعوة</div>
+    </div>
+    <button type="button" class="az-gate-hit" id="az-gate-btn" aria-label="اضغط لفتح الدعوة"></button>
   </div>
   <script>
     (function () {
@@ -1098,64 +1096,72 @@ String _buildGate(InvitationDraft d) {
         setTimeout(function () {
           document.documentElement.classList.remove('gate-on');
           if (gate.parentNode) gate.parentNode.removeChild(gate);
-        }, 1100);
+        }, 1450);
       }
       btn.addEventListener('click', open);
-      var bg = document.getElementById('az-gate-bg');
-      if (bg) document.addEventListener('DOMContentLoaded', function () {
-        var img = document.getElementById('cover-img');
-        if (img && img.src) bg.style.backgroundImage = 'url("' + img.src + '")';
-      });
     })();
   </script>''';
 }
 
 String _gateCss(InvitationDraft d) => '''
-    /* -------- غطاء الفتح -------- */
+    /* -------- غطاء الفتح: زجاج من لوحين ينسحبون مثل الستارة -------- */
     html.gate-on, html.gate-on body { overflow: hidden; }
-    .az-gate {
-      position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9000; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 18px; overflow: hidden;
-      background: #2a1b24; transition: opacity .55s ease .45s;
+    .az-gate { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9000; overflow: hidden; }
+    .az-gate-half {
+      position: absolute; top: 0; bottom: 0; width: 50.5%;
+      background: linear-gradient(180deg, ${_accentRgba(d.primaryColorValue, 0.16)}, rgba(255,255,255,.10) 45%, ${_accentRgba(d.primaryColorValue, 0.22)});
+      -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+      will-change: transform;
+      transition: transform 1s cubic-bezier(.65, 0, .3, 1) .3s;
     }
-    .az-gate-bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(22px) saturate(1.15); transform: scale(1.1); }
-    .az-gate-tint {
-      position: absolute; inset: 0;
-      background: linear-gradient(180deg, ${_accentRgba(d.primaryColorValue, 0.38)}, rgba(20,10,18,.55));
-      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    /* يسار ويمين فعلياً على الشاشة، بغض النظر عن اتجاه الصفحة */
+    .az-gate-l { left: 0; box-shadow: inset -1px 0 0 rgba(255,255,255,.45), 2px 0 10px rgba(0,0,0,.10); }
+    .az-gate-r { right: 0; box-shadow: inset 1px 0 0 rgba(255,255,255,.30); }
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .az-gate-half { background: ${_accentRgba(d.primaryColorValue, 0.88)}; }
     }
-    .az-gate-btn {
-      position: relative; z-index: 1; width: min(64vw, 270px); height: min(64vw, 270px); border: 0; padding: 0;
-      background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
-      filter: drop-shadow(0 18px 38px rgba(0,0,0,.38));
+    .az-gate.opening .az-gate-l { transform: translate3d(-102%, 0, 0); }
+    .az-gate.opening .az-gate-r { transform: translate3d(102%, 0, 0); }
+    .az-gate-face {
+      position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      transition: transform .32s ease-in, opacity .28s ease-in;
+    }
+    .az-gate.opening .az-gate-face { transform: scale(.82); opacity: 0; }
+    .az-gate-shape {
+      width: min(64vw, 270px); height: min(64vw, 270px);
+      filter: drop-shadow(0 18px 38px rgba(0,0,0,.32));
       animation: azGateBreath 2.6s ease-in-out infinite;
-      transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .6s ease .15s;
     }
-    .az-gate-btn svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .az-gate-shape svg { width: 100%; height: 100%; display: block; overflow: visible; }
     .az-gs1 { stop-color: var(--accent); }
     .az-gs2 { stop-color: var(--accent2); }
     .az-gate-initials { font-family: ${_cssFontStack(d.namesFontFamily)}; font-size: 17px; font-weight: 700; fill: #fff; }
     .az-gate-sweep { animation: azGateSweep 3.2s ease-in-out infinite; }
     .az-gate-names {
-      position: relative; z-index: 1; max-width: 86vw; text-align: center; color: #fff;
+      max-width: 86vw; text-align: center; color: #fff;
       font-family: ${_cssFontStack(d.namesFontFamily)}; font-size: 26px; line-height: 1.35;
-      text-shadow: 0 2px 14px rgba(0,0,0,.35); transition: opacity .4s ease;
+      text-shadow: 0 2px 14px rgba(0,0,0,.45);
     }
     .az-gate-hint {
-      position: relative; z-index: 1; padding: 9px 20px; border-radius: 999px;
-      background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.45); color: #fff;
+      padding: 9px 20px; border-radius: 999px;
+      background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.55); color: #fff;
       font-family: ${_cssFontStack(d.bodyFontFamily)}; font-size: 15px; font-weight: 700;
-      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-      animation: azGateHint 1.6s ease-in-out infinite alternate; transition: opacity .3s ease;
+      text-shadow: 0 1px 6px rgba(0,0,0,.3);
+      animation: azGateHint 1.6s ease-in-out infinite alternate;
     }
+    .az-gate-hit {
+      position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; border: 0; padding: 0; margin: 0;
+      background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .az-gate.opening .az-gate-hit { pointer-events: none; }
+    .az-gate.opening .az-gate-shape, .az-gate.opening .az-gate-sweep, .az-gate.opening .az-gate-hint { animation: none; }
     @keyframes azGateBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
     @keyframes azGateSweep { 0% { transform: translateX(0) skewX(-18deg); } 60%, 100% { transform: translateX(200px) skewX(-18deg); } }
-    @keyframes azGateHint { from { opacity: .72; } to { opacity: 1; } }
-    .az-gate.opening { opacity: 0; pointer-events: none; }
-    .az-gate.opening .az-gate-btn { animation: none; transform: scale(2.6); opacity: 0; }
-    .az-gate.opening .az-gate-names, .az-gate.opening .az-gate-hint { animation: none; opacity: 0; }
+    @keyframes azGateHint { from { opacity: .78; } to { opacity: 1; } }
     @media (prefers-reduced-motion: reduce) {
-      .az-gate-btn, .az-gate-sweep, .az-gate-hint { animation: none; }
+      .az-gate-shape, .az-gate-sweep, .az-gate-hint { animation: none; }
+      .az-gate-half { transition-duration: .5s; }
     }
 ''';
 
