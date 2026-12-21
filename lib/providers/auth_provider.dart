@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase_config.dart';
@@ -9,7 +11,12 @@ import '../services/supabase_config.dart';
 /// تستخدم هذا الـ Provider بدل التعامل مع Supabase مباشرة.
 class AuthProvider extends ChangeNotifier {
   AuthProvider() {
-    _authSub = supabase.auth.onAuthStateChange.listen((_) => _loadProfileRole());
+    // onError فاضي: أخطاء روابط البريد (رابط منتهي مثلاً) توصل على نفس
+    // الـ stream، ومن غير هذا تطلع كخطأ غير معالج بالكونسول.
+    _authSub = supabase.auth.onAuthStateChange.listen(
+      (_) => _loadProfileRole(),
+      onError: (_) {},
+    );
     _loadProfileRole();
   }
 
@@ -32,6 +39,17 @@ class AuthProvider extends ChangeNotifier {
   ///   بلوحة Supabase (Authentication > URL Configuration).
   static const String _mobileRedirect = 'azzamah://login-callback/';
   String get _oauthRedirect => kIsWeb ? '${Uri.base.origin}/app/' : _mobileRedirect;
+
+  /// زر «المتابعة عبر آبل» مخفي حالياً: الدخول بآبل على الويب يحتاج
+  /// اشتراك Apple Developer المدفوع لإعداد Services ID والمفتاح. لما يتوفر
+  /// الاشتراك ويُضبط مزوّد Apple بلوحة Supabase، غيّر هذي لـ true فقط.
+  static const bool appleSignInEnabled = false;
+
+  /// رابط تغيير كلمة المرور يرجع دائماً لنسخة الويب (azzamah.com/app/)،
+  /// حتى لو الطلب من تطبيق الأندرويد: كذا الرابط يشتغل من أي جهاز يفتح
+  /// منه العميل بريده، ويغيّر كلمته هناك ثم يدخل بها من أي مكان.
+  /// لازم يكون هذا الرابط ضمن Redirect URLs بلوحة Supabase.
+  static const String passwordResetRedirect = 'https://azzamah.com/app/';
 
   User? get currentUser => supabase.auth.currentUser;
   String? get userId => currentUser?.id;
@@ -93,7 +111,54 @@ class AuthProvider extends ChangeNotifier {
 
   Future<bool> signUp({required String email, required String password}) {
     return _run(() async {
-      await supabase.auth.signUp(email: email, password: password);
+      // رابط التفعيل يرجع للتطبيق نفسه (ويب: /app/، أندرويد: الرابط العميق)
+      // بدل Site URL، فيدخل العميل مباشرة بعد ما يضغطه.
+      await supabase.auth.signUp(email: email, password: password, emailRedirectTo: _oauthRedirect);
+    });
+  }
+
+  /// يرسل رابط تغيير كلمة المرور لبريد العميل.
+  ///
+  /// نستدعي /auth/v1/recover مباشرة بدل supabase.auth.resetPasswordForEmail:
+  /// الأخيرة تستخدم PKCE وتحفظ مفتاح التحقق بنفس الجهاز/المتصفح، فلو العميل
+  /// طلب الرابط من الجوال وفتحه من اللابتوب (أو العكس) يفشل. الطلب المباشر
+  /// يرجّع الجلسة داخل الرابط نفسه (type=recovery) فيشتغل من أي جهاز، و
+  /// supabase_flutter يلتقطه ويطلق حدث passwordRecovery
+  /// (راجع PasswordRecoveryListener).
+  ///
+  /// Supabase يرجّع نجاح حتى لو البريد غير مسجّل (عشان ما يكشف الحسابات)،
+  /// فرسالة النجاح بالواجهة لازم تكون «لو البريد مسجّل».
+  Future<bool> sendPasswordReset(String email) {
+    return _run(() async {
+      final uri = Uri.parse('${SupabaseConfig.url}/auth/v1/recover')
+          .replace(queryParameters: {'redirect_to': passwordResetRedirect});
+      final res = await http
+          .post(
+            uri,
+            headers: {
+              'apikey': SupabaseConfig.anonKey,
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'email': email.trim()}),
+          )
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode >= 200 && res.statusCode < 300) return;
+      Map<String, dynamic> body = const {};
+      try {
+        body = (jsonDecode(res.body) as Map).cast<String, dynamic>();
+      } catch (_) {}
+      throw AuthException(
+        (body['msg'] ?? body['message'] ?? body['error_description'] ?? 'http ${res.statusCode}').toString(),
+        statusCode: '${res.statusCode}',
+        code: (body['error_code'] ?? body['code'])?.toString(),
+      );
+    }, emailAction: true);
+  }
+
+  /// يحفظ كلمة مرور جديدة للحساب المفتوح حالياً (بعد الدخول من رابط التغيير).
+  Future<bool> updatePassword(String newPassword) {
+    return _run(() async {
+      await supabase.auth.updateUser(UserAttributes(password: newPassword));
     });
   }
 
@@ -163,9 +228,28 @@ class AuthProvider extends ChangeNotifier {
 
   /// رسائل Supabase تجي بالإنجليزي، فنترجم الشائع منها ونعطي رسالة عامة
   /// للباقي بدل ما يشوف المستخدم نص إنجليزي.
-  static String _arabicAuthMessage(AuthException e) {
+  static String _arabicAuthMessage(AuthException e, {bool emailAction = false}) {
     final msg = e.message.toLowerCase();
     final code = (e.code ?? '').toLowerCase();
+    final status = (e.statusCode ?? '').toLowerCase();
+    if (code == 'same_password' || msg.contains('should be different')) {
+      return 'هذي نفس كلمة المرور القديمة، اختر كلمة جديدة';
+    }
+    if (code == 'over_email_send_rate_limit' ||
+        code == 'over_request_rate_limit' ||
+        status == '429' ||
+        msg.contains('rate limit') ||
+        msg.contains('only request this after')) {
+      return emailAction
+          ? 'طلبت رابط قبل شوي. انتظر دقيقة ثم حاول مرة ثانية، وشيّك على بريدك (والرسائل غير المرغوبة) لأن الرابط ممكن وصل'
+          : 'محاولات كثيرة خلال وقت قصير، انتظر قليلاً ثم حاول مرة أخرى';
+    }
+    if (emailAction && (msg.contains('sending') || msg.contains('smtp') || status.startsWith('5'))) {
+      return 'تعذّر إرسال البريد حالياً، حاول بعد شوي. لو تكررت المشكلة تواصل معنا';
+    }
+    if (code == 'session_not_found' || code == 'session_expired' || msg.contains('auth session missing')) {
+      return 'انتهت صلاحية رابط التغيير، اطلب رابط جديد من «نسيت كلمة المرور»';
+    }
     if (code == 'invalid_credentials' || msg.contains('invalid login credentials')) {
       return 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
     }
@@ -178,16 +262,14 @@ class AuthProvider extends ChangeNotifier {
     if (code == 'weak_password' || msg.contains('password should be')) {
       return 'كلمة المرور ضعيفة، استخدم 6 أحرف على الأقل';
     }
-    if (code == 'over_email_send_rate_limit' || code == 'over_request_rate_limit' || msg.contains('rate limit')) {
-      return 'محاولات كثيرة خلال وقت قصير، انتظر قليلاً ثم حاول مرة أخرى';
-    }
     if (code == 'validation_failed' || msg.contains('invalid format') || msg.contains('unable to validate email')) {
       return 'صيغة البريد الإلكتروني غير صحيحة';
     }
+    if (emailAction) return 'تعذّر إرسال الرابط، تحقق من البريد والاتصال وحاول مرة أخرى';
     return 'تعذّر تسجيل الدخول، تحقق من البيانات والاتصال وحاول مرة أخرى';
   }
 
-  Future<bool> _run(Future<void> Function() action) async {
+  Future<bool> _run(Future<void> Function() action, {bool emailAction = false}) async {
     isLoading = true;
     errorMessage = null;
     notifyListeners();
@@ -198,12 +280,14 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } on AuthException catch (e) {
       isLoading = false;
-      errorMessage = _arabicAuthMessage(e);
+      errorMessage = _arabicAuthMessage(e, emailAction: emailAction);
       notifyListeners();
       return false;
     } catch (_) {
       isLoading = false;
-      errorMessage = 'حدث خطأ غير متوقع، حاول مرة أخرى';
+      errorMessage = emailAction
+          ? 'تعذّر الاتصال، تحقق من الإنترنت وحاول مرة أخرى'
+          : 'حدث خطأ غير متوقع، حاول مرة أخرى';
       notifyListeners();
       return false;
     }

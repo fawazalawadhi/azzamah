@@ -371,7 +371,9 @@
     <form id="authForm" novalidate>
       <label class="field full"><span>البريد الإلكتروني</span><input type="email" name="email" dir="ltr" autocomplete="email" required></label>
       <label class="field full"><span>كلمة المرور</span><input type="password" name="password" dir="ltr" autocomplete="current-password" minlength="6" required></label>
+      <button type="button" class="link-btn forgot" id="authForgot">نسيت كلمة المرور؟</button>
       <div class="form-error" id="authError" role="alert" hidden></div>
+      <div class="form-ok" id="authOk" role="status" hidden></div>
       <button type="submit" class="btn primary big" id="authSubmit">دخول</button>
     </form>
     <button type="button" class="link-btn" id="authSwitch">ما عندك حساب؟ أنشئ حساب جديد</button>

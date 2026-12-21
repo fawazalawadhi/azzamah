@@ -13,6 +13,7 @@ import 'screens/splash_screen.dart';
 import 'services/supabase_config.dart';
 import 'services/app_update_gate.dart';
 import 'theme/app_theme.dart';
+import 'widgets/password_recovery_listener.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,7 @@ void main() async {
   final initialPlan = _planFromCurrentUrl();
   final initialStartDesign = _startDesignFromCurrentUrl();
   final initialOpenLogin = _openLoginFromCurrentUrl();
+  final launchedFromAuthLink = openedFromAuthLink(Uri.base);
 
   runApp(AzzamahApp(
     invitationSlug: invitationSlug,
@@ -49,6 +51,7 @@ void main() async {
     initialPlan: initialPlan,
     initialStartDesign: initialStartDesign,
     initialOpenLogin: initialOpenLogin,
+    launchedFromAuthLink: launchedFromAuthLink,
   ));
 }
 
@@ -132,6 +135,7 @@ class AzzamahApp extends StatelessWidget {
   final String? initialPlan;
   final bool initialStartDesign;
   final bool initialOpenLogin;
+  final bool launchedFromAuthLink;
   const AzzamahApp({
     super.key,
     this.invitationSlug,
@@ -142,6 +146,7 @@ class AzzamahApp extends StatelessWidget {
     this.initialPlan,
     this.initialStartDesign = false,
     this.initialOpenLogin = false,
+    this.launchedFromAuthLink = false,
   });
 
   @override
@@ -160,6 +165,8 @@ class AzzamahApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'عزّامة',
+        navigatorKey: appNavigatorKey,
+        scaffoldMessengerKey: appMessengerKey,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         // المنصة عربية بالكامل، لذلك نفرض اتجاه RTL دائماً
@@ -184,7 +191,11 @@ class AzzamahApp extends StatelessWidget {
         builder: (context, child) => Directionality(
           textDirection: TextDirection.rtl,
           // شاشة "حدّث التطبيق" لنسخة الأندرويد فقط (الويب ما يتأثر).
-          child: AppUpdateGate(child: child!),
+          // ومراقب رابط «نسيت كلمة المرور»: يفتح شاشة الكلمة الجديدة.
+          child: PasswordRecoveryListener(
+            launchedFromAuthLink: launchedFromAuthLink,
+            child: AppUpdateGate(child: child!),
+          ),
         ),
 
         home: guestToken != null

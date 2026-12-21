@@ -928,7 +928,10 @@ ${_photoCoverCss(draft)}
     .gifts-copy svg { width: 17px; height: 17px; }
 
     /* -------- تذييل "صنع بواسطة عزّامة" -------- */
-    .azzamah-footer { position: relative; display: flex; justify-content: center; margin: 6px 0 16px; z-index: 1; }
+    /* نهاية الصفحة: الشارة دايماً فوق الأزرار الثابتة بمسافة واضحة، وما تحتها
+       إلا مسافة الأزرار (has-fab-*) فتخلص الصفحة نظيفة. */
+    .page-end { position: relative; z-index: 1; padding: 18px 0 calc(22px + env(safe-area-inset-bottom, 0px)); }
+    .azzamah-footer { position: relative; display: flex; justify-content: center; margin: 0; z-index: 1; }
     .azzamah-footer a {
       display: inline-flex;
       align-items: center;
@@ -1015,8 +1018,7 @@ ${_gateCss(draft)}
   <div class="page">
     ${hasGeneralBg ? '<div class="page-bg"><img src="${_esc(draft.backgroundImagePath!)}" alt="" decoding="async"></div>' : ''}
     ${_buildCover(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay)}
-    ${_buildSections(draft, limits, st)}
-    ${_buildFooter(limits)}
+    ${_buildSections(draft, limits, st, tail: _pageEnd(limits))}
   </div>
   ${hasFalling ? '<div class="falling-layer" id="falling-layer"></div>' : ''}
   $floatingButtons
@@ -1274,6 +1276,13 @@ String _buildFilterCamera(InvitationDraft d) {
       <button type="button" class="fc-btn fc-main" id="fc-save">حفظ الصورة</button>
     </div>
     <div class="fc-note" id="fc-note">الصورة تنحفظ بجوالك بس</div>
+    <div class="fc-deny" id="fc-deny" hidden>
+      <div class="fc-deny-ic"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/><path d="M3 3l18 18"/></svg></div>
+      <div class="fc-deny-t" id="fc-deny-t">الكاميرا ما اشتغلت</div>
+      <div class="fc-deny-p" id="fc-deny-p">اسمح للمتصفح يستخدم الكاميرا، أو صوّر واختر صورة من جوالك ونحط عليها إطار الدعوة.</div>
+      <button type="button" class="fc-btn fc-main" id="fc-pick">صوّر أو اختر صورة</button>
+      <button type="button" class="fc-btn" id="fc-retry">جرّب الكاميرا مرة ثانية</button>
+    </div>
     <input type="file" accept="image/*" capture="user" id="fc-file" hidden>
   </div>
   <style>
@@ -1293,6 +1302,13 @@ String _buildFilterCamera(InvitationDraft d) {
     .fc-btn { min-height: 46px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(255,255,255,.6); background: rgba(0,0,0,.35); color: #fff; font: 600 15px ${_cssFontStack(d.bodyFontFamily)}; }
     .fc-main { background: #fff; color: #222; border-color: #fff; }
     .fc-note { position: absolute; top: calc(24px + env(safe-area-inset-top, 0px)); right: 16px; color: rgba(255,255,255,.75); font: 500 12px ${_cssFontStack(d.bodyFontFamily)}; }
+    .fc-deny { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px 28px; text-align: center; color: #fff; background: rgba(13,10,12,.92); }
+    .fc-deny[hidden] { display: none; }
+    .fc-deny-ic { width: 64px; height: 64px; border-radius: 999px; background: rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+    .fc-deny-ic svg { width: 30px; height: 30px; }
+    .fc-deny-t { font: 700 18px ${_cssFontStack(d.bodyFontFamily)}; }
+    .fc-deny-p { max-width: 300px; font: 400 14px/1.7 ${_cssFontStack(d.bodyFontFamily)}; color: rgba(255,255,255,.78); margin-bottom: 8px; }
+    .fc-deny .fc-btn { width: 100%; max-width: 280px; }
     @media print { .fc { display: none !important; } }
   </style>
   <script>
@@ -1301,6 +1317,11 @@ String _buildFilterCamera(InvitationDraft d) {
       var box = document.getElementById('fc'), cv = document.getElementById('fc-canvas'), ctx = cv.getContext('2d');
       var shot = document.getElementById('fc-shot'), file = document.getElementById('fc-file');
       var live = document.getElementById('fc-live'), after = document.getElementById('fc-after');
+      var deny = document.getElementById('fc-deny');
+      // متصفح داخل تطبيق (واتساب، إنستقرام، فيسبوك...) غالباً يمنع الكاميرا
+      // المباشرة: نقول للضيف يفتح الدعوة بالمتصفح، أو يختار صورة.
+      var ua = navigator.userAgent || '';
+      var inApp = /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|Line\\/|; wv\\)/i.test(ua) && !window.AzPreview;
       var W = cv.width, H = cv.height, video = null, stream = null, facing = 'user', raf = 0, blob = null;
 
       function cover(src, sw, sh, mirror) {
@@ -1336,12 +1357,33 @@ String _buildFilterCamera(InvitationDraft d) {
         stream = null;
       }
       function showLive() {
-        shot.hidden = true; cv.hidden = false; live.hidden = false; after.hidden = true;
+        shot.hidden = true; cv.hidden = false; live.hidden = false; after.hidden = true; deny.hidden = true;
+      }
+      // الكاميرا ما اشتغلت: رسالة واضحة بدل ما يفتح شيء لحاله. اختيار الصورة
+      // يصير بلمسة الضيف نفسه (المتصفحات تمنع فتحه تلقائياً).
+      function showDeny(err) {
+        stop();
+        live.hidden = true; after.hidden = true; deny.hidden = false;
+        var t = document.getElementById('fc-deny-t'), p = document.getElementById('fc-deny-p');
+        var name = err && err.name;
+        if (window.AzPreview) {
+          t.textContent = 'الكاميرا مو مسموحة للتطبيق';
+          p.textContent = 'اسمح لعزّامة بالكاميرا من إعدادات الجوال، أو اختر صورة من الاستوديو ونحط عليها إطار الدعوة.';
+        } else if (inApp) {
+          t.textContent = 'افتح الدعوة بالمتصفح';
+          p.textContent = 'المتصفح اللي داخل التطبيق ما يسمح بالكاميرا. من قائمة النقاط فوق اختر «فتح في المتصفح»، أو صوّر واختر صورة الحين.';
+        } else if (name === 'NotAllowedError' || name === 'SecurityError') {
+          t.textContent = 'ما سمحت للكاميرا';
+          p.textContent = 'تقدر تسمح لها من علامة القفل جنب رابط الصفحة، أو تصوّر وتختار صورة ونحط عليها إطار الدعوة.';
+        } else {
+          t.textContent = 'الكاميرا ما اشتغلت';
+          p.textContent = 'صوّر واختر صورة من جوالك ونحط عليها إطار الدعوة.';
+        }
       }
       function start() {
         showLive();
         ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H); frame();
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { file.click(); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showDeny(null); return; }
         navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1920 } }, audio: false })
           .then(function (s) {
             stream = s;
@@ -1350,7 +1392,7 @@ String _buildFilterCamera(InvitationDraft d) {
             video.play().catch(function () {});
             cancelAnimationFrame(raf); loop();
           })
-          .catch(function () { file.click(); });
+          .catch(showDeny);
       }
       function done() {
         cv.toBlob(function (b) {
@@ -1358,7 +1400,7 @@ String _buildFilterCamera(InvitationDraft d) {
           if (!b) return;
           if (shot.src) URL.revokeObjectURL(shot.src);
           shot.src = URL.createObjectURL(b);
-          shot.hidden = false; cv.hidden = true; live.hidden = true; after.hidden = false;
+          shot.hidden = false; cv.hidden = true; live.hidden = true; after.hidden = false; deny.hidden = true;
         }, 'image/jpeg', 0.92);
       }
       window.__openCamera = function () {
@@ -1372,6 +1414,8 @@ String _buildFilterCamera(InvitationDraft d) {
       document.getElementById('fc-flip').onclick = function () { stop(); facing = facing === 'user' ? 'environment' : 'user'; start(); };
       document.getElementById('fc-snap').onclick = function () { cancelAnimationFrame(raf); stop(); done(); };
       document.getElementById('fc-again').onclick = start;
+      document.getElementById('fc-retry').onclick = start;
+      document.getElementById('fc-pick').onclick = function () { file.click(); };
       // لو الكاميرا المباشرة ما اشتغلت (متصفح داخل تطبيق مثلاً)، نصوّر بكاميرا الجوال ونحط الإطار.
       file.onchange = function () {
         var f = file.files && file.files[0];
@@ -1384,6 +1428,14 @@ String _buildFilterCamera(InvitationDraft d) {
       document.getElementById('fc-save').onclick = function () {
         if (!blob) return;
         var name = 'azzamah-photo.jpg';
+        // داخل تطبيق عزّامة: التنزيل ما يشتغل بالـ WebView، فنعطي الصورة
+        // للتطبيق يفتح لها نافذة المشاركة (حفظ بالاستوديو أو إرسال).
+        if (window.AzPreview && window.AzPreview.postMessage) {
+          var rd = new FileReader();
+          rd.onload = function () { window.AzPreview.postMessage('photo:' + rd.result); };
+          rd.readAsDataURL(blob);
+          return;
+        }
         try {
           var f = new File([blob], name, { type: 'image/jpeg' });
           if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(function () {}); return; }
@@ -1399,13 +1451,27 @@ String _buildFilterCamera(InvitationDraft d) {
 /// draft.enabledSectionsInOrder المستخدم بفلاتر بالضبط) - بدل ترتيب
 /// ثابت بالكود. كل قسم يُلف بصورة خلفيته الخاصة (sectionBackgroundImage)
 /// لو موجودة. --------
-String _buildSections(InvitationDraft draft, PlanLimits limits, _Sty st) {
-  final buffer = StringBuffer();
-  for (final config in draft.enabledSectionsInOrder) {
-    buffer.write(_renderSection(config.type, draft, limits, st));
+///
+/// [tail] نهاية الصفحة (شارة "صنع بواسطة عزّامة" + مسافة الأزرار الثابتة).
+/// لو آخر قسم له صورة خلفية خاصة، النهاية تنحط داخله عشان صورته تكمل لآخر
+/// الصفحة بدل ما يطلع تحتها شريط فاضي بلون الخلفية.
+String _buildSections(InvitationDraft draft, PlanLimits limits, _Sty st, {String tail = ''}) {
+  final rendered = [
+    for (final config in draft.enabledSectionsInOrder) _renderSection(config.type, draft, limits, st),
+  ].where((s) => s.isNotEmpty).toList();
+  if (rendered.isNotEmpty && rendered.last.startsWith(_sectionBgOpen) && rendered.last.endsWith('</div>')) {
+    final last = rendered.removeLast();
+    rendered.add('${last.substring(0, last.length - 6)}$tail</div>');
+  } else {
+    rendered.add(tail);
   }
-  return buffer.toString();
+  return rendered.join();
 }
+
+const _sectionBgOpen = '<div class="section-bg-wrapper">';
+
+/// نهاية الصفحة: الشارة ثم مسافة بقدر الأزرار الثابتة (تحدّدها has-fab-*).
+String _pageEnd(PlanLimits limits) => '<div class="page-end">${_buildFooter(limits)}</div>';
 
 String _renderSection(SectionType type, InvitationDraft draft, PlanLimits limits, _Sty st) {
   String inner;
@@ -1453,7 +1519,7 @@ String _renderSection(SectionType type, InvitationDraft draft, PlanLimits limits
   final bgPath = draft.sectionBackgroundImage[type.name];
   // صورة خلفية القسم ميزة مدفوعة (allowPdf) - نفس مبدأ hasGeneralBg أعلاه.
   if (bgPath == null || bgPath.isEmpty || !limits.allowPdf) return shell;
-  return '<div class="section-bg-wrapper">'
+  return '$_sectionBgOpen'
       '<div class="section-bg-img"><img src="${_esc(bgPath)}" loading="lazy" decoding="async" alt=""></div>'
       '$shell'
       '</div>';

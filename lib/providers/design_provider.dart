@@ -10,6 +10,7 @@ import '../models/particle_shapes.dart';
 import '../models/invitation_section.dart';
 import '../models/overlay_element.dart';
 import '../models/plan_limits.dart';
+import '../models/section_styles.dart';
 import '../services/invitation_overrides.dart';
 import '../models/program_item.dart';
 import '../models/template_model.dart';
@@ -549,7 +550,12 @@ class DesignProvider extends ChangeNotifier {
   /// شكل جزء من صفحة الدعوة (انظر lib/models/section_styles.dart). مقفول
   /// على الباقة البسيطة: ما يتغير شي لو الباقة ما تسمح.
   void setSectionStyle(String key, String id) {
-    if (!planLimits.allowSectionStyles) return;
+    if (key == SectionStyles.buttons) {
+      // البسيطة تقدر تختار العمود الجانبي أو الزر الواحد، والشريط للزفاف وأعلى.
+      if (!SectionStyles.buttonIdsFor(barAllowed: planLimits.allowSectionStyles).contains(id)) return;
+    } else if (!planLimits.allowSectionStyles) {
+      return;
+    }
     _draft.sectionStyles[key] = id;
     notifyListeners();
   }

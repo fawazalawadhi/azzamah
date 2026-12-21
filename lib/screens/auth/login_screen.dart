@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthChangeEvent, AuthState;
 import '../../providers/auth_provider.dart';
 import '../../providers/template_provider.dart';
 import '../../services/supabase_config.dart';
@@ -42,11 +42,14 @@ class _LoginScreenState extends State<LoginScreen> {
     // المستخدم يكوّن جلسة حقيقية لكن يبقى ظاهرياً "عالق" بشاشة الدخول.
     _oauthAuthSub = supabase.auth.onAuthStateChange.listen((state) {
       if (!mounted || _hasNavigatedAfterAuth) return;
+      // حدث تغيير كلمة المرور تتكفّل فيه PasswordRecoveryListener (تفتح
+      // شاشة الكلمة الجديدة)، فما نسكّر شاشة الدخول هنا عشانه.
+      if (state.event == AuthChangeEvent.passwordRecovery) return;
       if (state.session != null) {
         _hasNavigatedAfterAuth = true;
         _leaveAfterLogin();
       }
-    });
+    }, onError: (_) {});
   }
 
   /// بعد نجاح الدخول: نعيد تحميل القوالب (عشان تظهر "قوالبي الخاصة")، ثم
@@ -74,6 +77,106 @@ class _LoginScreenState extends State<LoginScreen> {
     if (message != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
+  }
+
+  /// «نسيت كلمة المرور»: نافذة صغيرة تاخذ البريد وترسل رابط التغيير.
+  Future<void> _openForgotPassword() async {
+    final auth = context.read<AuthProvider>();
+    auth.errorMessage = null;
+    final emailController = TextEditingController(text: _emailController.text.trim());
+    final formKey = GlobalKey<FormState>();
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            final busy = auth.isLoading;
+            Future<void> send() async {
+              if (!formKey.currentState!.validate()) return;
+              setDialogState(() {});
+              final ok = await auth.sendPasswordReset(emailController.text);
+              if (!dialogContext.mounted) return;
+              if (ok) {
+                Navigator.of(dialogContext).pop(true);
+              } else {
+                setDialogState(() {});
+              }
+            }
+
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Text('نسيت كلمة المرور؟', textAlign: TextAlign.center),
+              content: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'اكتب بريدك ونرسل لك رابط تختار منه كلمة مرور جديدة.',
+                      style: TextStyle(fontSize: 13, color: AppColors.textSoft),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      textDirection: TextDirection.ltr,
+                      autofocus: emailController.text.isEmpty,
+                      decoration: _fieldDecoration(label: 'البريد الإلكتروني', icon: Icons.alternate_email_rounded),
+                      validator: (v) {
+                        final t = (v ?? '').trim();
+                        if (t.isEmpty) return 'أدخل البريد الإلكتروني';
+                        if (!RegExp(r'^\S+@\S+\.\S+$').hasMatch(t)) return 'بريد إلكتروني غير صالح';
+                        return null;
+                      },
+                      onFieldSubmitted: (_) => busy ? null : send(),
+                    ),
+                    if (!busy && auth.errorMessage != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        auth.errorMessage!,
+                        style: const TextStyle(color: AppColors.mulberryDeep, fontSize: 13),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actionsAlignment: MainAxisAlignment.center,
+              actions: [
+                TextButton(
+                  onPressed: busy ? null : () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('إلغاء'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.mulberry),
+                  onPressed: busy ? null : send,
+                  child: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('أرسل الرابط'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    // نمسح أي رسالة خطأ من النافذة عشان ما تظهر بمكان ثاني.
+    auth.errorMessage = null;
+    emailController.dispose();
+    if (!mounted || sent != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'إذا البريد مسجّل عندنا بيوصلك رابط تغيير كلمة المرور خلال دقائق. '
+          'لو ما لقيته شيّك على الرسائل غير المرغوبة (Spam)',
+        ),
+        duration: Duration(seconds: 7),
+      ),
+    );
   }
 
   @override
@@ -280,7 +383,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             return null;
                           },
                         ),
-                        const SizedBox(height: 22),
+                        if (!_isSignUpMode)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: auth.isLoading ? null : _openForgotPassword,
+                              child: const Text(
+                                'نسيت كلمة المرور؟',
+                                style: TextStyle(fontSize: 13, color: AppColors.mulberryDeep, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        SizedBox(height: _isSignUpMode ? 22 : 10),
                         ShimmerGoldButton(
                           label: _isSignUpMode ? 'إنشاء الحساب' : 'دخول',
                           loading: auth.isLoading,
@@ -336,24 +455,28 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        /*OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            side: const BorderSide(color: AppColors.line, width: 1.2),
-                            foregroundColor: AppColors.ink,
+                        // زر آبل مخفي (يحتاج اشتراك Apple Developer). لإرجاعه:
+                        // AuthProvider.appleSignInEnabled = true.
+                        if (AuthProvider.appleSignInEnabled) ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              side: const BorderSide(color: AppColors.line, width: 1.2),
+                              foregroundColor: AppColors.ink,
+                            ),
+                            onPressed: auth.isLoading ? null : () => auth.signInWithApple(),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.apple_rounded, size: 21, color: Colors.black),
+                                SizedBox(width: 10),
+                                Text('المتابعة عبر آبل', style: TextStyle(fontWeight: FontWeight.w600)),
+                              ],
+                            ),
                           ),
-                          onPressed: auth.isLoading ? null : () => auth.signInWithApple(),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.apple_rounded, size: 21, color: Colors.black),
-                              SizedBox(width: 10),
-                              Text('المتابعة عبر آبل', style: TextStyle(fontWeight: FontWeight.w600)),
-                            ],
-                          ),
-                        ),*/
+                        ],
                       ],
                     ),
                   ),
