@@ -66,9 +66,13 @@ void main() {
       final h = await generateInvitationHtml(_draft({'filterCamera': true}), limits: PlanLimits.professional());
       expect(h, contains('fab-container fab-bar'));
       final bar = h.substring(h.indexOf('fab-container fab-bar'));
-      final rsvp = bar.indexOf('fb-rsvp'), wa = bar.indexOf('fb-whatsapp'), cam = bar.indexOf('fb-camera');
-      expect(rsvp >= 0 && rsvp < wa && rsvp < cam, isTrue, reason: 'تأكيد الحضور أول زر (العريض)');
-      expect(bar, contains('تأكيد الحضور'));
+      final end = bar.indexOf('</div>');
+      final row = bar.substring(0, end);
+      expect(row, contains('fb-item fb-hero fb-camera'), reason: 'الكاميرا هي الزر الذهبي البارز');
+      final items = RegExp(r'class="fb-item ([a-z -]+)"').allMatches(row).map((m) => m.group(1)!).toList();
+      final heroAt = items.indexWhere((c) => c.contains('fb-hero'));
+      expect(heroAt, (items.length - 1) ~/ 2 + ((items.length - 1).isOdd ? 1 : 0), reason: 'بالنص');
+      expect(row, contains('fb-rsvp'));
       expect(h, contains('__openCamera()'));
       expect(h, contains('id="fc-canvas"'));
     });

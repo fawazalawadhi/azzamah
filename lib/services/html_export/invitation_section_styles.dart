@@ -253,38 +253,38 @@ String _floatingBar(
   bool hasCamera = false,
 }) {
   final items = <String>[];
+  String item(String cls, String onclick, String icon, String label) =>
+      '<button type="button" class="fb-item $cls" onclick="$onclick"><span class="fb-ic">$icon</span><span class="fb-label">$label</span></button>';
   final rsvpItem = hasRsvp
-      ? '<button type="button" class="fb-item fb-rsvp" '
-          'onclick="var r=document.getElementById(\'rsvp\');if(r)r.scrollIntoView({behavior:\'smooth\',block:\'start\'});">'
-          '<span class="fb-ic">${_ico(st, _iconCheckCircle, '✅')}</span><span class="fb-label">تأكيد الحضور</span></button>'
+      ? item('fb-rsvp', "var r=document.getElementById('rsvp');if(r)r.scrollIntoView({behavior:'smooth',block:'start'});",
+          _ico(st, _iconCheckCircle, '✅'), 'الحضور')
       : null;
+  final cameraItem = hasCamera ? item('fb-camera', '__openCamera()', _iconCamera, 'صورة') : null;
+  if (rsvpItem != null) items.add(rsvpItem);
   if (hasWhatsapp) {
     final digits = draft.whatsappNumber!.replaceAll(RegExp(r'[^0-9]'), '');
     items.add('<a class="fb-item fb-whatsapp" href="https://wa.me/$digits" target="_blank" rel="noopener">'
         '<span class="fb-ic">$_iconWhatsappLine</span><span class="fb-label">واتساب</span></a>');
   }
-  if (hasGifts) {
-    items.add('<button type="button" class="fb-item fb-gifts" onclick="__openGifts()">'
-        '<span class="fb-ic">${_ico(st, _iconGift, '🎁')}</span><span class="fb-label">الهدايا</span></button>');
-  }
-  if (hasPdf) {
-    items.add('<button type="button" class="fb-item fb-pdf" onclick="__printPdf()">'
-        '<span class="fb-ic">${_ico(st, _iconPdf, '📄')}</span><span class="fb-label">PDF</span></button>');
-  }
-  if (hasCamera) {
-    items.add('<button type="button" class="fb-item fb-camera" onclick="__openCamera()">'
-        '<span class="fb-ic">$_iconCamera</span><span class="fb-label">صورة</span></button>');
-  }
-  // زر «تأكيد الحضور» أول وحد: بالشريط هو الزر العريض المميّز على اليمين،
-  // وبقائمة الزر الواحد أول خيار.
-  if (rsvpItem != null) items.insert(0, rsvpItem);
+  if (hasGifts) items.add(item('fb-gifts', '__openGifts()', _ico(st, _iconGift, '🎁'), 'الهدايا'));
+  if (hasPdf) items.add(item('fb-pdf', '__printPdf()', _ico(st, _iconPdf, '📄'), 'PDF'));
 
   if (st.buttons == 'single') {
+    if (cameraItem != null) items.add(cameraItem);
     return '<div class="fab-container fab-single" id="fab-single">'
         '<div class="fs-menu">${items.join()}</div>'
         '<button type="button" class="fs-toggle" aria-label="خيارات" '
         'onclick="document.getElementById(\'fab-single\').classList.toggle(\'open\')">$_iconPlus</button>'
         '</div>';
+  }
+  // الشريط بلون القالب: زر بارز ذهبي بالنص، الكاميرا لو موجودة وإلا الحضور.
+  var hero = cameraItem;
+  if (hero == null && rsvpItem != null) {
+    items.remove(rsvpItem);
+    hero = rsvpItem;
+  }
+  if (hero != null) {
+    items.insert((items.length + 1) ~/ 2, hero.replaceFirst('class="fb-item ', 'class="fb-item fb-hero '));
   }
   return '<div class="fab-container fab-bar">${items.join()}</div>';
 }
@@ -443,40 +443,45 @@ String _sectionStylesCss(InvitationDraft draft) {
 
     .rsvp-s-cards .rsvp-submit, .rsvp-s-wide .rsvp-submit, .rsvp-s-question .rsvp-submit { min-height: 52px; border-radius: 999px; font-size: 16px; }
 
-    /* الأزرار الثابتة: شريط أبيض عائم بعرض الشاشة. «تأكيد الحضور» زر عريض
-       بلون الدعوة (الإجراء الأساسي)، وجنبه أزرار ثانوية بأيقونة خطية ونص صغير. */
+    /* الأزرار الثابتة: شريط بلون القالب عائم بعرض الشاشة، أيقونات بيضاء بنص
+       صغير، وبالنص زر ذهبي بارز (الكاميرا، أو الحضور لو ما فيه كاميرا). */
     .fab-container.fab-bar {
       left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-      flex-direction: row; align-items: center; gap: 4px; padding: 8px;
-      border-radius: 26px; background: rgba(255,255,255,.86);
-      border: 1px solid rgba(255,255,255,.9);
-      backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
-      box-shadow: 0 18px 40px -12px rgba(40,10,30,.35), 0 2px 6px rgba(40,10,30,.08);
+      flex-direction: row; align-items: center; justify-content: space-around; gap: 2px; padding: 6px 6px;
+      min-height: 66px; border-radius: 26px;
+      background-color: var(--accent);
+      background-image: linear-gradient(135deg, rgba(255,255,255,.10), rgba(0,0,0,.28));
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 18px 36px -12px $a35, 0 4px 10px rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.16);
       max-width: 520px; margin: 0 auto;
     }
     .fb-item {
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-      flex: none; min-width: 54px; min-height: 52px; padding: 4px 6px; border-radius: 18px;
-      border: none; background: transparent; color: #5b4b55;
+      flex: 1 1 0; min-width: 0; max-width: 76px; min-height: 52px; padding: 4px 2px; border-radius: 18px;
+      border: none; background: transparent; color: rgba(255,255,255,.9);
       font-family: $body; font-size: 10.5px; font-weight: 600; line-height: 1.1; white-space: nowrap;
       text-decoration: none; cursor: pointer;
       -webkit-tap-highlight-color: transparent; transition: transform .15s ease, background .2s ease;
     }
-    .fb-item:active { transform: scale(.95); background: $a10; }
-    .fb-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .fb-item:active { transform: scale(.94); background: rgba(255,255,255,.12); }
+    .fb-item:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
     .fb-item .fb-ic { display: flex; align-items: center; justify-content: center; }
     .fb-item svg { width: 22px; height: 22px; }
-    .fb-whatsapp { color: #128C4B; }
-    .fab-bar .fb-rsvp {
-      flex: 1 1 auto; flex-direction: row; gap: 8px; margin-inline-end: 4px; padding: 0 16px;
-      background-color: var(--accent);
-      background-image: linear-gradient(135deg, rgba(255,255,255,.14), rgba(0,0,0,.2));
-      color: #fff; font-size: 15px; font-weight: 700; box-shadow: 0 8px 18px -6px $a35;
+    .fab-bar .fb-hero { flex: none; max-width: none; width: 76px; margin-top: -40px; gap: 5px; color: #fff; font-weight: 700; }
+    .fab-bar .fb-hero:active { background: transparent; }
+    .fab-bar .fb-hero .fb-ic {
+      width: 64px; height: 64px; border-radius: 999px; color: var(--accent);
+      background: linear-gradient(145deg, #F6DFA0, #CFA34E 55%, #B9893A);
+      border: 4px solid var(--bg); box-shadow: 0 10px 22px -6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.5);
+      position: relative; overflow: hidden;
     }
-    .fab-bar .fb-rsvp:active { background-color: var(--accent); }
-    .fab-bar .fb-rsvp svg { width: 20px; height: 20px; }
-    @media (prefers-reduced-motion: reduce) { .fb-item { transition: none; } }
-    body.has-fab-bar .page, body.has-fab-single .page { padding-bottom: 92px; }
+    .fab-bar .fb-hero .fb-ic::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%;
+      background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-18deg);
+      animation: fbShine 4.5s ease-in-out 1.5s infinite; }
+    @keyframes fbShine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+    .fab-bar .fb-hero svg { width: 28px; height: 28px; position: relative; z-index: 1; }
+    @media (prefers-reduced-motion: reduce) { .fb-item { transition: none; } .fab-bar .fb-hero .fb-ic::after { animation: none; } }
+    body.has-fab-bar .page, body.has-fab-single .page { padding-bottom: 104px; }
     body.has-fab-col .page { padding-bottom: 72px; }
 
     /* الأزرار الثابتة: زر واحد */
@@ -486,8 +491,7 @@ String _sectionStylesCss(InvitationDraft draft) {
     .fab-single.open .fs-toggle { transform: rotate(45deg); }
     .fs-menu { display: none; flex-direction: column; gap: 8px; }
     .fab-single.open .fs-menu { display: flex; }
-    .fs-menu .fb-item { flex-direction: row; gap: 8px; min-height: 44px; padding: 6px 16px 6px 12px; background: rgba(255,255,255,.92); box-shadow: 0 4px 14px rgba(0,0,0,.15); font-size: 13px; color: var(--accent); }
-    .fs-menu .fb-whatsapp { color: #128C4B; }
+    .fs-menu .fb-item { flex: none; max-width: none; flex-direction: row; gap: 8px; min-height: 44px; padding: 6px 16px 6px 12px; background: rgba(255,255,255,.92); box-shadow: 0 4px 14px rgba(0,0,0,.15); font-size: 13px; color: var(--accent); }
     .fs-menu .fb-rsvp { background: var(--accent); color: #fff; }
     .fs-menu .fb-item .fb-ic { width: 26px; height: 26px; background: transparent; }
 

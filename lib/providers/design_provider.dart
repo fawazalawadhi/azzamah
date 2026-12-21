@@ -849,6 +849,37 @@ class DesignProvider extends ChangeNotifier {
 
   /// لون التسميات الصغيرة/الثانوية (تسميات العد التنازلي، "عدد الحضور
   /// المتوقع"...).
+  /// يطبّق مجموعة ألوان جاهزة بضغطة.
+  void applyPalette({required int primary, required int secondary, required int background, required int text}) {
+    _draft
+      ..primaryColorValue = primary
+      ..secondaryColorValue = secondary
+      ..secondaryColorChosen = true
+      ..backgroundColorValue = background
+      ..textColorValue = text;
+    notifyListeners();
+  }
+
+  /// للأدمن: ينسخ الألوان والخطوط وأشكال الأقسام والتأثيرات من دعوة/قالب
+  /// ثاني، بدون ما يلمس النصوص والصور والمواعيد.
+  void applyStyleFrom(InvitationDraft src) {
+    _draft
+      ..primaryColorValue = src.primaryColorValue
+      ..secondaryColorValue = src.secondaryColorValue
+      ..secondaryColorChosen = src.secondaryColorChosen
+      ..backgroundColorValue = src.backgroundColorValue
+      ..textColorValue = src.textColorValue
+      ..namesFontFamily = src.namesFontFamily
+      ..titlesFontFamily = src.titlesFontFamily
+      ..bodyFontFamily = src.bodyFontFamily
+      ..sectionStyles = Map<String, String>.from(src.sectionStyles)
+      ..gateShape = src.gateShape
+      ..fallingAnimationEnabled = src.fallingAnimationEnabled
+      ..fallingParticles = List<String>.from(src.fallingParticles)
+      ..fallingAnimationDurationSeconds = src.fallingAnimationDurationSeconds;
+    notifyListeners();
+  }
+
   void setMutedTextColor(Color color) {
     _draft.mutedTextColorValue = color.value;
     notifyListeners();

@@ -94,7 +94,8 @@ Future<String> generateInvitationHtml(
   final accent2 = _toHex(draft.accentDetailColorValue);
   final bgColor = _toHex(draft.backgroundColorValue);
   final textColor = _toHex(draft.textColorValue);
-  final mutedColor = _toHex(draft.mutedTextColorValue);
+  // النص الصغير (التسميات) من لون النص نفسه بشفافية، بدل لون مستقل.
+  final mutedColor = _accentRgba(draft.textColorValue, 0.62);
   // فيديو الكشف مقفول على البسيطة (allowVideo، المرحلة 13): فيديو محفوظ
   // بالمسودة من باقة أعلى ما يطلع للضيف، نفس مبدأ hasFalling/hasBgAudio.
   final hasVideo = limits.allowVideo && (draft.revealVideoPath ?? '').trim().isNotEmpty;
@@ -373,6 +374,30 @@ ${_photoCoverCss(draft)}
     .map-button svg { width: 18px; height: 18px; flex: none; }
     .map-button { white-space: nowrap; }
     .add-to-calendar { margin-top: 10px; }
+    /* -------- التاريخ كورقة رزنامة -------- */
+    .cal-page { position: relative; width: min(240px, 78%); margin: 18px auto 24px; perspective: 900px;
+      filter: drop-shadow(0 16px 22px ${_accentRgba(draft.primaryColorValue, 0.2)}); }
+    .cal-top { position: relative; height: 56px; border-radius: 18px 18px 0 0; display: flex; align-items: center; justify-content: center;
+      background-color: var(--accent); background-image: linear-gradient(135deg, rgba(255,255,255,.12), rgba(0,0,0,.25));
+      color: #fff; font-family: ${_cssFontStack(draft.titlesFontFamily)}; font-size: 18px; font-weight: 700; }
+    .cal-ring { position: absolute; top: -11px; z-index: 2; width: 11px; height: 26px; border-radius: 8px;
+      background: linear-gradient(#f4eef1, #b9a8b2); box-shadow: inset 0 -2px 0 rgba(0,0,0,.15); }
+    .cal-ring-a { right: 24%; } .cal-ring-b { left: 24%; }
+    .cal-body { position: relative; z-index: 1; padding: 12px 10px 30px; background: #fff; text-align: center;
+      transform-origin: top center; backface-visibility: hidden;
+      -webkit-mask: linear-gradient(#000, #000) top / 100% calc(100% - 10px) no-repeat, radial-gradient(circle at 50% 100%, transparent 6px, #000 6.5px) bottom / 16px 10px repeat-x;
+      mask: linear-gradient(#000, #000) top / 100% calc(100% - 10px) no-repeat, radial-gradient(circle at 50% 100%, transparent 6px, #000 6.5px) bottom / 16px 10px repeat-x; }
+    .cal-day { font-family: ${_cssFontStack(draft.titlesFontFamily)}; font-size: 84px; font-weight: 800; line-height: 1.05; color: var(--accent); }
+    .cal-wd { margin-top: 4px; font-family: ${_cssFontStack(draft.bodyFontFamily)}; font-size: 18px; font-weight: 700; color: var(--text); }
+    .cal-tm { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 6px 14px; border-radius: 999px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.08)}; color: var(--accent); font-family: ${_cssFontStack(draft.bodyFontFamily)}; font-size: 14px; font-weight: 700; }
+    .cal-tm svg { width: 16px; height: 16px; }
+    .cal-under { position: absolute; left: 8px; right: 8px; bottom: -8px; height: 22px; border-radius: 0 0 14px 14px; background: ${_accentRgba(draft.primaryColorValue, 0.08)}; z-index: 0; }
+    .section-shell .cal-body { transform: rotateX(-78deg); opacity: .2; transition: transform 1s cubic-bezier(.2,.9,.3,1.25) .25s, opacity .5s ease .25s; }
+    .section-shell.revealed .cal-body { transform: none; opacity: 1; }
+    .cal-hint { margin-top: 10px; text-align: center; font-size: 12.5px; color: var(--muted, #8a7682); }
+    @media (prefers-reduced-motion: reduce) { .section-shell .cal-body { transform: none; opacity: 1; transition: none; } }
+    @media print { .section-shell .cal-body { transform: none !important; opacity: 1 !important; } }
 
     /* -------- قسم D: عنوان القسم + برنامج الحفل + قواعد وتعليمات -------- */
     .section-header-label {
@@ -808,8 +833,8 @@ ${_photoCoverCss(draft)}
       gap: 12px;
       z-index: 40;
     }
-    /* أزرار جانبية (الباقة البسيطة): دوائر بيضاء خفيفة بأيقونة خطية ملوّنة،
-       نفس روح الشريط الأبيض بالباقات الكبيرة. */
+    /* أزرار جانبية (الباقة البسيطة): دوائر بلون القالب بأيقونة بيضاء، نفس روح
+       الشريط بالباقات الكبيرة. */
     .fab {
       width: 52px;
       height: 52px;
@@ -817,12 +842,11 @@ ${_photoCoverCss(draft)}
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(255, 255, 255, 0.9);
-      -webkit-backdrop-filter: blur(14px);
-      backdrop-filter: blur(14px);
-      border: 1px solid ${_accentRgba(draft.primaryColorValue, 0.14)};
-      box-shadow: 0 10px 24px -8px rgba(40, 10, 30, 0.35), 0 2px 5px rgba(40, 10, 30, 0.08);
-      color: var(--accent);
+      background-color: var(--accent);
+      background-image: linear-gradient(135deg, rgba(255,255,255,.12), rgba(0,0,0,.25));
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 10px 24px -8px ${_accentRgba(draft.primaryColorValue, 0.6)}, 0 2px 5px rgba(0, 0, 0, 0.12);
+      color: #fff;
       cursor: pointer;
       text-decoration: none;
       -webkit-tap-highlight-color: transparent;
@@ -831,7 +855,6 @@ ${_photoCoverCss(draft)}
     .fab:active { transform: scale(.94); }
     .fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     .fab svg { width: 23px; height: 23px; color: currentColor; }
-    .fab-whatsapp { color: #128C4B; }
     .fab-container { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 
     /* -------- نافذة الهدايا -------- */
@@ -1515,21 +1538,27 @@ String _sectionCInner(InvitationDraft draft, _Sty st) {
   }
 
   if (hasDate) {
-    final date = draft.eventDate!;
-    blocks.add(_buildEventInfoCard(
-      icon: _ico(st, _iconCalendar, '📅'),
-      label: 'التاريخ',
-      value: DateFormat('EEEE d MMMM yyyy', 'ar').format(date),
-    ));
-    blocks.add(_buildEventInfoCard(
-      icon: _ico(st, _iconClock, '🕗'),
-      label: 'الوقت',
-      value: DateFormat('hh:mm a', 'ar').format(date),
-    ));
-    blocks.add(_addToCalendarButton(draft));
+    blocks.add(_calendarPage(draft.eventDate!));
+    blocks.add(_addToCalendarButton(draft, label: 'احفظ الموعد'));
+    blocks.add('<div class="cal-hint">يضيف الموعد لتقويم جوالك مع تذكير قبلها بيوم</div>');
   }
 
   return blocks.join();
+}
+
+/// التاريخ كورقة رزنامة: رأس بلون الدعوة فيه الشهر والسنة، ورقم اليوم كبير،
+/// واسم اليوم والوقت، والورقة مقصوصة من تحت. تنزل الورقة بلطف لما يظهر القسم.
+String _calendarPage(DateTime date) {
+  final month = DateFormat('MMMM yyyy', 'ar').format(date);
+  final day = DateFormat('d', 'ar').format(date);
+  final weekday = DateFormat('EEEE', 'ar').format(date);
+  final time = DateFormat('h:mm a', 'ar').format(date);
+  return '<div class="cal-page" role="img" aria-label="${_esc('$weekday $day $month، $time')}">'
+      '<span class="cal-ring cal-ring-a"></span><span class="cal-ring cal-ring-b"></span>'
+      '<div class="cal-top">${_esc(month)}</div>'
+      '<div class="cal-body"><div class="cal-day">${_esc(day)}</div><div class="cal-wd">${_esc(weekday)}</div>'
+      '<div class="cal-tm">$_iconClock<span>${_esc(time)}</span></div></div>'
+      '<div class="cal-under"></div></div>';
 }
 
 /// زر "أضف للتقويم": يضيف الموعد لتقويم الجوال نفسه، بدون صفحة تقويم Google
@@ -1540,7 +1569,7 @@ String _sectionCInner(InvitationDraft draft, _Sty st) {
 /// - آيفون وباقي الأجهزة: ملف تقويم (.ics) يفتح تطبيق التقويم مباشرة.
 /// الملف فيه تذكير قبل يوم، ورابط الدعوة والخريطة بالوصف. الوقت "محلي"
 /// (بدون منطقة زمنية) فيظهر بنفس الساعة المكتوبة بالدعوة. المدة 3 ساعات.
-String _addToCalendarButton(InvitationDraft draft) {
+String _addToCalendarButton(InvitationDraft draft, {String label = 'أضف للتقويم'}) {
   final start = draft.eventDate!;
   final end = start.add(const Duration(hours: 3));
   // تنسيق يدوي بأرقام إنجليزية (DateFormat ممكن يطلع أرقام عربية حسب اللغة)
@@ -1587,7 +1616,7 @@ String _addToCalendarButton(InvitationDraft draft) {
   final endParts = '${end.year},${end.month - 1},${end.day},${end.hour},${end.minute}';
 
   return '<a class="map-button add-to-calendar" href="${_esc(dataUrl)}" download="azzamah-invitation.ics" '
-      'onclick="return window.__azzAddToCalendar(event);">$_iconCalendar أضف للتقويم</a>'
+      'onclick="return window.__azzAddToCalendar(event);">$_iconCalendar ${_esc(label)}</a>'
       '<script>'
       '(function () {'
       "  var ICS = '${js(icsText)}';"

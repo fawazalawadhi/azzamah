@@ -105,7 +105,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
       body: TabBarView(
         controller: _tabController,
         children: [
-          _SystemTemplatesTab(
+          SystemTemplatesTab(
             filter: _filter,
             onFilterChanged: (c) => setState(() => _filter = c),
             query: _query,
@@ -231,7 +231,7 @@ class _StartBanner extends StatelessWidget {
   }
 }
 
-class _SystemTemplatesTab extends StatelessWidget {
+class SystemTemplatesTab extends StatelessWidget {
   final EventCategory? filter;
   final ValueChanged<EventCategory?> onFilterChanged;
   final String query;
@@ -241,7 +241,7 @@ class _SystemTemplatesTab extends StatelessWidget {
   final TemplateProvider templates;
   final String? userPlanTier;
   final VoidCallback onStartBlank;
-  const _SystemTemplatesTab({
+  const SystemTemplatesTab({
     required this.filter,
     required this.onFilterChanged,
     required this.query,

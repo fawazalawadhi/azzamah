@@ -41,6 +41,16 @@ class TemplateProvider extends ChangeNotifier {
 
   List<TemplateModel> get all => List.unmodifiable(_templates);
 
+  /// للاختبارات فقط: يعبّي القوالب بدون اتصال.
+  @visibleForTesting
+  void setTemplatesForTest(List<TemplateModel> list) {
+    _templates
+      ..clear()
+      ..addAll(list);
+    isLoading = false;
+    notifyListeners();
+  }
+
   List<TemplateModel> systemTemplates() =>
       _templates.where((t) => t.isSystemTemplate).toList();
 

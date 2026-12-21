@@ -132,4 +132,16 @@ void main() {
     expect(normalizeArabicSearch('خطوبة'), normalizeArabicSearch('خطوبه'));
     expect(normalizeArabicSearch('أميرة').contains(normalizeArabicSearch('امير')), isTrue);
   });
+
+  test('التاريخ ورقة رزنامة وتحتها «احفظ الموعد»', () async {
+    final h = await generateInvitationHtml(_draft({'sectionStyles': {}}), limits: PlanLimits.professional());
+    expect(h, contains('class="cal-page"'));
+    expect(h, contains('class="cal-day">24<'));
+    expect(h, contains('احفظ الموعد</a>'));
+  });
+
+  test('بدون كاميرا: الحضور هو الزر البارز بلون القالب', () async {
+    final h = await generateInvitationHtml(_draft({'whatsappNumber': '967783092182', 'filterCamera': false}), limits: PlanLimits.professional());
+    expect(h, contains('fb-item fb-hero fb-rsvp'));
+  });
 }
