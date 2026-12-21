@@ -793,8 +793,7 @@
   // ---------------------------------------------------------------- النشر
   function validate() {
     var d = state.draft || {};
-    var hasTitleDesign = !!(d.titleDesignFontFamily && d.titleDesignChar);
-    if (!String(d.titleText || '').trim() && !hasTitleDesign) return 'اكتب الأسماء أو العنوان الرئيسي';
+    // العنوان الرئيسي (الأسماء) اختياري: الدعوة تنشر بدونه.
     if (!d.coverImagePath) return 'أضف صورة الغلاف';
     if (!d.eventDate) return 'اختر تاريخ المناسبة';
     if (!String(d.locationText || '').trim()) return 'اكتب اسم المكان';
