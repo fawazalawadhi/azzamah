@@ -14,9 +14,9 @@ void main() {
   test('plan names and prices', () {
     expect(planTierLabel('standard'), 'البسيطة');
     expect(planTierLabel('plus'), 'الزفاف');
-    expect(planTierLabel('professional'), 'البوابة');
-    expect(kPlanCatalog.map((p) => p.price), [5000, 8000, 15000]);
-    expect(kPlanCatalog.map((p) => p.effectivePrice), [3500, 8000, 15000]);
+    expect(planTierLabel('professional'), 'الزفاف + البوابة');
+    expect(kPlanCatalog.map((p) => p.price), [5000, 8000, 13000]);
+    expect(kPlanCatalog.map((p) => p.effectivePrice), [3500, 8000, 13000]);
     expect(kPlanCatalog.where((p) => p.featured).single.tier, 'plus');
     expect(formatPrice(15000), '15,000');
     expect(formatPrice(800), '800');
@@ -77,7 +77,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(picked, isNot('plus'));
       } else {
-        await tester.tap(find.text('البوابة').hitTestable().first);
+        await tester.tap(find.text('الزفاف + البوابة').hitTestable().first);
         await tester.pumpAndSettle();
         expect(picked, 'professional');
       }

@@ -9,9 +9,11 @@ import '../models/invitation_draft.dart';
 import '../models/particle_shapes.dart';
 import '../models/invitation_section.dart';
 import '../models/overlay_element.dart';
+import '../models/order_plan.dart';
 import '../models/plan_limits.dart';
 import '../models/section_styles.dart';
 import '../services/invitation_overrides.dart';
+import '../services/order_service.dart';
 import '../models/program_item.dart';
 import '../models/template_model.dart';
 import '../models/theme_preset.dart';
@@ -54,6 +56,45 @@ class DesignProvider extends ChangeNotifier {
   /// مجاني). تبدأ من باقة القالب (أقلها الأساسية)، وحدود التصميم تمشي
   /// عليها عشان العميل يصمم باللي بيدفع عليه.
   String requestedPlanTier = 'standard';
+
+  /// العميل أضاف بوابة الحارس والتذاكر. على الزفاف تنحفظ الباقة نفسها
+  /// 'professional'، وعلى البسيطة تنحفظ هنا (invitations.requested_gate،
+  /// ملف phase25) والأدمن يعطيها تذاكر وقت التفعيل.
+  bool requestedGate = false;
+
+  /// الطلب اللي العميل يصمم عليه: الباقة + البوابة.
+  OrderChoice get order {
+    if (awaitingPayment || editingInvitationId == null) {
+      return OrderChoice.fromTier(requestedPlanTier, requestedGate: requestedGate);
+    }
+    final q = _invitationOverrides?['max_qr_tickets_override'];
+    return OrderChoice.fromTier(planTier, qrOverride: q is num ? q.toInt() : null);
+  }
+
+  /// العميل يقدر يغيّر باقته بحرية (بدون دفع) لحد ما يتأكد الدفع. بعدها
+  /// التغيير يصير طلب ترقية يدفع فرقه.
+  bool get canChangeOrderFreely =>
+      !isAdmin && partnerPlanTier == null && (editingInvitationId == null || awaitingPayment);
+
+  /// يغيّر باقة التصميم الحالي (قبل الدفع). التصميم نفسه ما يتغيّر: اللي
+  /// فوق الباقة ينحفظ ويختفي من الصفحة بس، ويرجع لو رجع للباقة الأعلى.
+  Future<void> setOrder(OrderChoice choice) async {
+    if (!canChangeOrderFreely) return;
+    requestedPlanTier = choice.tier;
+    requestedGate = choice.gate;
+    planTier = awaitingPayment ? requestedPlanTier : _newInvitationTier;
+    notifyListeners();
+    final id = editingInvitationId;
+    if (awaitingPayment && id != null) {
+      try {
+        await saveRequestedOrder(id, choice);
+      } catch (e) {
+        debugPrint('setOrder save failed: $e');
+      }
+    }
+    await loadPlanLimits();
+    notifyListeners();
+  }
 
   /// الدعوة محفوظة وبانتظار الدفع: التصميم ينحفظ بس ما ينرفع رابط للضيوف
   /// لحد ما الأدمن يأكد الدفع.
@@ -192,6 +233,16 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// البسيطة مع البوابة قبل الدفع: نفس حدود البسيطة ومعها تذاكرها (نفس
+  /// اللي يعطيه الأدمن وقت التفعيل).
+  PlanLimits _withRequestedGate(PlanLimits l) {
+    final pending = awaitingPayment || (editingInvitationId == null && viewingInvitationId == null);
+    if (!pending || isAdmin || partnerPlanTier != null) return l;
+    final o = OrderChoice.fromTier(requestedPlanTier, requestedGate: requestedGate);
+    if (!o.needsTicketOverride || l.tier != 'standard' || l.hasQrTickets) return l;
+    return l.withInvitationOverrides(qrTickets: o.gateTickets);
+  }
+
   Future<void> loadPlanLimits() async {
     try {
       final tier = planTier;
@@ -199,7 +250,7 @@ class DesignProvider extends ChangeNotifier {
       // لو تغيّرت الباقة وإحنا ننتظر (مثلاً الأدمن غيّر باقة القالب)، نترك
       // الرد القديم عشان ما يغطي على حدود الباقة الجديدة.
       if (row != null && tier == planTier) {
-        planLimits = PlanLimits.fromJson(row).withOverridesFromRow(_invitationOverrides);
+        planLimits = _withRequestedGate(PlanLimits.fromJson(row).withOverridesFromRow(_invitationOverrides));
         notifyListeners();
       }
     } catch (_) {
@@ -233,7 +284,9 @@ class DesignProvider extends ChangeNotifier {
   /// قبل الاستدعاء - القوائم المحمّلة من TemplateProvider.loadTemplates()
   /// مختصرة عمداً لتسريع فتح المعرض ولا تحمل draftSnapshot تلقائياً.
   /// المتصل مسؤول عن جلبها أولاً عبر TemplateProvider.fetchDraftFor().
-  void loadFromTemplate(TemplateModel template) {
+  /// [order]: الباقة اللي اختارها العميل (من نافذة الباقات). القالب نفسه
+  /// ما يحدد باقة: أي قالب يشتغل مع أي باقة.
+  void loadFromTemplate(TemplateModel template, {OrderChoice order = OrderChoice.wedding}) {
     _draft = template.draftSnapshot!.copy()
       ..baseTemplateId = template.id
       ..isPublished = false
@@ -246,8 +299,9 @@ class DesignProvider extends ChangeNotifier {
     editingInvitationId = null;
     adminTemplatePlan = null;
     viewingInvitationId = null;
-    // دعوة جديدة: باقة القالب (أقلها الأساسية) أو باقة الشريك المتفق عليها
-    requestedPlanTier = paidTierAtLeast(template.requiredPlan);
+    // دعوة جديدة: الباقة اللي اختارها العميل (الشريك ياخذ باقته المتفق عليها)
+    requestedPlanTier = order.tier;
+    requestedGate = order.gate;
     awaitingPayment = false;
     planTier = _newInvitationTier;
     referenceCode = null; // ما فيه رقم مرجعي لحد أول نشر فعلي
@@ -278,7 +332,8 @@ class DesignProvider extends ChangeNotifier {
     editingInvitationId = null;
     viewingInvitationId = null;
     adminTemplatePlan = null;
-    requestedPlanTier = 'standard';
+    requestedPlanTier = 'plus';
+    requestedGate = false;
     awaitingPayment = false;
     planTier = _newInvitationTier;
     referenceCode = null;
@@ -947,6 +1002,7 @@ class DesignProvider extends ChangeNotifier {
       // محفوظة وبانتظار الدفع: نصمم بحدود الباقة المطلوبة، والرابط ما ينفتح
       // للضيوف لحد ما الأدمن يأكد الدفع.
       requestedPlanTier = paidTierAtLeast(invitation['requested_plan_tier'] as String?);
+      requestedGate = invitation['requested_gate'] == true || requestedPlanTier == 'professional';
       planTier = requestedPlanTier;
       _draft.isPublished = false;
     } else {
@@ -1070,17 +1126,28 @@ class DesignProvider extends ChangeNotifier {
     // بـ trigger على قاعدة البيانات (لا يوجد بجسم الإدراج نفسه) - نحتاجه
     // فوراً لعرضه للمستخدم. الحساب العادي يطلب الباقة ويحجز بانتظار الدفع؛
     // الشريك يعدّل السيرفر دعوته لباقته المفعّلة.
-    final inserted = await supabase
+    Future<Map<String, dynamic>> insert({required bool withGate}) => supabase
         .from('invitations')
         .insert({
-      'slug': slug,
-      'owner_user_id': ownerUserId,
-      'draft_json': _draft.toJson(),
-      if (!asAdmin) 'payment_status': 'pending',
-      if (!asAdmin) 'requested_plan_tier': paidTierAtLeast(requestedPlanTier),
-    })
+          'slug': slug,
+          'owner_user_id': ownerUserId,
+          'draft_json': _draft.toJson(),
+          if (!asAdmin) 'payment_status': 'pending',
+          if (!asAdmin) 'requested_plan_tier': paidTierAtLeast(requestedPlanTier),
+          if (!asAdmin && withGate) 'requested_gate': true,
+        })
         .select('reference_code, id, plan_tier, payment_status, requested_plan_tier')
         .single();
+    // البسيطة مع البوابة تنحفظ بعمود requested_gate (phase25). لو الملف ما
+    // انشغّل، نحفظ بدونه والأدمن يعرف من رسالة الواتساب (فيها اسم الطلب).
+    final wantsGate = !asAdmin && requestedGate && requestedPlanTier == 'standard';
+    Map<String, dynamic> inserted;
+    try {
+      inserted = await insert(withGate: wantsGate);
+    } catch (e) {
+      if (!wantsGate || !isMissingOrderColumn(e)) rethrow;
+      inserted = await insert(withGate: false);
+    }
 
     referenceCode = inserted['reference_code'] as String?;
     // من الحين صارت دعوة موجودة: أي نشر ثاني بنفس الجلسة يحدّثها بنفس

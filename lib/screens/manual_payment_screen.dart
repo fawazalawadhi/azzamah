@@ -7,14 +7,32 @@ import '../services/plan_prices.dart';
 import '../models/template_model.dart' show kPaidPlanTiers, planTierLabel;
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
-import '../widgets/plan_picker.dart';
+import '../models/order_plan.dart';
+import '../services/order_service.dart';
+import '../widgets/order_plan_sheet.dart';
 
 /// شاشة الدفع اليدوي اليمني - نظام الدفع الوحيد والدائم بالإطلاق (بعد قرار
 /// الفريق: النشر يبدأ باليمن فقط، لا بوابة دفع آلية بعد). تعرض حسابات
 /// التحويل، آلية إثبات الدفع عبر واتساب، مهلة التفعيل، وسياسة الاسترجاع -
 /// كلها بالأرقام النهائية التي حسمها الفريق (راجع الخطوات_المتبقية_وأسئلة_القرار.md).
 class ManualPaymentScreen extends StatefulWidget {
-  const ManualPaymentScreen({super.key, this.referenceCode, this.initialTier});
+  const ManualPaymentScreen({
+    super.key,
+    this.referenceCode,
+    this.initialTier,
+    this.initialGate = false,
+    this.invitationId,
+    this.upgradeFrom,
+  });
+
+  /// العميل أضاف بوابة الحارس (على البسيطة؛ الزفاف مع البوابة = professional).
+  final bool initialGate;
+
+  /// الدعوة اللي يدفع لها (لو معروفة): تغيير الباقة هنا ينحفظ عليها.
+  final String? invitationId;
+
+  /// ترقية دعوة مدفوعة: باقتها الحالية. الشاشة تعرض الفرق بس.
+  final OrderChoice? upgradeFrom;
 
   /// الباقة اللي العميل طلبها للدعوة (لو معروفة) - المنتقي يفتح عليها.
   /// null = باقة الزفاف (الرئيسية).
@@ -34,8 +52,39 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
   static const _whatsappNumber = '967783092182'; // بدون + أو أصفار دولية زائدة
 
   final _codeController = TextEditingController();
-  late String _selectedTier =
-      kPaidPlanTiers.contains(widget.initialTier) ? widget.initialTier! : 'plus';
+  late OrderChoice _order = kPaidPlanTiers.contains(widget.initialTier)
+      ? OrderChoice.fromTier(widget.initialTier, requestedGate: widget.initialGate)
+      : OrderChoice.wedding;
+
+  String get _selectedTier => _order.tier;
+
+  bool get _upgrading => widget.upgradeFrom != null;
+
+  /// المبلغ المطلوب: سعر الطلب، أو الفرق لو ترقية.
+  ({int yer, int sar}) get _due =>
+      _upgrading ? upgradeDifference(widget.upgradeFrom!, _order) : (yer: _order.priceYer, sar: _order.priceSar);
+
+  String get _dueText => formatDualPrice(_due.yer, _due.sar);
+
+  Future<void> _changeOrder(OrderChoice next) async {
+    if (next == _order) return;
+    setState(() {
+      _order = next;
+      _appliedDiscount = null;
+      _codeError = null;
+    });
+    final id = widget.invitationId;
+    if (id == null) return;
+    try {
+      if (_upgrading) {
+        await requestUpgrade(id, next);
+      } else {
+        await saveRequestedOrder(id, next);
+      }
+    } catch (_) {
+      // ما يوقف الدفع: الباقة مكتوبة برسالة الواتساب كمان.
+    }
+  }
   bool _checkingCode = false;
 
   @override
@@ -89,7 +138,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
         return;
       }
 
-      final basePrice = planInfo(_selectedTier).effectivePrice;
+      final basePrice = _due.yer;
       final discountType = row['discount_type'] as String;
       final discountValue = row['discount_value'] as num;
       final finalPrice = discountType == 'percent'
@@ -114,7 +163,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
   String _discountedPriceText() {
     final d = _appliedDiscount!;
     if (d.discountType == 'percent') {
-      final sar = (planInfo(_selectedTier).effectivePriceSaudi * (1 - d.discountValue / 100)).round();
+      final sar = (_due.sar * (1 - d.discountValue / 100)).round();
       return formatDualPrice(d.finalPrice, sar);
     }
     return formatYer(d.finalPrice);
@@ -122,13 +171,15 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
 
   Future<void> _openWhatsApp(BuildContext context) async {
     final refPart = widget.referenceCode != null ? '\nرقمي المرجعي: ${widget.referenceCode}' : '';
-    final plan = planInfo(_selectedTier);
-    final planPart = '\nالباقة: ${plan.name} (${plan.dualPriceText}${plan.hasOffer ? ' - $kOfferLabel' : ''})';
+    final offer = _order.basePlan.hasOffer ? ' - $kOfferLabel' : '';
+    final planPart = _upgrading
+        ? '\nأبي أرقّي دعوتي من ${widget.upgradeFrom!.label} إلى ${_order.label}، والفرق $_dueText'
+        : '\nالباقة: ${_order.label} ($_dueText$offer)';
     final discountPart = _appliedDiscount != null
         ? '\nكود الخصم: ${_appliedDiscount!.code} - السعر بعد الخصم: ${_discountedPriceText()}'
         : '';
     final uri = Uri.parse(
-      'https://wa.me/$_whatsappNumber?text=${Uri.encodeComponent('السلام عليكم، حوّلت مبلغ دعوتي بعزّامة وبرسل لكم إثبات التحويل.$refPart$planPart$discountPart')}',
+      'https://wa.me/$_whatsappNumber?text=${Uri.encodeComponent('السلام عليكم، حوّلت ${_upgrading ? 'فرق الترقية' : 'مبلغ دعوتي'} بعزّامة وبرسل لكم إثبات التحويل.$refPart$planPart$discountPart')}',
     );
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -147,7 +198,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('الدفع وفتح الدعوة')),
+      appBar: AppBar(title: Text(_upgrading ? 'ترقية الباقة' : 'الدفع وفتح الدعوة')),
       body: Container(
         decoration: const BoxDecoration(gradient: AppColors.softGradient),
         child: ListView(
@@ -191,17 +242,11 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
               ),
               const SizedBox(height: 14),
             ],
-            const _PlansHeader(),
-            const SizedBox(height: 8),
-            PlanPicker(
-              selectedTier: _selectedTier,
-              onChanged: (t) => setState(() {
-                if (t == _selectedTier) return;
-                _selectedTier = t;
-                _appliedDiscount = null;
-                _codeError = null;
-              }),
-            ),
+            _PlansHeader(upgrading: _upgrading),
+            const SizedBox(height: 12),
+            OrderPlanChooser(value: _order, minimum: widget.upgradeFrom, onChanged: _changeOrder),
+            const SizedBox(height: 12),
+            _DueCard(label: _order.label, amount: _dueText, upgradeFrom: widget.upgradeFrom?.label),
             const SizedBox(height: 14),
             const _BigEventNote(),
             const SizedBox(height: 18),
@@ -212,7 +257,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'على باقة ${planTierLabel(_selectedTier)} (${planInfo(_selectedTier).dualPriceText})',
+                    'على ${_upgrading ? 'فرق الترقية' : 'باقة ${_order.label}'} ($_dueText)',
                     style: const TextStyle(fontSize: 12.5, color: AppColors.textSoft),
                   ),
                   const SizedBox(height: 10),
@@ -255,7 +300,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
                           Expanded(
                             child: Text(
                               'تم تطبيق الكود "${_appliedDiscount!.code}" - السعر بعد الخصم: ${_discountedPriceText()} '
-                              '(بدلاً من ${planInfo(_selectedTier).dualPriceText})',
+                              '(بدلاً من $_dueText)',
                               style: const TextStyle(fontSize: 12.5, color: AppColors.success),
                             ),
                           ),
@@ -371,7 +416,8 @@ class _SectionCard extends StatelessWidget {
 
 /// عنوان قسم الباقات: سطر صغير ذهبي فوق عنوان كبير بخط الرقعة.
 class _PlansHeader extends StatelessWidget {
-  const _PlansHeader();
+  final bool upgrading;
+  const _PlansHeader({this.upgrading = false});
 
   @override
   Widget build(BuildContext context) {
@@ -388,14 +434,57 @@ class _PlansHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
-            'اختر باقة دعوتك',
+          Text(
+            upgrading ? 'رقّ باقة دعوتك' : 'اختر باقة دعوتك',
             style: TextStyle(fontFamily: 'Aref Ruqaa Swashes', fontSize: 30, fontWeight: FontWeight.w700, color: AppColors.mulberryDeep, height: 1.2),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'دفعة وحدة للدعوة، والعلامة «صنع بواسطة عزّامة» في كل الباقات.',
+          Text(
+            upgrading
+                ? 'تدفع الفرق بس، وتصميمك يبقى مثل ما هو.'
+                : 'دفعة وحدة للدعوة، والعلامة «صنع بواسطة عزّامة» في كل الباقات.',
             style: TextStyle(fontSize: 13, color: AppColors.textSoft),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// المبلغ المطلوب الحين (الطلب كامل، أو فرق الترقية).
+class _DueCard extends StatelessWidget {
+  final String label;
+  final String amount;
+  final String? upgradeFrom;
+  const _DueCard({required this.label, required this.amount, this.upgradeFrom});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF5A1745), AppColors.mulberryDeep]),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(upgradeFrom == null ? 'المطلوب لدعوتك' : 'من $upgradeFrom إلى',
+                    style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.75))),
+                const SizedBox(height: 2),
+                Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+              ],
+            ),
+          ),
+          Flexible(
+            child: Text(
+              upgradeFrom == null ? amount : 'الفرق\n$amount',
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.goldAccent, height: 1.45),
+            ),
           ),
         ],
       ),

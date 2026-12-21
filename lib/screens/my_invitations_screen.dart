@@ -12,6 +12,8 @@ import 'design_screen.dart';
 import 'guest_list_manager_screen.dart';
 import 'manual_payment_screen.dart';
 import '../theme/app_theme.dart';
+import '../models/order_plan.dart';
+import '../widgets/customer_plan_bar.dart';
 import '../widgets/account_sidebar.dart';
 import '../widgets/brand_ui.dart';
 import '../widgets/smart_image.dart';
@@ -130,12 +132,22 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('بوابة الحارس بباقة البوابة'),
-          content: const Text(
-            'الحارس وتذاكر الباركود لكل ضيف (حتى 300) متاحة بباقة البوابة. '
-            'الحارس يشتغل من أي عدد جوالات على الباب، حتى بدون نت.',
+          title: const Text('بوابة الحارس إضافة على باقتك'),
+          content: Text(
+            'تذكرة باركود لكل ضيف، والحارس يمسحها على الباب من أي عدد جوالات، حتى بدون نت. '
+            'تضيفها لدعوتك بـ$gateAddonText، وتدفع الفرق بس.',
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('حسناً'))],
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_canUpgrade(invitation) && !_canShareWithClient ? 'لاحقاً' : 'حسناً')),
+            if (_canUpgrade(invitation) && !_canShareWithClient)
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _startUpgrade(invitation);
+                },
+                child: const Text('أضف البوابة'),
+              ),
+          ],
         ),
       );
       return;
@@ -548,9 +560,27 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       final d = DateTime.tryParse(raw.substring(0, 10));
       if (d != null) parts.add('${_arWeekdays[d.weekday - 1]} ${d.day} ${_arMonths[d.month - 1]}');
     }
-    final tier = invitationShownTier(invitation);
-    parts.add('باقة ${planTierLabel(tier)}');
+    parts.add('باقة ${_orderOf(invitation).label}');
     return parts.join(' · ');
+  }
+
+  /// باقة الدعوة كما يشوفها العميل: المطلوبة قبل الدفع، والفعلية بعده.
+  OrderChoice _orderOf(Map invitation) =>
+      invitationAwaitingPayment(invitation) ? OrderChoice.requestedFromRow(invitation) : OrderChoice.activeFromRow(invitation);
+
+  bool _canUpgrade(Map invitation) =>
+      !invitationAwaitingPayment(invitation) &&
+      (invitation['plan_tier'] as String? ?? 'free') != 'free' &&
+      _orderOf(invitation).rank < const OrderChoice('plus', gate: true).rank;
+
+  Future<void> _startUpgrade(Map invitation) async {
+    await startUpgradeFlow(
+      context,
+      invitationId: invitation['id'] as String,
+      referenceCode: invitation['reference_code'] as String?,
+      current: _orderOf(invitation),
+    );
+    if (mounted) loadInvitations();
   }
 
   void _copyGuestLink(Map invitation) {
@@ -728,6 +758,9 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                       case 'owner':
                         _showOwnerLinkDialog(invitation);
                         break;
+                      case 'upgrade':
+                        _startUpgrade(invitation);
+                        break;
                       case 'delete':
                         _confirmDelete(invitation);
                         break;
@@ -735,6 +768,8 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(value: 'edit', child: _MenuRow(icon: Icons.edit_outlined, label: 'تعديل الدعوة')),
+                    if (!_canShareWithClient && _canUpgrade(invitation))
+                      const PopupMenuItem(value: 'upgrade', child: _MenuRow(icon: Icons.workspace_premium_outlined, label: 'ترقية الباقة')),
                     if (_canShareWithClient && !isPending && !readyToPublish)
                       const PopupMenuItem(value: 'owner', child: _MenuRow(icon: Icons.link_rounded, label: 'رابط العميل للردود')),
                     const PopupMenuItem(value: 'delete', child: _MenuRow(icon: Icons.delete_outline, label: 'حذف الدعوة', danger: true)),
@@ -783,6 +818,8 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                           builder: (_) => ManualPaymentScreen(
                             referenceCode: invitation['reference_code'] as String?,
                             initialTier: invitation['requested_plan_tier'] as String?,
+                            initialGate: invitation['requested_gate'] == true,
+                            invitationId: invitation['id'] as String?,
                           ),
                         ),
                       ),

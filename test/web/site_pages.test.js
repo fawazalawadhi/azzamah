@@ -56,7 +56,7 @@ const faq = read('public/faq/index.html');
 check('faq: basic plan official price and launch offer', faq.includes('5,000 ريال يمني قديم (40 ريال سعودي)') && faq.includes('3,500 ريال يمني قديم (25 ريال سعودي)'));
 check('home: basic plan shows the launch offer', home.includes('data-tier="standard"') && home.includes('<b>3,500</b>') && home.includes('بدل 5,000 ريال يمني قديم · 40 ريال سعودي'));
 check('home: no emoji left', !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(home.replace(/<!--[\s\S]*?-->/g, '').replace(/\u2713/g, '')));
-check('faq: prices match the homepage', ['3,000', '8,000', '15,000', '5,000', '3,000'].every((p) => home.includes(p) && faq.includes(p)));
+check('faq: prices match the homepage', ['3,000', '8,000', '+5,000', '3,000'].every((p) => home.includes(p) && faq.includes(p)) && faq.includes('13,000') && !faq.includes('15,000') && !faq.includes('7,000'));
 const terms = read('public/terms/index.html');
 check('terms: refund and activation match the faq', terms.includes('70%') && terms.includes('12 ساعة') && faq.includes('70%') && faq.includes('12 ساعة'));
 const privacy = read('public/privacy/index.html');

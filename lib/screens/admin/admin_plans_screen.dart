@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../models/template_model.dart' show kPaidPlanTiers, planTierLabel;
+import '../../models/template_model.dart' show planTierLabel;
+import '../../models/order_plan.dart';
+import '../../services/order_service.dart';
+import '../../widgets/admin_order_picker.dart';
 import '../../services/invitation_overrides.dart';
 import '../../services/supabase_config.dart';
 import '../../theme/app_theme.dart';
@@ -45,10 +48,11 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     setState(() { _searching = true; _error = null; });
 
     try {
-      final rows = await supabase.rpc('admin_search_users', params: {'p_query': query}) as List;
+      final rows = (await supabase.rpc('admin_search_users', params: {'p_query': query}) as List).cast<Map<String, dynamic>>();
+      await _addOrderColumns(rows);
       if (!mounted) return;
       setState(() {
-        _results = rows.cast<Map<String, dynamic>>();
+        _results = rows;
         _searching = false;
         if (_results.isEmpty) _error = 'ما فيه دعوة بالبريد أو الرقم المرجعي "$query"';
       });
@@ -66,12 +70,51 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     }
   }
 
-  Future<void> _changePlan(Map<String, dynamic> invitation, String newTier) async {
+  /// يضيف لكل نتيجة الباقة المطلوبة والبوابة وتخصيص التذاكر (البحث ما
+  /// يرجّعها). أعمدة phase25 لو موجودة، وإلا الأساسية بس.
+  Future<void> _addOrderColumns(List<Map<String, dynamic>> rows) async {
+    final ids = rows.map((r) => r['invitation_id']).whereType<String>().toList();
+    if (ids.isEmpty) return;
+    for (final cols in const [
+      'id, payment_status, requested_plan_tier, requested_gate, max_qr_tickets_override, upgrade_requested_at, published:draft_json->>isPublished',
+      'id, payment_status, requested_plan_tier, max_qr_tickets_override, published:draft_json->>isPublished',
+      'id, payment_status, requested_plan_tier',
+    ]) {
+      try {
+        final x = await supabase.from('invitations').select(cols).inFilter('id', ids);
+        final byId = {for (final r in (x as List).cast<Map<String, dynamic>>()) r['id']: r};
+        for (final r in rows) {
+          final e = byId[r['invitation_id']];
+          if (e != null) r.addAll(Map<String, dynamic>.from(e)..remove('id'));
+        }
+        return;
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _pickOrder(Map<String, dynamic> invitation) async {
+    final paid = (invitation['plan_tier'] as String? ?? 'free') != 'free';
+    final picked = await pickAdminOrder(
+      context,
+      title: paid ? 'تغيير باقة الدعوة' : 'تفعيل الدعوة',
+      subtitle: '"${invitation['invitation_name'] ?? invitation['reference_code']}" · رقم مرجعي ${invitation['reference_code']}',
+      requested: invitation['requested_plan_tier'] != null ? OrderChoice.requestedFromRow(invitation) : null,
+      current: paid ? OrderChoice.activeFromRow(invitation) : null,
+      confirmLabel: 'التالي',
+    );
+    if (picked == null || !mounted) return;
+    await _changePlan(invitation, picked);
+  }
+
+  Future<void> _changePlan(Map<String, dynamic> invitation, OrderChoice order) async {
     final referenceCode = invitation['reference_code'] as String;
     final invitationId = invitation['invitation_id'] as String;
     final invitationName = invitation['invitation_name'] as String? ?? referenceCode;
     final currentTier = invitation['plan_tier'] as String? ?? 'free';
-    if (newTier == currentTier) return;
+    final paid = currentTier != 'free';
+    final currentLabel = paid ? OrderChoice.activeFromRow(invitation).label : planTierLabel(currentTier);
+    final newTier = order.tier;
+    if (paid && order == OrderChoice.activeFromRow(invitation)) return;
 
     final discountCodeController = TextEditingController();
     bool checkingCode = false;
@@ -119,12 +162,12 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
               children: [
                 Text(
                   'تغيير باقة دعوة "$invitationName" (رقم مرجعي: $referenceCode)\n'
-                  'من "${planTierLabel(currentTier)}" إلى "${planTierLabel(newTier)}"؟',
+                  'من "$currentLabel" إلى "${order.label}"؟',
                 ),
                 if (invitation['requested_plan_tier'] != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'العميل طلب وقت الحجز: ${planTierLabel(invitation['requested_plan_tier'] as String? ?? 'free')}',
+                    'العميل طلب: ${OrderChoice.requestedFromRow(invitation).label}',
                     style: const TextStyle(fontSize: 12.5, color: AppColors.goldDeep, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -184,18 +227,29 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
         }
       }
 
-      await supabase.rpc('admin_set_invitation_plan', params: {
-        'p_reference_code': referenceCode,
-        'p_plan_tier': newTier,
-      });
+      await adminActivateOrder(referenceCode: referenceCode, invitationId: invitationId, order: order);
+      // صفحة الضيف المنشورة تنعاد بحدود الباقة الجديدة (والتذاكر والحارس).
+      var republished = false;
+      try {
+        republished = await republishInvitationPage(invitationId);
+      } catch (_) {}
+      final fresh = await fetchInvitationOverrides(invitationId);
       if (!mounted) return;
       setState(() {
         final idx = _results.indexWhere((r) => r['invitation_id'] == invitationId);
-        if (idx >= 0) _results[idx] = {..._results[idx], 'plan_tier': newTier};
+        if (idx >= 0) {
+          _results[idx] = {
+            ..._results[idx],
+            'plan_tier': newTier,
+            'payment_status': 'active',
+            'max_qr_tickets_override': fresh?['max_qr_tickets_override'],
+            'upgrade_requested_at': null,
+          };
+        }
         _updatingInvitationId = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('✓ تم تحديث باقة "$invitationName" إلى ${planTierLabel(newTier)}')),
+        SnackBar(content: Text('تم: "$invitationName" صارت ${order.label}${republished ? '، وانحدّثت صفحة الضيوف' : ''}')),
       );
     } on PostgrestException catch (e) {
       if (!mounted) return;
@@ -284,7 +338,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                       itemBuilder: (_, i) => _InvitationPlanTile(
                         invitation: _results[i],
                         isUpdating: _updatingInvitationId == _results[i]['invitation_id'],
-                        onChangePlan: (tier) => _changePlan(_results[i], tier),
+                        onChangePlan: () => _pickOrder(_results[i]),
                         onTap: () => _openUsage(_results[i]),
                       ),
                     ),
@@ -299,7 +353,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
 class _InvitationPlanTile extends StatelessWidget {
   final Map<String, dynamic> invitation;
   final bool isUpdating;
-  final ValueChanged<String> onChangePlan;
+  final VoidCallback onChangePlan;
   final VoidCallback onTap;
 
   const _InvitationPlanTile({
@@ -342,19 +396,22 @@ class _InvitationPlanTile extends StatelessWidget {
               const SizedBox(width: 8),
               isUpdating
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : DropdownButton<String>(
-                      value: currentTier,
-                      underline: const SizedBox.shrink(),
-                      // ما فيه باقة مجانية تنعطى. الدعوة القديمة المجانية تبان
-                      // كقيمتها الحالية بس، وما تقدر ترجع لها.
-                      items: [
-                        if (!kPaidPlanTiers.contains(currentTier))
-                          DropdownMenuItem(value: currentTier, enabled: false, child: Text(planTierLabel(currentTier))),
-                        ...kPaidPlanTiers.map((tier) => DropdownMenuItem(value: tier, child: Text(planTierLabel(tier)))),
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        OutlinedButton(
+                          onPressed: onChangePlan,
+                          style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, shape: const StadiumBorder()),
+                          child: Text(currentTier == 'free' ? 'تفعيل' : OrderChoice.activeFromRow(invitation).label),
+                        ),
+                        if (invitation['upgrade_requested_at'] != null && invitation['requested_plan_tier'] != null)
+                          Text('طلب ترقية: ${OrderChoice.requestedFromRow(invitation).label}',
+                              style: const TextStyle(fontSize: 11, color: AppColors.mulberry, fontWeight: FontWeight.w700))
+                        else if (currentTier == 'free' && invitation['requested_plan_tier'] != null)
+                          Text('طلب ${OrderChoice.requestedFromRow(invitation).label}',
+                              style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                       ],
-                      onChanged: (v) {
-                        if (v != null) onChangePlan(v);
-                      },
                     ),
             ],
           ),

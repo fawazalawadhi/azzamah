@@ -28,11 +28,10 @@
   <div class="bar-in">
     <a class="logo" href="/" aria-label="عزّامة، الصفحة الرئيسية">عزّامة</a>
     <ol class="steps" id="steps" aria-label="مراحل الدعوة">
-      <li data-step="questions"><span class="n">1</span><span class="t">أسئلة</span></li>
+      <li data-step="templates"><span class="n">1</span><span class="t">القالب</span></li>
       <li data-step="plan"><span class="n">2</span><span class="t">الباقة</span></li>
-      <li data-step="templates"><span class="n">3</span><span class="t">القالب</span></li>
-      <li data-step="details"><span class="n">4</span><span class="t">البيانات</span></li>
-      <li data-step="pay"><span class="n">5</span><span class="t">الدفع ثم التطبيق</span></li>
+      <li data-step="details"><span class="n">3</span><span class="t">البيانات</span></li>
+      <li data-step="pay"><span class="n">4</span><span class="t">الدفع ثم التطبيق</span></li>
     </ol>
     <div class="acct">
       <button type="button" class="chip-btn gold" id="loginBtn">تسجيل الدخول</button>
@@ -53,9 +52,10 @@
       <div class="intro-copy">
         <span class="eyebrow">ابدأ من الموقع</span>
         <h1>دعوتك الإلكترونية<br><em>جاهزة من الموقع</em></h1>
-        <p>جاوب على أربعة أسئلة، اختر قالبك، اكتب الأسماء والموعد، وشوف دعوتك كاملة قبل ما تدفع.</p>
+        <p>اختر القالب اللي يعجبك، بعدها باقتك، اكتب الأسماء والموعد، وشوف دعوتك كاملة قبل ما تدفع.</p>
         <div class="intro-actions">
-          <button type="button" class="btn gold big" data-go="q-occasion">ابدأ دعوتك</button>
+          <button type="button" class="btn gold big" data-go="templates">ابدأ دعوتك</button>
+          <button type="button" class="btn ghost big" data-go="q-occasion">ساعدني أختار</button>
           <button type="button" class="btn ghost big" id="resumeBtn" hidden>كمّل من حيث وقفت</button>
         </div>
         <ul class="intro-points">
@@ -83,7 +83,7 @@
   <section class="screen q" data-screen="q-occasion" data-step="questions">
     <div class="wrap">
       <div class="q-head">
-        <span class="q-count">سؤال 1 من 4</span>
+        <span class="q-count">ساعدني أختار · سؤال 1 من 4</span>
         <h2>وش مناسبتك؟</h2>
         <p>اختر نوع المناسبة، ونعرض لك القوالب اللي تناسبها.</p>
       </div>
@@ -96,7 +96,7 @@
         </div>
       </div>
       <div class="q-nav">
-        <button type="button" class="btn ghost" data-go="intro">رجوع</button>
+        <button type="button" class="btn ghost" data-go="templates">رجوع</button>
         <button type="button" class="btn primary" data-go="q-guests" id="occNext" disabled>التالي</button>
       </div>
     </div>
@@ -105,7 +105,7 @@
   <section class="screen q" data-screen="q-guests" data-step="questions">
     <div class="wrap">
       <div class="q-head">
-        <span class="q-count">سؤال 2 من 4</span>
+        <span class="q-count">ساعدني أختار · سؤال 2 من 4</span>
         <h2>كم ضيف تتوقع يأكد حضوره؟</h2>
         <p>حرّك المؤشر. تقدر تغيّره بعدين.</p>
       </div>
@@ -125,9 +125,9 @@
   <section class="screen q" data-screen="q-gate" data-step="questions">
     <div class="wrap">
       <div class="q-head">
-        <span class="q-count">سؤال 3 من 4</span>
+        <span class="q-count">ساعدني أختار · سؤال 3 من 4</span>
         <h2>تبي تذاكر دخول وحارس عند الباب؟</h2>
-        <p>كل ضيف ياخذ تذكرة باركود، والحارس يمسحها من جواله عند الدخول.</p>
+        <p>بوابة الحارس إضافة على أي باقة: كل ضيف ياخذ تذكرة باركود، والحارس يمسحها من جواله عند الدخول.</p>
       </div>
       <div class="deck two" id="deckGate" role="radiogroup" aria-label="تذاكر الدخول"></div>
       <div class="q-nav">
@@ -140,7 +140,7 @@
   <section class="screen q" data-screen="q-extras" data-step="questions">
     <div class="wrap">
       <div class="q-head">
-        <span class="q-count">سؤال 4 من 4</span>
+        <span class="q-count">ساعدني أختار · سؤال 4 من 4</span>
         <h2>وش تبي يكون في دعوتك؟</h2>
         <p>اختر كل اللي يعجبك. نقترح لك الباقة اللي تشملها.</p>
       </div>
@@ -154,7 +154,7 @@
       </div>
       <div class="q-nav">
         <button type="button" class="btn ghost" data-go="q-gate">رجوع</button>
-        <button type="button" class="btn primary" data-go="plan">شوف الباقة المناسبة</button>
+        <button type="button" class="btn primary" id="qDone">شوف اقتراحنا والقوالب</button>
       </div>
     </div>
   </section>
@@ -163,16 +163,18 @@
   <section class="screen" data-screen="plan" data-step="plan">
     <div class="wrap">
       <div class="q-head center">
-        <span class="q-count" id="planWhy">اخترنا لك الباقة اللي تناسب إجاباتك</span>
-        <h2>اختر باقة دعوتك</h2>
-        <p>تقدر تختار باقة ثانية. الدفع بعد ما تشوف دعوتك جاهزة.</p>
+        <span class="q-count" id="planWhy">كل القوالب تشتغل مع الباقتين</span>
+        <h2>أي باقة تبي لدعوتك؟</h2>
+        <p>الباقة تحدد وش يطلع في دعوتك. تقدر تغيّرها قبل الدفع، والدفع بعد ما تشوف دعوتك جاهزة.</p>
       </div>
-      <div class="plans" id="plans"></div>
+      <div class="plans two" id="plans"></div>
       <div class="plans-dots" id="plansDots" aria-hidden="true"></div>
+      <div class="gate-addon" id="gateAddon"></div>
+      <div class="plan-total" id="planTotal"></div>
       <p class="plans-note" id="bigNote">حفلك أكثر من 300 ضيف؟ <a id="bigLink" target="_blank" rel="noopener">تواصل معنا</a> ونجهّز لك عرض خاص.</p>
       <div class="q-nav">
-        <button type="button" class="btn ghost" data-go="q-extras">رجوع</button>
-        <button type="button" class="btn primary" data-go="templates">اختر القالب</button>
+        <button type="button" class="btn ghost" data-go="templates">رجوع</button>
+        <button type="button" class="btn primary" id="planNext">كمّل للبيانات</button>
       </div>
     </div>
   </section>
@@ -182,8 +184,10 @@
     <div class="wrap">
       <div class="q-head">
         <h2>اختر قالب دعوتك</h2>
-        <p>كل القوالب تقدر تغيّر فيها الأسماء والموعد والمكان والصورة.</p>
+        <p>كل القوالب تشتغل مع كل الباقات، وتغيّر فيها الأسماء والموعد والمكان والصورة. بعد القالب تختار باقتك.</p>
+        <button type="button" class="link-btn help-link" data-go="q-occasion">محتار؟ ساعدني أختار</button>
       </div>
+      <div class="pill-note helped" id="tplHelped" hidden></div>
       <label class="tsearch">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input type="search" id="tplSearch" placeholder="ابحث باسم القالب" autocomplete="off" aria-label="ابحث باسم القالب">
@@ -191,7 +195,7 @@
       <div class="filter" id="tplFilter" role="tablist" aria-label="تصنيف القوالب"></div>
       <div class="tgrid" id="tplGrid" aria-live="polite"></div>
       <div class="q-nav">
-        <button type="button" class="btn ghost" data-go="plan">رجوع</button>
+        <button type="button" class="btn ghost" data-go="intro">رجوع</button>
       </div>
     </div>
   </section>

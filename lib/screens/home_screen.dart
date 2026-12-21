@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/design_provider.dart';
 import '../providers/template_provider.dart';
+import '../providers/auth_provider.dart';
+import '../models/order_plan.dart';
+import '../widgets/order_plan_sheet.dart';
 import '../theme/app_theme.dart';
 import 'auth/login_screen.dart';
 import 'design_screen.dart';
@@ -92,10 +95,31 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    if (context.mounted) {
-      context.read<DesignProvider>().loadFromTemplate(matches.first);
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const DesignScreen()));
+    if (!context.mounted) return;
+    var template = matches.first;
+    try {
+      if (template.draftSnapshot == null) {
+        template = template.copyWith(draftSnapshot: await templateProvider.fetchDraftFor(template.id));
+      }
+    } catch (_) {
+      if (context.mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainShell()));
+      return;
     }
+    if (!context.mounted) return;
+    // العميل يختار باقته بعد القالب، مثل المعرض.
+    var order = OrderChoice.wedding;
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAdmin && !auth.isPartner) {
+      final picked = await showOrderPlanSheet(context);
+      if (!context.mounted) return;
+      if (picked == null) {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainShell()));
+        return;
+      }
+      order = picked;
+    }
+    context.read<DesignProvider>().loadFromTemplate(template, order: order);
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const DesignScreen()));
   }
 
   @override

@@ -136,7 +136,7 @@ const _kPlanBase = <PlanInfo>[
     tagline: 'دعوة أنيقة لمناسبة صغيرة',
     features: [
       PlanFeature('حتى 50 رد تأكيد حضور'),
-      PlanFeature('القوالب العادية'),
+      PlanFeature('كل القوالب، بشكل البسيطة'),
       PlanFeature('موسيقى وعدّ تنازلي ورابط الخريطة'),
       PlanFeature('دفتر التهاني والهدايا ورابط الردود لك'),
       PlanFeature('قائمة ضيوف حتى 50 وتصديرها'),
@@ -164,7 +164,7 @@ const _kPlanBase = <PlanInfo>[
   ),
   PlanInfo(
     tier: 'professional',
-    price: 15000,
+    price: 13000,
     priceSaudi: 110,
     tagline: 'الزفاف ومعه ضبط الباب',
     features: [
