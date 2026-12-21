@@ -212,6 +212,12 @@
 
   // رجوع من جوجل: الجلسة توصل بعد علامة # بالرابط.
   function readOAuthReturn() {
+    // رابط بريد منتهي أو مستخدم قبل (تأكيد الحساب): Supabase يرجّع خطأ بعد #.
+    if (location.hash && location.hash.indexOf('error_code=') >= 0) {
+      history.replaceState(null, '', location.pathname + location.search);
+      setTimeout(function () { toast('الرابط انتهت صلاحيته أو انستخدم قبل. سجّل دخولك، ولو ما قدرت اطلب رابط جديد.'); }, 400);
+      return Promise.resolve(false);
+    }
     if (!location.hash || location.hash.indexOf('access_token=') < 0) return Promise.resolve(false);
     var p = new URLSearchParams(location.hash.slice(1));
     var data = { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'),
@@ -231,7 +237,7 @@
     if (c === 'email_not_confirmed' || m.indexOf('not confirmed') >= 0) return 'أكّد بريدك من الرسالة اللي وصلتك، ثم سجّل دخولك';
     if (c === 'user_already_exists' || m.indexOf('already registered') >= 0) return 'هذا البريد مسجّل من قبل، سجّل دخولك';
     if (c === 'weak_password' || m.indexOf('password') >= 0) return 'كلمة المرور قصيرة، خلها 6 أحرف أو أكثر';
-    if (m.indexOf('rate') >= 0) return 'محاولات كثيرة، انتظر شوي وحاول مرة ثانية';
+    if (c === 'over_email_send_rate_limit' || m.indexOf('rate') >= 0 || m.indexOf('only request this after') >= 0) return 'محاولات كثيرة، انتظر شوي وحاول مرة ثانية';
     return 'تعذّر تسجيل الدخول، تأكد من الاتصال وحاول مرة ثانية';
   }
 
@@ -241,6 +247,7 @@
     afterAuth = then || null;
     $('authLead').textContent = lead || 'بنفس حسابك في تطبيق عزّامة.';
     $('authError').hidden = true;
+    $('authOk').hidden = true;
     $('authModal').hidden = false;
     setTimeout(function () { $('authForm').elements.email.focus(); }, 50);
   }
@@ -251,6 +258,7 @@
     $('authSubmit').textContent = m === 'in' ? 'دخول' : 'إنشاء الحساب';
     $('authSwitch').textContent = m === 'in' ? 'ما عندك حساب؟ أنشئ حساب جديد' : 'عندك حساب؟ سجّل دخولك';
     $('authForm').elements.password.autocomplete = m === 'in' ? 'current-password' : 'new-password';
+    $('authForgot').hidden = m !== 'in';
   }
   function authDone() {
     var then = afterAuth;
@@ -1174,7 +1182,31 @@
     $('authClose').addEventListener('click', closeAuth);
     $('authModal').addEventListener('click', function (e) { if (e.target === $('authModal')) closeAuth(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('authModal').hidden) closeAuth(); });
-    $('authSwitch').addEventListener('click', function () { setAuthMode(authMode === 'in' ? 'up' : 'in'); $('authError').hidden = true; });
+    $('authSwitch').addEventListener('click', function () { setAuthMode(authMode === 'in' ? 'up' : 'in'); $('authError').hidden = true; $('authOk').hidden = true; });
+    // نسيت كلمة المرور: Supabase يرسل رابط على البريد، والرابط يفتح تطبيق
+    // عزّامة على الويب (/app/) وهو اللي يعرض خانة الكلمة الجديدة. يرد بنجاح
+    // حتى لو البريد غير مسجّل، فالرسالة تقول «إذا البريد مسجّل».
+    $('authForgot').addEventListener('click', function () {
+      var errBox = $('authError'), okBox = $('authOk'), btn = $('authForgot');
+      var email = $('authForm').elements.email.value.trim();
+      errBox.hidden = true; okBox.hidden = true;
+      if (!/^\S+@\S+\.\S+$/.test(email)) {
+        errBox.textContent = 'اكتب بريدك فوق، ثم اضغط «نسيت كلمة المرور؟»';
+        errBox.hidden = false;
+        return;
+      }
+      btn.disabled = true;
+      authFetch('recover?redirect_to=' + encodeURIComponent(location.origin + '/app/'), { email: email }).then(function () {
+        okBox.textContent = 'إذا البريد مسجّل عندنا بيوصلك رابط تغيير كلمة المرور خلال دقائق. لو ما لقيته شيّك على الرسائل غير المرغوبة (Spam).';
+        okBox.hidden = false;
+      }, function (err) {
+        var m = String((err && err.message) || '').toLowerCase(), c = String((err && err.code) || '').toLowerCase();
+        errBox.textContent = (c.indexOf('rate') >= 0 || m.indexOf('rate') >= 0 || m.indexOf('only request this after') >= 0)
+          ? 'طلبت رابط قبل شوي. انتظر دقيقة ثم حاول مرة ثانية، وشيّك على بريدك لأن الرابط ممكن وصل.'
+          : 'تعذّر إرسال الرابط الحين، حاول بعد شوي.';
+        errBox.hidden = false;
+      }).then(function () { btn.disabled = false; });
+    });
     $('googleBtn').addEventListener('click', function () {
       if (afterAuth) state.pendingPublish = state.pendingPublish || current === 'details';
       try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -1184,19 +1216,20 @@
       e.preventDefault();
       var f = e.target, email = f.elements.email.value.trim(), pw = f.elements.password.value;
       var errBox = $('authError');
+      $('authOk').hidden = true;
       if (!/^\S+@\S+\.\S+$/.test(email)) { errBox.textContent = 'اكتب بريد صحيح'; errBox.hidden = false; return; }
       if (pw.length < 6) { errBox.textContent = 'كلمة المرور 6 أحرف أو أكثر'; errBox.hidden = false; return; }
       var btn = $('authSubmit');
       btn.disabled = true;
       var call = authMode === 'in'
         ? authFetch('token?grant_type=password', { email: email, password: pw })
-        : authFetch('signup', { email: email, password: pw });
+        : authFetch('signup?redirect_to=' + encodeURIComponent(location.origin + '/q/'), { email: email, password: pw });
       call.then(function (d) {
         if (d.access_token) { setSession(sessionFrom(d)); authDone(); return; }
         // التسجيل يحتاج تأكيد البريد أول.
         setAuthMode('in');
-        errBox.textContent = 'أرسلنا لك رسالة تأكيد على بريدك. أكّده ثم سجّل دخولك هنا.';
-        errBox.hidden = false;
+        $('authOk').textContent = 'أرسلنا لك رسالة تأكيد على بريدك. اضغط الرابط اللي فيها وترجع هنا داخل حسابك. لو ما لقيتها شيّك على الرسائل غير المرغوبة (Spam).';
+        $('authOk').hidden = false;
       }, function (err) {
         errBox.textContent = authMessage(err);
         errBox.hidden = false;
