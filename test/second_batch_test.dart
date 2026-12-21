@@ -2,6 +2,7 @@ import 'package:azzamah/models/invitation_draft.dart';
 import 'package:azzamah/models/particle_shapes.dart';
 import 'package:azzamah/models/plan_limits.dart';
 import 'package:azzamah/models/section_styles.dart';
+import 'package:azzamah/screens/template_gallery_screen.dart' show normalizeArabicSearch;
 import 'package:azzamah/services/html_export/invitation_html_generator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -124,5 +125,11 @@ void main() {
         _draft({'fallingAnimationEnabled': true, 'fallingParticles': ['🌹'], 'photoCover': true, 'sectionStyles': {'program': 'star'}}),
         limits: PlanLimits.professional());
     expect(_emoji.hasMatch(_body(h)), isFalse);
+  });
+
+  test('بحث القوالب يتجاهل الهمزات والتاء المربوطة والتشكيل', () {
+    expect(normalizeArabicSearch('زِفافٌ  ذهبيّ'), 'زفاف ذهبي');
+    expect(normalizeArabicSearch('خطوبة'), normalizeArabicSearch('خطوبه'));
+    expect(normalizeArabicSearch('أميرة').contains(normalizeArabicSearch('امير')), isTrue);
   });
 }

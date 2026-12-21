@@ -8,6 +8,7 @@ import '../../services/server_error.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/admin_template_plan_bar.dart';
 import '../design_screen.dart';
+import '../template_gallery_screen.dart' show normalizeArabicSearch;
 import 'admin_plans_screen.dart';
 
 /// شاشة الأدمن: عرض كل القوالب العامة الحالية، مع إمكانية التعديل عليها
@@ -25,6 +26,7 @@ class AdminTemplatesScreen extends StatefulWidget {
 class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
   bool _regenerating = false;
   bool _backfillingThumbnails = false;
+  String _query = '';
 
   Future<void> _regenerateAll() async {
     final provider = context.read<TemplateProvider>();
@@ -60,7 +62,9 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final templates = context.watch<TemplateProvider>().systemTemplates();
+    final all = context.watch<TemplateProvider>().systemTemplates();
+    final q = normalizeArabicSearch(_query);
+    final templates = q.isEmpty ? all : all.where((t) => normalizeArabicSearch(t.name).contains(q)).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -105,151 +109,168 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
       ),
       body: Container(
         decoration: const BoxDecoration(gradient: AppColors.softGradient),
-        child: templates.isEmpty
-            ? const Center(child: Text('لا توجد قوالب عامة بعد. اضغط "تصميم قالب جديد" للبدء.'))
-            : ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: templates.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final t = templates[index];
-                  // كان ListTile والقائمة والأيقونات الثلاث بسطر واحد، فينعصر
-                  // اسم القالب وينكسر حرف حرف. الحين: الاسم بسطر كامل، وتحته
-                  // الباقة والأزرار.
-                  return Card(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                // draftSnapshot قد ما يكون معبّى بعد (القائمة
-                                // المشتركة بين المعرض والأدمن مُقلَّصة عمداً) -
-                                // لون افتراضي بدل خطأ null.
-                                backgroundColor: t.draftSnapshot != null
-                                    ? Color(t.draftSnapshot!.primaryColorValue)
-                                    : AppColors.gold,
-                                child: const Icon(Icons.card_giftcard, color: Colors.white),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  hintText: 'ابحث باسم القالب (${all.length} قالب)',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  filled: true,
+                  fillColor: Colors.white,
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                ),
+              ),
+            ),
+            Expanded(
+              child: templates.isEmpty
+                  ? Center(child: Text(all.isEmpty ? 'لا توجد قوالب عامة بعد. اضغط "تصميم قالب جديد" للبدء.' : 'ما فيه قالب بهذا الاسم'))
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: templates.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final t = templates[index];
+                        // كان ListTile والقائمة والأيقونات الثلاث بسطر واحد، فينعصر
+                        // اسم القالب وينكسر حرف حرف. الحين: الاسم بسطر كامل، وتحته
+                        // الباقة والأزرار.
+                        return Card(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
                                   children: [
-                                    Text(
-                                      t.name,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                    CircleAvatar(
+                                      // draftSnapshot قد ما يكون معبّى بعد (القائمة
+                                      // المشتركة بين المعرض والأدمن مُقلَّصة عمداً) -
+                                      // لون افتراضي بدل خطأ null.
+                                      backgroundColor: t.draftSnapshot != null ? Color(t.draftSnapshot!.primaryColorValue) : AppColors.gold,
+                                      child: const Icon(Icons.card_giftcard, color: Colors.white),
                                     ),
-
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            t.name,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    const Text('المناسبة:', style: TextStyle(fontSize: 13, color: AppColors.textSoft)),
+                                    const SizedBox(width: 8),
+                                    DropdownButton<EventCategory>(
+                                      value: t.category,
+                                      underline: const SizedBox.shrink(),
+                                      items: EventCategory.values
+                                          .map((c) => DropdownMenuItem(value: c, child: Text(c.arabicLabel, style: const TextStyle(fontSize: 13))))
+                                          .toList(),
+                                      onChanged: (c) async {
+                                        if (c == null || c == t.category) return;
+                                        final provider = context.read<TemplateProvider>();
+                                        try {
+                                          await ServerError.withFreshSession(() => provider.setCategory(t.id, c));
+                                        } catch (e) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('تعذّر تغيير المناسبة. ${ServerError.reason(e)}'),
+                                                duration: const Duration(seconds: 8),
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  children: [
+                                    const Text('الباقة:', style: TextStyle(fontSize: 13, color: AppColors.textSoft)),
+                                    const SizedBox(width: 8),
+                                    DropdownButton<String>(
+                                      // القالب المسجّل 'free' (قبل إلغاء المجانية) يبان أساسي.
+                                      value: paidTierAtLeast(t.requiredPlan),
+                                      underline: const SizedBox.shrink(),
+                                      // التسميات موحّدة عبر kPlanTierLabels.
+                                      items: kPaidPlanTiers
+                                          .map((tier) => DropdownMenuItem(value: tier, child: Text(planTierLabel(tier), style: const TextStyle(fontSize: 13))))
+                                          .toList(),
+                                      onChanged: (v) async {
+                                        if (v == null || v == paidTierAtLeast(t.requiredPlan)) return;
+                                        final provider = context.read<TemplateProvider>();
+                                        try {
+                                          await ServerError.withFreshSession(() => provider.setRequiredPlan(t.id, v));
+                                        } catch (e) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('تعذّر تحديث الباقة. ${ServerError.reason(e)}'),
+                                                duration: const Duration(seconds: 8),
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
+                                    ),
+                                    const Spacer(),
+                                    IconButton(
+                                      icon: const Icon(Icons.edit_outlined),
+                                      tooltip: 'فتح للتعديل في شاشة التصميم',
+                                      onPressed: () async {
+                                        final templatesProvider = context.read<TemplateProvider>();
+                                        final design = context.read<DesignProvider>();
+                                        final navigator = Navigator.of(context);
+                                        try {
+                                          final draft = await templatesProvider.fetchDraftFor(t.id);
+                                          design.loadFromTemplate(t.copyWith(draftSnapshot: draft));
+                                          // يفتح بحدود باقة القالب نفسه، ويقدر يغيّرها من الشريط
+                                          design.setAdminTemplatePlan(paidTierAtLeast(t.requiredPlan));
+                                          navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
+                                        } catch (_) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(content: Text('تعذّر تحميل القالب، حاول مرة أخرى.')),
+                                            );
+                                          }
+                                        }
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.drive_file_rename_outline),
+                                      tooltip: 'إعادة تسمية',
+                                      onPressed: () => _renameDialog(context, t.id, t.name),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                                      tooltip: 'حذف',
+                                      onPressed: () => _confirmDelete(context, t.id, t.name),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              const Text('المناسبة:', style: TextStyle(fontSize: 13, color: AppColors.textSoft)),
-                              const SizedBox(width: 8),
-                              DropdownButton<EventCategory>(
-                                value: t.category,
-                                underline: const SizedBox.shrink(),
-                                items: EventCategory.values
-                                    .map((c) => DropdownMenuItem(value: c, child: Text(c.arabicLabel, style: const TextStyle(fontSize: 13))))
-                                    .toList(),
-                                onChanged: (c) async {
-                                  if (c == null || c == t.category) return;
-                                  final provider = context.read<TemplateProvider>();
-                                  try {
-                                    await ServerError.withFreshSession(() => provider.setCategory(t.id, c));
-                                  } catch (e) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text('تعذّر تغيير المناسبة. ${ServerError.reason(e)}'),
-                                          duration: const Duration(seconds: 8),
-                                        ),
-                                      );
-                                    }
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              const Text('الباقة:', style: TextStyle(fontSize: 13, color: AppColors.textSoft)),
-                              const SizedBox(width: 8),
-                              DropdownButton<String>(
-                                // القالب المسجّل 'free' (قبل إلغاء المجانية) يبان أساسي.
-                                value: paidTierAtLeast(t.requiredPlan),
-                                underline: const SizedBox.shrink(),
-                                // التسميات موحّدة عبر kPlanTierLabels.
-                                items: kPaidPlanTiers
-                                    .map((tier) => DropdownMenuItem(value: tier, child: Text(planTierLabel(tier), style: const TextStyle(fontSize: 13))))
-                                    .toList(),
-                                onChanged: (v) async {
-                                  if (v == null || v == paidTierAtLeast(t.requiredPlan)) return;
-                                  final provider = context.read<TemplateProvider>();
-                                  try {
-                                    await ServerError.withFreshSession(() => provider.setRequiredPlan(t.id, v));
-                                  } catch (e) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text('تعذّر تحديث الباقة. ${ServerError.reason(e)}'),
-                                          duration: const Duration(seconds: 8),
-                                        ),
-                                      );
-                                    }
-                                  }
-                                },
-                              ),
-                              const Spacer(),
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined),
-                                tooltip: 'فتح للتعديل في شاشة التصميم',
-                                onPressed: () async {
-                                  final templatesProvider = context.read<TemplateProvider>();
-                                  final design = context.read<DesignProvider>();
-                                  final navigator = Navigator.of(context);
-                                  try {
-                                    final draft = await templatesProvider.fetchDraftFor(t.id);
-                                    design.loadFromTemplate(t.copyWith(draftSnapshot: draft));
-                                    // يفتح بحدود باقة القالب نفسه، ويقدر يغيّرها من الشريط
-                                    design.setAdminTemplatePlan(paidTierAtLeast(t.requiredPlan));
-                                    navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
-                                  } catch (_) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('تعذّر تحميل القالب، حاول مرة أخرى.')),
-                                      );
-                                    }
-                                  }
-                                },
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.drive_file_rename_outline),
-                                tooltip: 'إعادة تسمية',
-                                onPressed: () => _renameDialog(context, t.id, t.name),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-                                tooltip: 'حذف',
-                                onPressed: () => _confirmDelete(context, t.id, t.name),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
+            ),
+          ],
+        ),
       ),
     );
   }

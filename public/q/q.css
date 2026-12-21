@@ -277,6 +277,11 @@ body.flow .acct { margin-inline-start: 0; }
 .filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
 .filter button { height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 15px; font-weight: 600; color: var(--ink-soft); }
 .filter button[aria-selected="true"] { background: var(--mulberry-deep); border-color: var(--mulberry-deep); color: #fff; }
+.tsearch { display: flex; align-items: center; gap: 10px; max-width: 460px; margin: 0 0 14px; padding: 0 16px; min-height: 48px;
+  background: #fff; border: 1px solid var(--line); border-radius: 16px; transition: border-color .2s, box-shadow .2s; }
+.tsearch:focus-within { border-color: var(--mulberry-deep); box-shadow: 0 0 0 4px rgba(107,31,79,.08); }
+.tsearch svg { flex: none; width: 20px; height: 20px; fill: none; stroke: #8a7682; stroke-width: 2; stroke-linecap: round; }
+.tsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: inherit; padding: 12px 0; }
 .tgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
 .tcard {
   display: flex; flex-direction: column; text-align: right; padding: 0; border: 0; background: none;

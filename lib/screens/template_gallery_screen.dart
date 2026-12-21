@@ -24,6 +24,8 @@ class TemplateGalleryScreen extends StatefulWidget {
 
 class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with SingleTickerProviderStateMixin {
   EventCategory? _filter; // null = عرض الكل
+  String _query = '';
+  String? _plan; // null = كل الباقات
   late final TabController _tabController;
 
   // ما فيه نشر مجاني: الحساب العادي يفتح أي قالب ويصمم ويعاين، والدفع
@@ -106,6 +108,10 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
           _SystemTemplatesTab(
             filter: _filter,
             onFilterChanged: (c) => setState(() => _filter = c),
+            query: _query,
+            onQueryChanged: (q) => setState(() => _query = q),
+            plan: _plan,
+            onPlanChanged: (p) => setState(() => _plan = p),
             templates: templates,
             userPlanTier: _userPlanTier(auth),
             onStartBlank: () => _startBlank(context),
@@ -228,12 +234,20 @@ class _StartBanner extends StatelessWidget {
 class _SystemTemplatesTab extends StatelessWidget {
   final EventCategory? filter;
   final ValueChanged<EventCategory?> onFilterChanged;
+  final String query;
+  final ValueChanged<String> onQueryChanged;
+  final String? plan;
+  final ValueChanged<String?> onPlanChanged;
   final TemplateProvider templates;
   final String? userPlanTier;
   final VoidCallback onStartBlank;
   const _SystemTemplatesTab({
     required this.filter,
     required this.onFilterChanged,
+    required this.query,
+    required this.onQueryChanged,
+    required this.plan,
+    required this.onPlanChanged,
     required this.templates,
     required this.userPlanTier,
     required this.onStartBlank,
@@ -241,7 +255,13 @@ class _SystemTemplatesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = filter == null ? templates.systemTemplates() : templates.byCategory(filter!);
+    final inCategory = filter == null ? templates.systemTemplates() : templates.byCategory(filter!);
+    final q = normalizeArabicSearch(query);
+    final items = inCategory
+        .where((t) => q.isEmpty || normalizeArabicSearch(t.name).contains(q))
+        .where((t) => plan == null || paidTierAtLeast(t.requiredPlan) == plan)
+        .toList();
+    final searching = q.isNotEmpty || plan != null;
     return LayoutBuilder(
       builder: (context, constraints) {
         return CustomScrollView(
@@ -300,10 +320,37 @@ class _SystemTemplatesTab extends StatelessWidget {
                   ),
                 ),
               ),
-            const SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, 18, 16, 12),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
               sliver: SliverToBoxAdapter(
-                child: Text('القوالب', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                child: Row(
+                  children: [
+                    const Text('القوالب', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                    const SizedBox(width: 8),
+                    if (!templates.isLoading)
+                      Text('${items.length}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: _TemplateSearchField(query: query, onChanged: onQueryChanged),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              sliver: SliverToBoxAdapter(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _PlanChip(label: 'كل الباقات', selected: plan == null, onTap: () => onPlanChanged(null)),
+                    for (final tier in const ['standard', 'plus', 'professional'])
+                      _PlanChip(label: planTierLabel(tier), selected: plan == tier, onTap: () => onPlanChanged(plan == tier ? null : tier)),
+                  ],
+                ),
               ),
             ),
             if (templates.isLoading)
@@ -314,8 +361,21 @@ class _SystemTemplatesTab extends StatelessWidget {
                 ),
               )
             else if (items.isEmpty)
-              const SliverToBoxAdapter(
-                child: _EmptyState(icon: Icons.category_outlined, message: 'لا توجد قوالب في هذا التصنيف بعد'),
+              SliverToBoxAdapter(
+                child: searching
+                    ? Column(
+                        children: [
+                          const _EmptyState(icon: Icons.search_off_rounded, message: 'ما فيه قوالب تطابق بحثك'),
+                          TextButton(
+                            onPressed: () {
+                              onQueryChanged('');
+                              onPlanChanged(null);
+                            },
+                            child: const Text('امسح البحث'),
+                          ),
+                        ],
+                      )
+                    : const _EmptyState(icon: Icons.category_outlined, message: 'لا توجد قوالب في هذا التصنيف بعد'),
               )
             else
               SliverPadding(
@@ -759,6 +819,105 @@ class _RoundIconButton extends StatelessWidget {
         padding: EdgeInsets.zero,
         icon: Icon(icon, color: danger ? AppColors.danger : AppColors.mulberryDeep),
         onPressed: onPressed,
+      ),
+    );
+  }
+}
+
+
+/// يوحّد الحروف العربية للبحث: يشيل التشكيل والتطويل، ويوحّد الألف والتاء
+/// المربوطة والياء، عشان «قاعه» تلقى «قاعة».
+String normalizeArabicSearch(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
+    .replaceAll(RegExp('[أإآٱ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+class _TemplateSearchField extends StatefulWidget {
+  final String query;
+  final ValueChanged<String> onChanged;
+  const _TemplateSearchField({required this.query, required this.onChanged});
+
+  @override
+  State<_TemplateSearchField> createState() => _TemplateSearchFieldState();
+}
+
+class _TemplateSearchFieldState extends State<_TemplateSearchField> {
+  late final TextEditingController _c = TextEditingController(text: widget.query);
+
+  @override
+  void didUpdateWidget(covariant _TemplateSearchField old) {
+    super.didUpdateWidget(old);
+    if (widget.query != _c.text) _c.text = widget.query;
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _c,
+      onChanged: widget.onChanged,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'ابحث باسم القالب',
+        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
+        suffixIcon: _c.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'مسح',
+                icon: const Icon(Icons.close_rounded, size: 20),
+                onPressed: () {
+                  _c.clear();
+                  widget.onChanged('');
+                },
+              ),
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: AppColors.mulberry.withValues(alpha: .12))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.mulberry, width: 1.4)),
+      ),
+    );
+  }
+}
+
+class _PlanChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _PlanChip({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.mulberry : Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: selected ? AppColors.mulberry : AppColors.mulberry.withValues(alpha: .14)),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.ink),
+          ),
+        ),
       ),
     );
   }

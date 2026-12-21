@@ -514,6 +514,12 @@
   // ---------------------------------------------------------------- القوالب
   var templates = null;
   var tplFilter = null;
+  var tplQuery = '';
+  // يوحّد الحروف للبحث: بدون تشكيل، والألف والتاء المربوطة والياء بشكل وحد.
+  function normAr(x) {
+    return String(x || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+  }
   var wantTemplate = null;
   function loadTemplates() {
     if (tplFilter === null) tplFilter = state.occasion || 'all';
@@ -550,7 +556,10 @@
     $('tplFilter').innerHTML = cats.map(function (c) {
       return '<button type="button" role="tab" data-cat="' + c + '" aria-selected="' + (c === tplFilter) + '">' + (c === 'all' ? 'كل القوالب' : esc(catLabel(c))) + '</button>';
     }).join('');
-    var inCat = templates.filter(function (t) { return tplFilter === 'all' || (t.category || 'general') === tplFilter; });
+    var q = normAr(tplQuery);
+    var inCat = templates.filter(function (t) {
+      return (tplFilter === 'all' || (t.category || 'general') === tplFilter) && (!q || normAr(t.name).indexOf(q) >= 0);
+    });
     var list = inCat.filter(planAllows);
     var hidden = inCat.length - list.length;
     var more = hidden
@@ -558,7 +567,9 @@
         '. <button type="button" class="link-btn" data-go="plan">غيّر الباقة</button></div>'
       : '';
     if (!list.length) {
-      $('tplGrid').innerHTML = more || '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>';
+      $('tplGrid').innerHTML = more || (q
+        ? '<div class="empty">ما فيه قوالب تطابق بحثك. <button type="button" class="link-btn" id="tplClear">امسح البحث</button></div>'
+        : '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>');
       return;
     }
     $('tplGrid').innerHTML = list.map(function (t) {
@@ -1111,6 +1122,13 @@
       qsa('span', $('plansDots')).forEach(function (s, i) { s.classList.toggle('on', i === best); });
     }, { passive: true });
 
+    $('tplSearch').addEventListener('input', function (e) {
+      tplQuery = e.target.value;
+      if (templates) renderTemplates();
+    });
+    $('tplGrid').addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'tplClear') { tplQuery = ''; $('tplSearch').value = ''; renderTemplates(); }
+    });
     $('tplFilter').addEventListener('click', function (e) {
       var b = e.target.closest('[data-cat]'); if (!b) return;
       tplFilter = b.getAttribute('data-cat');
