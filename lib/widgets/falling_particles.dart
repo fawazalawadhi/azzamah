@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../models/particle_shapes.dart';
+import 'opening_gate_editor.dart' show svgPathToFlutter;
 import 'smart_image.dart';
 
 /// تأثير بصري بسيط: مجموعة إيموجي (وردة، قلب، نجمة...) أو صورة PNG مخصصة
@@ -11,6 +13,8 @@ class FallingParticles extends StatefulWidget {
   final String? imagePath; // صورة PNG مخصصة - لو محددة تُستخدم بدل الإيموجي
   final int count;
   final int durationSeconds; // "المؤقت": مدة دورة التساقط الكاملة (كل ما قلّت، صارت أسرع)
+  final Color accent;
+  final Color accent2;
 
   const FallingParticles({
     super.key,
@@ -18,6 +22,8 @@ class FallingParticles extends StatefulWidget {
     this.imagePath,
     this.count = 14,
     this.durationSeconds = 8,
+    this.accent = const Color(0xFF6B1F4F),
+    this.accent2 = const Color(0xFFCFA75A),
   });
 
   @override
@@ -28,6 +34,7 @@ class _FallingParticlesState extends State<FallingParticles> with TickerProvider
   late AnimationController _controller;
   final _random = Random();
   late List<_Particle> _particles;
+  List<String> get _ids => normalizeParticleIds(widget.emojis);
 
   @override
   void initState() {
@@ -38,7 +45,9 @@ class _FallingParticlesState extends State<FallingParticles> with TickerProvider
 
   _Particle _spawn() {
     return _Particle(
-      emoji: widget.emojis.isEmpty ? '' : widget.emojis[_random.nextInt(widget.emojis.length)],
+      emoji: _ids.isEmpty ? '' : _ids[_random.nextInt(_ids.length)],
+      mix: _random.nextInt(3),
+      spin: (_random.nextDouble() - .5) * 4,
       xFraction: _random.nextDouble(),
       startDelay: _random.nextDouble(),
       speedFactor: 0.6 + _random.nextDouble() * 0.8,
@@ -71,13 +80,18 @@ class _FallingParticlesState extends State<FallingParticles> with TickerProvider
     if (widget.imagePath != null && widget.imagePath!.isNotEmpty) {
       return SmartImage(path: widget.imagePath, width: p.size, height: p.size);
     }
-    return Text(p.emoji, style: TextStyle(fontSize: p.size));
+    final shape = particleShapeFor(p.emoji);
+    if (shape == null) return const SizedBox.shrink();
+    return CustomPaint(
+      size: Size.square(p.size),
+      painter: ParticlePainter(shape, accent: widget.accent, accent2: widget.accent2, mix: p.mix),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final hasImage = widget.imagePath != null && widget.imagePath!.isNotEmpty;
-    if (!hasImage && widget.emojis.isEmpty) return const SizedBox.shrink();
+    if (!hasImage && _ids.isEmpty) return const SizedBox.shrink();
 
     return IgnorePointer(
       child: AnimatedBuilder(
@@ -99,7 +113,10 @@ class _FallingParticlesState extends State<FallingParticles> with TickerProvider
                     top: y,
                     child: Opacity(
                       opacity: opacity.toDouble(),
-                      child: _particleVisual(p),
+                      child: Transform.rotate(
+                        angle: (particleShapeFor(p.emoji)?.spins ?? false) ? progress * p.spin * pi : sin(progress * 2 * pi) * .25,
+                        child: _particleVisual(p),
+                      ),
                     ),
                   );
                 }).toList(),
@@ -119,13 +136,56 @@ class _Particle {
   final double speedFactor;
   final double size;
   final double swayFactor;
+  final int mix;
+  final double spin;
 
   _Particle({
     required this.emoji,
+    required this.mix,
+    required this.spin,
     required this.xFraction,
     required this.startDelay,
     required this.speedFactor,
     required this.size,
     required this.swayFactor,
   });
+}
+
+
+/// يرسم شكل من [kParticleShapes] بألوان الدعوة (نفس رسم صفحة الضيف).
+class ParticlePainter extends CustomPainter {
+  final ParticleShape shape;
+  final Color accent;
+  final Color accent2;
+  final int mix;
+  ParticlePainter(this.shape, {required this.accent, required this.accent2, this.mix = 0});
+
+  Color _color(String role) {
+    switch (role) {
+      case 'accent':
+        return accent;
+      case 'accent2':
+        return accent2;
+      case 'gold':
+        return const Color(0xFFD4AF62);
+      case 'sage':
+        return const Color(0xFF8FA383);
+      case 'white':
+        return Colors.white;
+      default:
+        return [accent, const Color(0xFFD4AF62), accent2][mix % 3];
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final l in shape.layers) {
+      final paint = Paint()..color = _color(l.color).withValues(alpha: l.opacity);
+      canvas.drawPath(svgPathToFlutter(l.d, size), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ParticlePainter old) =>
+      old.shape != shape || old.accent != accent || old.accent2 != accent2 || old.mix != mix;
 }

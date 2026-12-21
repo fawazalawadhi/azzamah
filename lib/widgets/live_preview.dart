@@ -242,6 +242,8 @@ class _LivePreviewState extends State<LivePreview> with TickerProviderStateMixin
                           emojis: draft.fallingParticles,
                           imagePath: draft.fallingParticleImagePath,
                           durationSeconds: draft.fallingAnimationDurationSeconds,
+                          accent: Color(draft.primaryColorValue),
+                          accent2: Color(draft.accentDetailColorValue),
                         ),
                       ),
 

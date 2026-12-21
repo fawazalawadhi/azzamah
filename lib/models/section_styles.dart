@@ -81,6 +81,11 @@ class SectionStyles {
         SectionStyleOption('rail', 'قائمة بالوقت', 'الوقت جنب كل فقرة على خط واحد'),
         SectionStyleOption('cards', 'بطاقات تتقلب', 'بطاقة لكل فقرة يقلبها الضيف بإصبعه'),
         SectionStyleOption('agenda', 'مختصر', 'سطر قصير لكل فقرة'),
+        SectionStyleOption('rose', 'ورد', 'نقاط وردة على غصن متموّج بأوراق'),
+        SectionStyleOption('diamond', 'ماسة', 'نقاط ماسية بلمعة ذهبية على خط منقّط'),
+        SectionStyleOption('arch', 'قوس', 'نقاط على شكل قوس على خط متعرّج ناعم'),
+        SectionStyleOption('star', 'نجمة', 'ختم بثمان رؤوس على خط ذهبي مزدوج'),
+        SectionStyleOption('wave', 'موجة', 'نقاط دائرية تنبض على خط موجي'),
       ],
     ),
     SectionStyleGroup(

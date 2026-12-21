@@ -67,7 +67,8 @@ void main() {
       expect(h, contains('fab-container fab-bar'));
       final bar = h.substring(h.indexOf('fab-container fab-bar'));
       final rsvp = bar.indexOf('fb-rsvp'), wa = bar.indexOf('fb-whatsapp'), cam = bar.indexOf('fb-camera');
-      expect(rsvp > wa && rsvp < cam, isTrue, reason: 'الحضور بالنص، مو أول ولا آخر');
+      expect(rsvp >= 0 && rsvp < wa && rsvp < cam, isTrue, reason: 'تأكيد الحضور أول زر (العريض)');
+      expect(bar, contains('تأكيد الحضور'));
       expect(h, contains('__openCamera()'));
       expect(h, contains('id="fc-canvas"'));
     });

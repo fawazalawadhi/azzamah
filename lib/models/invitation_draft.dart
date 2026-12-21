@@ -42,6 +42,14 @@ class InvitationDraft {
   /// بس. الدعوات الجديدة تبدأ فيها، والقديمة (بدون المفتاح) بدونها.
   bool filterCamera;
 
+  /// غلاف بالصورة: الأسماء كبيرة فوق صورة الغلاف، وتحتها حتى 3 أسطر زجاجية
+  /// يكتبها العميل. كل سطر {text, icon} والأيقونة: place/time/heart/ring أو ''.
+  bool photoCover;
+  List<Map<String, String>> photoCoverLines;
+
+  /// حجم خط العنوان المكتوب (الأسماء على الغلاف/أول الدعوة).
+  double titleFontSize;
+
   // ============================================================
   // قسم A: الترحيب والأسماء (العنوان + الشعر + يتشرف + العائلات + الحضور)
   // ============================================================
@@ -194,6 +202,9 @@ class InvitationDraft {
     this.gateShape = 'heart',
     this.gateImagePath,
     this.filterCamera = true,
+    this.photoCover = false,
+    List<Map<String, String>>? photoCoverLines,
+    this.titleFontSize = 30,
     this.welcomeNoteText = '',
     this.welcomeNoteAlign = 'center',
     this.welcomeNoteFontSize = 16,
@@ -253,6 +264,7 @@ class InvitationDraft {
         slideshowImagePaths = slideshowImagePaths ?? [],
         galleryImagePaths = galleryImagePaths ?? [],
         fallingParticles = fallingParticles ?? [],
+        photoCoverLines = photoCoverLines ?? [],
         sections = sections ?? SectionConfig.defaults(),
         overlayElements = overlayElements ?? [],
         sectionBackgroundImage = sectionBackgroundImage ?? {},
@@ -293,6 +305,9 @@ class InvitationDraft {
     'gateShape': gateShape,
     'gateImagePath': gateImagePath,
     'filterCamera': filterCamera,
+    'photoCover': photoCover,
+    'photoCoverLines': photoCoverLines,
+    'titleFontSize': titleFontSize,
     'welcomeNoteText': welcomeNoteText,
     'welcomeNoteAlign': welcomeNoteAlign,
     'welcomeNoteFontSize': welcomeNoteFontSize,
@@ -363,6 +378,14 @@ class InvitationDraft {
     gateShape: kGateShapeIds.contains(json['gateShape']) ? json['gateShape'] as String : 'heart',
     gateImagePath: json['gateImagePath'] as String?,
     filterCamera: json['filterCamera'] as bool? ?? false,
+    photoCover: json['photoCover'] as bool? ?? false,
+    photoCoverLines: (json['photoCoverLines'] as List?)
+            ?.whereType<Map>()
+            .map((m) => {'text': '${m['text'] ?? ''}', 'icon': '${m['icon'] ?? ''}'})
+            .take(3)
+            .toList() ??
+        [],
+    titleFontSize: (json['titleFontSize'] as num?)?.toDouble() ?? 24,
     welcomeNoteText: json['welcomeNoteText'] as String? ?? '',
     welcomeNoteAlign: json['welcomeNoteAlign'] as String? ?? 'center',
     welcomeNoteFontSize: (json['welcomeNoteFontSize'] as num?)?.toDouble() ?? 16,

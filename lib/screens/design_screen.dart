@@ -45,10 +45,11 @@ import '../widgets/title_design_picker.dart';
 import '../widgets/guest_page_preview.dart';
 import '../widgets/overlay_elements_layer.dart';
 import '../widgets/video_surface.dart';
+import '../models/particle_shapes.dart';
+import '../widgets/falling_particles.dart' show ParticlePainter;
 import 'auth/login_screen.dart';
 import 'manual_payment_screen.dart';
 
-const _fallingPresetEmojis = ['🌹', '🌸', '❤️', '✨', '🎉', '❄️', '🕊️'];
 
 /// يفتح حوار القفل الموحّد لميزة غير متاحة بالباقة الحالية. يُستخدم كنقطة
 /// دخول واحدة لكل زر "مقفول" بشاشة التصميم (بدل ما يبقى الزر معطّل بصمت
@@ -1171,10 +1172,10 @@ class _ControlsPanel extends StatelessWidget {
                       const Icon(Icons.text_decrease_rounded, size: 18, color: AppColors.textMuted),
                       Expanded(
                         child: Slider(
-                          value: draft.titleDesignFontSize.clamp(50.0, 120.0),
-                          min: 50,
-                          max: 120,
-                          divisions: 40,
+                          value: draft.titleDesignFontSize.clamp(40.0, 180.0),
+                          min: 40,
+                          max: 180,
+                          divisions: 70,
                           label: draft.titleDesignFontSize.round().toString(),
                           onChanged: design.setTitleDesignFontSize,
                         ),
@@ -1192,18 +1193,48 @@ class _ControlsPanel extends StatelessWidget {
                 ],
               ),
             )
-          else
+          else ...[
             TextField(
               controller: titleController,
               decoration: const InputDecoration(labelText: 'الاسم / العنوان الرئيسي (يظهر على الغلاف)'),
               onChanged: design.setTitleText,
             ),
+            const SizedBox(height: 6),
+            _FontSizeSlider(size: draft.titleFontSize, min: 18, max: 96, onChanged: design.setTitleFontSize),
+          ],
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: () => showTitleDesignPicker(context, design),
             icon: const Icon(Icons.auto_awesome_outlined, size: 18),
             label: const Text('اختر تصميم للعنوان'),
           ),
+          const Divider(height: 28),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: draft.photoCover,
+            onChanged: design.setPhotoCover,
+            title: const Text('غلاف بالصورة'),
+            subtitle: const Text('الأسماء بخط كبير فوق صورة الغلاف، وتحتها حتى 3 أسطر زجاجية تكتبها أنت'),
+          ),
+          if (draft.photoCover) ...[
+            for (var i = 0; i < draft.photoCoverLines.length; i++)
+              _PhotoCoverLineEditor(
+                key: ValueKey('pcl-$i-${draft.photoCoverLines.length}'),
+                line: draft.photoCoverLines[i],
+                onText: (t) => design.updatePhotoCoverLine(i, text: t),
+                onIcon: (ic) => design.updatePhotoCoverLine(i, icon: ic),
+                onRemove: () => design.removePhotoCoverLine(i),
+              ),
+            if (draft.photoCoverLines.length < 3)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: design.addPhotoCoverLine,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text('إضافة سطر (${draft.photoCoverLines.length}/3)'),
+                ),
+              ),
+          ],
         ],
       ),
       SettingsCard(
@@ -1217,7 +1248,7 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'شعر / آية / عبارة (اختياري)'),
             onChanged: design.setWelcomeNoteText,
           ),
-          _FontSizeSlider(size: draft.welcomeNoteFontSize, min: 12, max: 30, onChanged: design.setWelcomeNoteFontSize),
+          _FontSizeSlider(size: draft.welcomeNoteFontSize, min: 12, max: 44, onChanged: design.setWelcomeNoteFontSize),
           const SizedBox(height: 8),
           _TextAlignPicker(
             value: draft.welcomeNoteAlign,
@@ -1239,13 +1270,13 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'نص "يتشرف" (اختياري - مثال: يتشرف عائلة فلان بدعوتكم)'),
             onChanged: design.setHostIntroText,
           ),
-          _FontSizeSlider(size: draft.hostIntroFontSize, min: 12, max: 26, onChanged: design.setHostIntroFontSize),
+          _FontSizeSlider(size: draft.hostIntroFontSize, min: 12, max: 40, onChanged: design.setHostIntroFontSize),
           const SizedBox(height: 16),
           TextField(controller: familyLine1Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الأول (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine1),
-          _FontSizeSlider(size: draft.hostFamilyLine1FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine1FontSize),
+          _FontSizeSlider(size: draft.hostFamilyLine1FontSize, min: 14, max: 56, onChanged: design.setHostFamilyLine1FontSize),
           const SizedBox(height: 16),
           TextField(controller: familyLine2Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الثاني (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine2),
-          _FontSizeSlider(size: draft.hostFamilyLine2FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine2FontSize),
+          _FontSizeSlider(size: draft.hostFamilyLine2FontSize, min: 14, max: 56, onChanged: design.setHostFamilyLine2FontSize),
           const SizedBox(height: 16),
           TextField(
             controller: attendanceNoteController,
@@ -1253,7 +1284,7 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'نص حضور الحفل (اختياري - مثال: يسعدنا حضوركم)'),
             onChanged: design.setAttendanceNoteText,
           ),
-          _FontSizeSlider(size: draft.attendanceNoteFontSize, min: 12, max: 24, onChanged: design.setAttendanceNoteFontSize),
+          _FontSizeSlider(size: draft.attendanceNoteFontSize, min: 12, max: 36, onChanged: design.setAttendanceNoteFontSize),
         ],
       ),
       SettingsCard(
@@ -1268,7 +1299,7 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'اسم العروس والعريس / صاحب المناسبة'),
             onChanged: design.setClosingNamesText,
           ),
-          _FontSizeSlider(size: draft.closingNamesFontSize, min: 16, max: 38, onChanged: design.setClosingNamesFontSize),
+          _FontSizeSlider(size: draft.closingNamesFontSize, min: 16, max: 84, onChanged: design.setClosingNamesFontSize),
           const SizedBox(height: 16),
           TextField(
             controller: extraNoteController,
@@ -1276,7 +1307,7 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'نص إضافي (اختياري)'),
             onChanged: design.setExtraNoteText,
           ),
-          _FontSizeSlider(size: draft.extraNoteFontSize, min: 12, max: 26, onChanged: design.setExtraNoteFontSize),
+          _FontSizeSlider(size: draft.extraNoteFontSize, min: 12, max: 40, onChanged: design.setExtraNoteFontSize),
         ],
       ),
       SettingsCard(
@@ -1464,16 +1495,25 @@ class _ControlsPanel extends StatelessWidget {
           if (draft.fallingAnimationEnabled) ...[
             Wrap(
               spacing: 8,
-              children: _fallingPresetEmojis.map((e) {
-                final selected = draft.fallingParticles.contains(e);
-                return FilterChip(label: Text(e, style: const TextStyle(fontSize: 18)), selected: selected, onSelected: (_) => design.toggleFallingParticle(e));
+              runSpacing: 8,
+              children: kParticleShapes.map((shape) {
+                final selected = normalizeParticleIds(draft.fallingParticles).contains(shape.id);
+                return FilterChip(
+                  avatar: CustomPaint(
+                    size: const Size.square(20),
+                    painter: ParticlePainter(shape, accent: Color(draft.primaryColorValue), accent2: Color(draft.accentDetailColorValue), mix: 1),
+                  ),
+                  label: Text(shape.label),
+                  selected: selected,
+                  onSelected: (_) => design.toggleFallingParticle(shape.id),
+                );
               }).toList(),
             ),
             const SizedBox(height: 10),
             Text(
               draft.fallingParticleImagePath == null
-                  ? 'أو ارفع صورة PNG مخصصة (تُستخدم بدل الإيموجي تلقائياً)'
-                  : 'يتم استخدام الصورة المرفوعة حالياً بدل الإيموجي',
+                  ? 'أو ارفع صورة PNG مخصصة (تُستخدم بدل الأشكال تلقائياً)'
+                  : 'يتم استخدام الصورة المرفوعة حالياً بدل الأشكال',
               style: TextStyle(fontSize: 12, color: AppColors.textSoft),
             ),
             const SizedBox(height: 8),
@@ -1488,7 +1528,7 @@ class _ControlsPanel extends StatelessWidget {
                 ),
                 if (draft.fallingParticleImagePath != null)
                   IconButton(
-                    tooltip: 'إزالة الصورة المخصصة (رجوع للإيموجي)',
+                    tooltip: 'إزالة الصورة المخصصة (رجوع للأشكال)',
                     icon: const Icon(Icons.close, color: AppColors.danger),
                     onPressed: design.clearFallingParticleImage,
                   ),
@@ -3066,7 +3106,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           ),
           const SizedBox(height: 8),
           Text('حجم الخط: ${el.fontSize.toStringAsFixed(0)}'),
-          Slider(value: el.fontSize.clamp(10.0, 60.0), min: 10, max: 60, onChanged: (v) => _update((e) => e.fontSize = v)),
+          Slider(value: el.fontSize.clamp(10.0, 140.0), min: 10, max: 140, onChanged: (v) => _update((e) => e.fontSize = v)),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
@@ -3122,7 +3162,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           ),
           const SizedBox(height: 8),
           Text('حجم الخط: ${el.fontSize.toStringAsFixed(0)}'),
-          Slider(value: el.fontSize.clamp(20.0, 100.0), min: 20, max: 100, onChanged: (v) => _update((e) => e.fontSize = v)),
+          Slider(value: el.fontSize.clamp(20.0, 200.0), min: 20, max: 200, onChanged: (v) => _update((e) => e.fontSize = v)),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -4051,5 +4091,73 @@ class _EagerScaleGestureRecognizer extends ScaleGestureRecognizer {
   void addAllowedPointer(PointerDownEvent event) {
     super.addAllowedPointer(event);
     resolve(GestureDisposition.accepted);
+  }
+}
+
+
+/// سطر من أسطر الغلاف بالصورة: نص حر وأيقونة صغيرة اختيارية.
+class _PhotoCoverLineEditor extends StatefulWidget {
+  final Map<String, String> line;
+  final ValueChanged<String> onText;
+  final ValueChanged<String> onIcon;
+  final VoidCallback onRemove;
+  const _PhotoCoverLineEditor({super.key, required this.line, required this.onText, required this.onIcon, required this.onRemove});
+
+  @override
+  State<_PhotoCoverLineEditor> createState() => _PhotoCoverLineEditorState();
+}
+
+class _PhotoCoverLineEditorState extends State<_PhotoCoverLineEditor> {
+  late final TextEditingController _c = TextEditingController(text: widget.line['text'] ?? '');
+
+  static const _icons = <String, IconData>{
+    '': Icons.block,
+    'place': Icons.place_outlined,
+    'time': Icons.schedule,
+    'heart': Icons.favorite_border,
+    'ring': Icons.diamond_outlined,
+  };
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.line['icon'] ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _c,
+                  maxLength: 60,
+                  decoration: const InputDecoration(labelText: 'نص السطر', counterText: ''),
+                  onChanged: widget.onText,
+                ),
+              ),
+              IconButton(tooltip: 'حذف السطر', icon: const Icon(Icons.close, color: AppColors.danger), onPressed: widget.onRemove),
+            ],
+          ),
+          Wrap(
+            spacing: 6,
+            children: _icons.entries
+                .map((e) => ChoiceChip(
+                      label: Icon(e.value, size: 18),
+                      tooltip: e.key.isEmpty ? 'بدون أيقونة' : null,
+                      selected: current == e.key,
+                      onSelected: (_) => widget.onIcon(e.key),
+                    ))
+                .toList(),
+          ),
+        ],
+      ),
+    );
   }
 }

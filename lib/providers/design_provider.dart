@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models/event_category.dart';
 import '../models/gallery_layout.dart';
 import '../models/invitation_draft.dart';
+import '../models/particle_shapes.dart';
 import '../models/invitation_section.dart';
 import '../models/overlay_element.dart';
 import '../models/plan_limits.dart';
@@ -315,7 +316,7 @@ class DesignProvider extends ChangeNotifier {
   /// يتحكم بحجم خط تصميم العنوان الزخرفي (بعض تصاميم معرض "اختر تصميم
   /// للعنوان" تطلع أصغر من غيرها بنفس الحجم الافتراضي).
   void setTitleDesignFontSize(double size) {
-    _draft.titleDesignFontSize = size.clamp(16, 120);
+    _draft.titleDesignFontSize = size.clamp(16, 180);
     notifyListeners();
   }
 
@@ -346,7 +347,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setExtraNoteFontSize(double size) {
-    _draft.extraNoteFontSize = size.clamp(12, 26);
+    _draft.extraNoteFontSize = size.clamp(12, 40);
     notifyListeners();
   }
 
@@ -355,8 +356,46 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setTitleFontSize(double size) {
+    _draft.titleFontSize = size.clamp(18, 96);
+    notifyListeners();
+  }
+
+  void setPhotoCover(bool v) {
+    _draft.photoCover = v;
+    // أول مرة: السطر الأول اسم القاعة من بيانات الدعوة، يعدّله أو يحذفه.
+    final venue = (_draft.locationText ?? '').trim();
+    if (v && _draft.photoCoverLines.isEmpty && venue.isNotEmpty) {
+      _draft.photoCoverLines = [
+        {'text': venue, 'icon': 'place'}
+      ];
+    }
+    notifyListeners();
+  }
+
+  void addPhotoCoverLine() {
+    if (_draft.photoCoverLines.length >= 3) return;
+    _draft.photoCoverLines = [..._draft.photoCoverLines, {'text': '', 'icon': ''}];
+    notifyListeners();
+  }
+
+  void updatePhotoCoverLine(int i, {String? text, String? icon}) {
+    if (i < 0 || i >= _draft.photoCoverLines.length) return;
+    final l = Map<String, String>.from(_draft.photoCoverLines[i]);
+    if (text != null) l['text'] = text;
+    if (icon != null) l['icon'] = icon;
+    _draft.photoCoverLines = [..._draft.photoCoverLines]..[i] = l;
+    notifyListeners();
+  }
+
+  void removePhotoCoverLine(int i) {
+    if (i < 0 || i >= _draft.photoCoverLines.length) return;
+    _draft.photoCoverLines = [..._draft.photoCoverLines]..removeAt(i);
+    notifyListeners();
+  }
+
   void setClosingNamesFontSize(double size) {
-    _draft.closingNamesFontSize = size.clamp(16, 38);
+    _draft.closingNamesFontSize = size.clamp(16, 84);
     notifyListeners();
   }
 
@@ -366,7 +405,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setHostIntroFontSize(double size) {
-    _draft.hostIntroFontSize = size.clamp(12, 26);
+    _draft.hostIntroFontSize = size.clamp(12, 40);
     notifyListeners();
   }
 
@@ -376,7 +415,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setAttendanceNoteFontSize(double size) {
-    _draft.attendanceNoteFontSize = size.clamp(12, 24);
+    _draft.attendanceNoteFontSize = size.clamp(12, 36);
     notifyListeners();
   }
 
@@ -404,7 +443,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setWelcomeNoteFontSize(double size) {
-    _draft.welcomeNoteFontSize = size.clamp(12, 30);
+    _draft.welcomeNoteFontSize = size.clamp(12, 44);
     notifyListeners();
   }
 
@@ -442,7 +481,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setHostFamilyLine1FontSize(double size) {
-    _draft.hostFamilyLine1FontSize = size.clamp(14, 32);
+    _draft.hostFamilyLine1FontSize = size.clamp(14, 56);
     notifyListeners();
   }
 
@@ -452,7 +491,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setHostFamilyLine2FontSize(double size) {
-    _draft.hostFamilyLine2FontSize = size.clamp(14, 32);
+    _draft.hostFamilyLine2FontSize = size.clamp(14, 56);
     notifyListeners();
   }
 
@@ -614,12 +653,16 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleFallingParticle(String emoji) {
-    if (_draft.fallingParticles.contains(emoji)) {
-      _draft.fallingParticles.remove(emoji);
+  /// يختار شكل تساقط أو يشيله. الإيموجي القديمة بالدعوة تتحوّل لمعرّفات
+  /// الأشكال الجديدة أول ما يعدّل عليها.
+  void toggleFallingParticle(String id) {
+    final ids = normalizeParticleIds(_draft.fallingParticles);
+    if (ids.contains(id)) {
+      ids.remove(id);
     } else {
-      _draft.fallingParticles.add(emoji);
+      ids.add(id);
     }
+    _draft.fallingParticles = ids;
     notifyListeners();
   }
 
