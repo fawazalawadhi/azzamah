@@ -14,7 +14,7 @@ void main() {
 
   test('every plan price shows both currencies', () {
     expect(kPlanCatalog.map((p) => p.dualPriceText).toList(), [
-      '3,000 ريال يمني قديم · 25 ريال سعودي',
+      '3,500 ريال يمني قديم · 25 ريال سعودي',
       '8,000 ريال يمني قديم · 60 ريال سعودي',
       '15,000 ريال يمني قديم · 110 ريال سعودي',
     ]);

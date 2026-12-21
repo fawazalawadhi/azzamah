@@ -34,6 +34,15 @@ class FontCatalog {
     'Aref Ruqaa',
     'Mada',
     'Jomhuria',
+    // خطوط أضيفت لنصوص أنعم وأسماء أفخم
+    'Aref Ruqaa Ink',
+    'Gulzar',
+    'Reem Kufi Fun',
+    'Alexandria',
+    'Readex Pro',
+    'Noto Naskh Arabic',
+    'Marhey',
+    'Mirza',
   ];
 
   /// خطوط محلية رفعها المستخدم بنفسه (غير متوفرة على Google Fonts إطلاقاً)

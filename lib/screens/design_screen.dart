@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -44,10 +45,12 @@ import '../widgets/title_design_picker.dart';
 import '../widgets/guest_page_preview.dart';
 import '../widgets/overlay_elements_layer.dart';
 import '../widgets/video_surface.dart';
+import '../models/particle_shapes.dart';
+import '../widgets/falling_particles.dart' show ParticlePainter;
+import '../models/template_model.dart';
+import 'template_gallery_screen.dart' show normalizeArabicSearch;
 import 'auth/login_screen.dart';
 import 'manual_payment_screen.dart';
-
-const _fallingPresetEmojis = ['🌹', '🌸', '❤️', '✨', '🎉', '❄️', '🕊️'];
 
 /// يفتح حوار القفل الموحّد لميزة غير متاحة بالباقة الحالية. يُستخدم كنقطة
 /// دخول واحدة لكل زر "مقفول" بشاشة التصميم (بدل ما يبقى الزر معطّل بصمت
@@ -186,7 +189,7 @@ class _DesignScreenState extends State<DesignScreen> {
     try {
       final bytes = await file.readAsBytes();
       // نتأكد من نوع الملف وحجمه الآن بدل ما نكتشف المشكلة لحظة النشر.
-      final problem = StorageService.checkFile(bucket: bucket, fileName: file.name, sizeBytes: bytes.length);
+      final problem = StorageService.checkFile(bucket: bucket, fileName: file.name, sizeBytes: bytes.length, bytes: bytes);
       if (problem != null) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
         return null;
@@ -271,7 +274,7 @@ class _DesignScreenState extends State<DesignScreen> {
   }
 
   Future<void> _addImageOverlay(DesignProvider design) async {
-    if (design.draft.overlayElements.isNotEmpty) return; // فيه عنصر متحرك مضاف مسبقاً
+    if (!design.canAddImageOverlay) return; // فيه صورة أو أحرف مضافة مسبقاً
     final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 90);
     if (file == null) return;
     final url = await _registerLocalFile(file, bucket: 'covers');
@@ -377,9 +380,7 @@ class _DesignScreenState extends State<DesignScreen> {
                   // "الأساسية"/"بلس"/"برو"، مو "قياسية"/"احترافية"). عميل
                   // بباقة "بلس" كان يشوف قوالب مقفلة عليه رغم دفعه فعلاً
                   // (راجع planTierRank بtemplate_model.dart).
-                  items: kPaidPlanTiers
-                      .map((tier) => DropdownMenuItem(value: tier, child: Text('${planTierLabel(tier)} فأعلى')))
-                      .toList(),
+                  items: kPaidPlanTiers.map((tier) => DropdownMenuItem(value: tier, child: Text('${planTierLabel(tier)} فأعلى'))).toList(),
                   onChanged: (v) => setState(() => requiredPlan = v ?? 'standard'),
                 ),
               ],
@@ -719,8 +720,7 @@ class _DesignScreenState extends State<DesignScreen> {
                       runSpacing: 6,
                       children: [
                         _PublishedLinkBanner(slug: design.draft.slug!),
-                        if ((design.referenceCode ?? '').isNotEmpty && !isPartnerAccount(context))
-                          _ReferenceCodeBanner(referenceCode: design.referenceCode!),
+                        if ((design.referenceCode ?? '').isNotEmpty && !isPartnerAccount(context)) _ReferenceCodeBanner(referenceCode: design.referenceCode!),
                       ],
                     ),
                   ),
@@ -1170,10 +1170,10 @@ class _ControlsPanel extends StatelessWidget {
                       const Icon(Icons.text_decrease_rounded, size: 18, color: AppColors.textMuted),
                       Expanded(
                         child: Slider(
-                          value: draft.titleDesignFontSize.clamp(50.0, 120.0),
-                          min: 50,
-                          max: 120,
-                          divisions: 40,
+                          value: draft.titleDesignFontSize.clamp(40.0, 180.0),
+                          min: 40,
+                          max: 180,
+                          divisions: 70,
                           label: draft.titleDesignFontSize.round().toString(),
                           onChanged: design.setTitleDesignFontSize,
                         ),
@@ -1191,18 +1191,48 @@ class _ControlsPanel extends StatelessWidget {
                 ],
               ),
             )
-          else
+          else ...[
             TextField(
               controller: titleController,
               decoration: const InputDecoration(labelText: 'الاسم / العنوان الرئيسي (يظهر على الغلاف)'),
               onChanged: design.setTitleText,
             ),
+            const SizedBox(height: 6),
+            _FontSizeSlider(size: draft.titleFontSize, min: 18, max: 96, onChanged: design.setTitleFontSize),
+          ],
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: () => showTitleDesignPicker(context, design),
             icon: const Icon(Icons.auto_awesome_outlined, size: 18),
             label: const Text('اختر تصميم للعنوان'),
           ),
+          const Divider(height: 28),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: draft.photoCover,
+            onChanged: design.setPhotoCover,
+            title: const Text('غلاف بالصورة'),
+            subtitle: const Text('الأسماء بخط كبير فوق صورة الغلاف، وتحتها حتى 3 أسطر زجاجية تكتبها أنت'),
+          ),
+          if (draft.photoCover) ...[
+            for (var i = 0; i < draft.photoCoverLines.length; i++)
+              _PhotoCoverLineEditor(
+                key: ValueKey('pcl-$i-${draft.photoCoverLines.length}'),
+                line: draft.photoCoverLines[i],
+                onText: (t) => design.updatePhotoCoverLine(i, text: t),
+                onIcon: (ic) => design.updatePhotoCoverLine(i, icon: ic),
+                onRemove: () => design.removePhotoCoverLine(i),
+              ),
+            if (draft.photoCoverLines.length < 3)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: design.addPhotoCoverLine,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text('إضافة سطر (${draft.photoCoverLines.length}/3)'),
+                ),
+              ),
+          ],
         ],
       ),
       SettingsCard(
@@ -1216,7 +1246,7 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'شعر / آية / عبارة (اختياري)'),
             onChanged: design.setWelcomeNoteText,
           ),
-          _FontSizeSlider(size: draft.welcomeNoteFontSize, min: 12, max: 30, onChanged: design.setWelcomeNoteFontSize),
+          _FontSizeSlider(size: draft.welcomeNoteFontSize, min: 12, max: 44, onChanged: design.setWelcomeNoteFontSize),
           const SizedBox(height: 8),
           _TextAlignPicker(
             value: draft.welcomeNoteAlign,
@@ -1238,13 +1268,19 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'نص "يتشرف" (اختياري - مثال: يتشرف عائلة فلان بدعوتكم)'),
             onChanged: design.setHostIntroText,
           ),
-          _FontSizeSlider(size: draft.hostIntroFontSize, min: 12, max: 26, onChanged: design.setHostIntroFontSize),
+          _FontSizeSlider(size: draft.hostIntroFontSize, min: 12, max: 40, onChanged: design.setHostIntroFontSize),
           const SizedBox(height: 16),
-          TextField(controller: familyLine1Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الأول (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine1),
-          _FontSizeSlider(size: draft.hostFamilyLine1FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine1FontSize),
+          TextField(
+              controller: familyLine1Controller,
+              decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الأول (مثال: عائلة فلان)'),
+              onChanged: design.setHostFamilyLine1),
+          _FontSizeSlider(size: draft.hostFamilyLine1FontSize, min: 14, max: 56, onChanged: design.setHostFamilyLine1FontSize),
           const SizedBox(height: 16),
-          TextField(controller: familyLine2Controller, decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الثاني (مثال: عائلة فلان)'), onChanged: design.setHostFamilyLine2),
-          _FontSizeSlider(size: draft.hostFamilyLine2FontSize, min: 14, max: 32, onChanged: design.setHostFamilyLine2FontSize),
+          TextField(
+              controller: familyLine2Controller,
+              decoration: const InputDecoration(labelText: 'اسم الأهل - السطر الثاني (مثال: عائلة فلان)'),
+              onChanged: design.setHostFamilyLine2),
+          _FontSizeSlider(size: draft.hostFamilyLine2FontSize, min: 14, max: 56, onChanged: design.setHostFamilyLine2FontSize),
           const SizedBox(height: 16),
           TextField(
             controller: attendanceNoteController,
@@ -1252,7 +1288,7 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'نص حضور الحفل (اختياري - مثال: يسعدنا حضوركم)'),
             onChanged: design.setAttendanceNoteText,
           ),
-          _FontSizeSlider(size: draft.attendanceNoteFontSize, min: 12, max: 24, onChanged: design.setAttendanceNoteFontSize),
+          _FontSizeSlider(size: draft.attendanceNoteFontSize, min: 12, max: 36, onChanged: design.setAttendanceNoteFontSize),
         ],
       ),
       SettingsCard(
@@ -1267,7 +1303,7 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'اسم العروس والعريس / صاحب المناسبة'),
             onChanged: design.setClosingNamesText,
           ),
-          _FontSizeSlider(size: draft.closingNamesFontSize, min: 16, max: 38, onChanged: design.setClosingNamesFontSize),
+          _FontSizeSlider(size: draft.closingNamesFontSize, min: 16, max: 84, onChanged: design.setClosingNamesFontSize),
           const SizedBox(height: 16),
           TextField(
             controller: extraNoteController,
@@ -1275,7 +1311,7 @@ class _ControlsPanel extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'نص إضافي (اختياري)'),
             onChanged: design.setExtraNoteText,
           ),
-          _FontSizeSlider(size: draft.extraNoteFontSize, min: 12, max: 26, onChanged: design.setExtraNoteFontSize),
+          _FontSizeSlider(size: draft.extraNoteFontSize, min: 12, max: 40, onChanged: design.setExtraNoteFontSize),
         ],
       ),
       SettingsCard(
@@ -1292,7 +1328,8 @@ class _ControlsPanel extends StatelessWidget {
           const SizedBox(height: 16),
           TextField(controller: locationController, decoration: const InputDecoration(labelText: 'اسم الموقع / القاعة'), onChanged: design.setLocationText),
           const SizedBox(height: 16),
-          TextField(controller: mapUrlController, decoration: const InputDecoration(labelText: 'رابط خرائط جوجل (اختياري)'), onChanged: design.setLocationMapUrl),
+          TextField(
+              controller: mapUrlController, decoration: const InputDecoration(labelText: 'رابط خرائط جوجل (اختياري)'), onChanged: design.setLocationMapUrl),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: onPickDateTime,
@@ -1357,47 +1394,27 @@ class _ControlsPanel extends StatelessWidget {
         ],
       ),
       _SectionStylesCard(design: design, draft: draft),
+      if (design.isAdmin)
+        SettingsCard(
+          icon: Icons.bolt_rounded,
+          title: 'أدوات الأدمن',
+          subtitle: 'تظهر لك بس',
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => _copyStyleFromTemplate(context, design),
+              icon: const Icon(Icons.style_outlined),
+              label: const Text('انسخ الألوان والخطوط والأشكال من قالب'),
+            ),
+            const SizedBox(height: 6),
+            Text('ينسخ الشكل بس، والنصوص والصور والموعد تبقى مثل ما هي.', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
+          ],
+        ),
       SettingsCard(
         icon: Icons.color_lens_outlined,
         title: 'الألوان',
-        subtitle: 'اضغط أي لون لتغييره',
+        subtitle: 'أربع ألوان، كل لون له شغلة وحدة',
         children: [
-          Wrap(
-            spacing: 14,
-            runSpacing: 10,
-            children: [
-              _LabeledColorDot(
-                label: 'أساسي',
-                color: Color(draft.primaryColorValue),
-                onTap: () => _pickColor(context, 'اللون الأساسي', Color(draft.primaryColorValue), design.setPrimaryColor),
-              ),
-              _LabeledColorDot(
-                label: 'ثانوي',
-                color: Color(draft.secondaryColorValue),
-                onTap: () => _pickColor(context, 'اللون الثانوي', Color(draft.secondaryColorValue), design.setSecondaryColor),
-              ),
-              _LabeledColorDot(
-                label: 'خلفية',
-                color: Color(draft.backgroundColorValue),
-                onTap: () => _pickColor(context, 'لون الخلفية', Color(draft.backgroundColorValue), design.setBackgroundColor),
-              ),
-              _LabeledColorDot(
-                label: 'النص',
-                color: Color(draft.textColorValue),
-                onTap: () => _pickColor(context, 'لون النص', Color(draft.textColorValue), design.setTextColor),
-              ),
-              _LabeledColorDot(
-                label: 'النص الصغير',
-                color: Color(draft.mutedTextColorValue),
-                onTap: () => _pickColor(context, 'لون النص الصغير', Color(draft.mutedTextColorValue), design.setMutedTextColor),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '"النص" يتحكم بالفقرات والوصف وقيم التفاصيل. "النص الصغير" يتحكم بالتسميات الصغيرة (زي تسميات العد التنازلي وعدد الحضور). وتقدر تكتب كود Hex أو تغيّر الشفافية من نافذة اللون.',
-            style: TextStyle(fontSize: 12, color: AppColors.textSoft),
-          ),
+          ColorsCardBody(design: design, draft: draft),
         ],
       ),
       SettingsCard(
@@ -1411,10 +1428,9 @@ class _ControlsPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: design.planLimits.allowPdf
-                      ? onPickBackgroundImage
-                      : () => _showPlanLockDialog(context, design, body: 'صورة الخلفية المخصصة غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
-                  icon: Icon(design.planLimits.allowPdf ? Icons.wallpaper_outlined : Icons.lock_outline),
+                  // صورة الخلفية العامة متاحة لكل الباقات (البسيطة كمان).
+                  onPressed: onPickBackgroundImage,
+                  icon: const Icon(Icons.wallpaper_outlined),
                   label: Text(draft.backgroundImagePath == null ? 'صورة خلفية عامة للدعوة' : 'تغيير صورة الخلفية'),
                 ),
               ),
@@ -1426,10 +1442,6 @@ class _ControlsPanel extends StatelessWidget {
                 ),
             ],
           ),
-          if (!design.planLimits.allowPdf) ...[
-            const SizedBox(height: 6),
-            const Text('غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep)),
-          ],
         ],
       ),
       SettingsCard(
@@ -1468,16 +1480,25 @@ class _ControlsPanel extends StatelessWidget {
           if (draft.fallingAnimationEnabled) ...[
             Wrap(
               spacing: 8,
-              children: _fallingPresetEmojis.map((e) {
-                final selected = draft.fallingParticles.contains(e);
-                return FilterChip(label: Text(e, style: const TextStyle(fontSize: 18)), selected: selected, onSelected: (_) => design.toggleFallingParticle(e));
+              runSpacing: 8,
+              children: kParticleShapes.map((shape) {
+                final selected = normalizeParticleIds(draft.fallingParticles).contains(shape.id);
+                return FilterChip(
+                  avatar: CustomPaint(
+                    size: const Size.square(20),
+                    painter: ParticlePainter(shape, accent: Color(draft.primaryColorValue), accent2: Color(draft.accentDetailColorValue), mix: 1),
+                  ),
+                  label: Text(shape.label),
+                  selected: selected,
+                  onSelected: (_) => design.toggleFallingParticle(shape.id),
+                );
               }).toList(),
             ),
             const SizedBox(height: 10),
             Text(
               draft.fallingParticleImagePath == null
-                  ? 'أو ارفع صورة PNG مخصصة (تُستخدم بدل الإيموجي تلقائياً)'
-                  : 'يتم استخدام الصورة المرفوعة حالياً بدل الإيموجي',
+                  ? 'أو ارفع صورة PNG مخصصة (تُستخدم بدل الأشكال تلقائياً)'
+                  : 'يتم استخدام الصورة المرفوعة حالياً بدل الأشكال',
               style: TextStyle(fontSize: 12, color: AppColors.textSoft),
             ),
             const SizedBox(height: 8),
@@ -1492,7 +1513,7 @@ class _ControlsPanel extends StatelessWidget {
                 ),
                 if (draft.fallingParticleImagePath != null)
                   IconButton(
-                    tooltip: 'إزالة الصورة المخصصة (رجوع للإيموجي)',
+                    tooltip: 'إزالة الصورة المخصصة (رجوع للأشكال)',
                     icon: const Icon(Icons.close, color: AppColors.danger),
                     onPressed: design.clearFallingParticleImage,
                   ),
@@ -1531,8 +1552,7 @@ class _ControlsPanel extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: design.planLimits.allowVideo
                       ? onPickVideo
-                      : () => _showPlanLockDialog(context, design,
-                          body: 'فيديو الدعوة متاح من باقة الزفاف وفوق. باقة البسيطة تعرض صورة الغلاف بحركة الكشف.'),
+                      : () => _showPlanLockDialog(context, design, body: 'فيديو الدعوة متاح من باقة الزفاف وفوق. باقة البسيطة تعرض صورة الغلاف بحركة الكشف.'),
                   icon: Icon(design.planLimits.allowVideo ? Icons.videocam_outlined : Icons.lock_outline),
                   label: const Text('فيديو الدعوة'),
                 ),
@@ -1606,7 +1626,7 @@ class _ControlsPanel extends StatelessWidget {
       SettingsCard(
         icon: Icons.photo_library_outlined,
         title: 'الصور',
-        subtitle: 'معرض حتى ٤ صور، وصور تتقلب حتى ٨',
+        subtitle: 'معرض حتى ٤ صور، وصور تتقلب حتى ٤',
         children: [
           _GalleryEditor(onPickImage: onPickGalleryImage),
           const Divider(height: 32),
@@ -1689,10 +1709,34 @@ class _ControlsPanel extends StatelessWidget {
             // مطفي بالشكل لو الباقة ما تسمح، حتى لو القالب جاي مفعّله: صفحة
             // الضيف ما تعرضه أصلاً بهالحالة.
             value: draft.showPdfButton && design.planLimits.allowPdf,
-            onChanged: design.planLimits.allowPdf ? design.setShowPdfButton : (_) => _showPlanLockDialog(context, design, body: 'تحميل/طباعة PDF غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
+            onChanged: design.planLimits.allowPdf
+                ? design.setShowPdfButton
+                : (_) => _showPlanLockDialog(context, design, body: 'تحميل/طباعة PDF غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
             title: const Text('إظهار زر "PDF" بشريط الأزرار تحت الدعوة'),
             subtitle: Text(
               design.planLimits.allowPdf ? 'الضيف يحفظ الدعوة PDF من متصفح جواله (Chrome أو Safari)' : 'غير متاح بباقتك الحالية - اضغط لمعرفة التفاصيل',
+              style: TextStyle(fontSize: 12, color: design.planLimits.allowPdf ? null : AppColors.pinkDeep),
+            ),
+          ),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.photo_camera_outlined,
+        title: 'كاميرا الفلتر',
+        subtitle: 'الضيف يتصوّر بإطار الدعوة',
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            // نفس شرط صفحة الضيف: الباقات الكبيرة بس (allowPdf).
+            value: draft.filterCamera && design.planLimits.allowPdf,
+            onChanged: design.planLimits.allowPdf
+                ? design.setFilterCamera
+                : (_) => _showPlanLockDialog(context, design, body: 'كاميرا الفلتر متاحة من باقة الزفاف وفوق.'),
+            title: const Text('إظهار زر «صورة» بأزرار الدعوة'),
+            subtitle: Text(
+              design.planLimits.allowPdf
+                  ? 'الضيف يصوّر نفسه وفوق الصورة إطار بأسماء المناسبة والتاريخ والمكان. الصورة تنحفظ بجواله بس، وما تنرفع لأي مكان.'
+                  : 'متاحة من باقة الزفاف وفوق',
               style: TextStyle(fontSize: 12, color: design.planLimits.allowPdf ? null : AppColors.pinkDeep),
             ),
           ),
@@ -1759,9 +1803,10 @@ class _ControlsPanel extends StatelessWidget {
     ];
   }
 
-  void _pickColor(BuildContext context, String label, Color currentColor, void Function(Color) onSelected) {
-    showDialog(context: context, builder: (ctx) => _FullColorPickerDialog(label: label, initialColor: currentColor, onSelected: onSelected));
-  }
+}
+
+void _pickColor(BuildContext context, String label, Color currentColor, void Function(Color) onSelected) {
+  showDialog(context: context, builder: (ctx) => _FullColorPickerDialog(label: label, initialColor: currentColor, onSelected: onSelected));
 }
 
 /// سطر توضيحي صغير بأيقونة معلومات، بخلفية توتي فاتحة.
@@ -1852,9 +1897,7 @@ class _SectionStylesCard extends StatelessWidget {
           children: [
             for (final o in group.options)
               ChoiceChip(
-                avatar: !allow && o.id != group.defaultId
-                    ? const Icon(Icons.lock_outline, size: 15, color: AppColors.textMuted)
-                    : null,
+                avatar: !allow && o.id != group.defaultId ? const Icon(Icons.lock_outline, size: 15, color: AppColors.textMuted) : null,
                 label: Text(o.label),
                 selected: o.id == selected,
                 onSelected: (_) {
@@ -1883,7 +1926,6 @@ class _SectionStylesCard extends StatelessWidget {
     );
   }
 }
-
 
 class _InfoLine extends StatelessWidget {
   final String text;
@@ -2087,7 +2129,9 @@ class _RulesEditorState extends State<_RulesEditor> {
             const SizedBox(width: 8),
             IconButton.filled(
               tooltip: atCap ? 'قم بترقية باقتك لإضافة المزيد' : 'إضافة الشرط',
-              onPressed: atCap ? () => _showPlanLockDialog(context, widget.design, body: 'وصلت لحد قواعد الحفل ($max) بباقتك الحالية. قم بترقية باقتك لإضافة المزيد.') : _submit,
+              onPressed: atCap
+                  ? () => _showPlanLockDialog(context, widget.design, body: 'وصلت لحد قواعد الحفل ($max) بباقتك الحالية. قم بترقية باقتك لإضافة المزيد.')
+                  : _submit,
               icon: Icon(atCap ? Icons.lock_outline : Icons.add),
             ),
           ],
@@ -2184,11 +2228,9 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
     super.dispose();
   }
 
-  TextEditingController _timeCtrl(ProgramItem item) =>
-      _timeControllers.putIfAbsent(item.id, () => TextEditingController(text: item.time));
+  TextEditingController _timeCtrl(ProgramItem item) => _timeControllers.putIfAbsent(item.id, () => TextEditingController(text: item.time));
 
-  TextEditingController _labelCtrl(ProgramItem item) =>
-      _labelControllers.putIfAbsent(item.id, () => TextEditingController(text: item.label));
+  TextEditingController _labelCtrl(ProgramItem item) => _labelControllers.putIfAbsent(item.id, () => TextEditingController(text: item.label));
 
   void _submit() {
     final time = _newTimeController.text.trim();
@@ -2302,11 +2344,11 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
                 onTap: atCap
                     ? null
                     : () async {
-                  final initial = _parseProgramTime(_newTimeController.text) ?? TimeOfDay.now();
-                  final picked = await showTimePicker(context: context, initialTime: initial);
-                  if (picked == null) return;
-                  _newTimeController.text = _formatProgramTime(picked);
-                },
+                        final initial = _parseProgramTime(_newTimeController.text) ?? TimeOfDay.now();
+                        final picked = await showTimePicker(context: context, initialTime: initial);
+                        if (picked == null) return;
+                        _newTimeController.text = _formatProgramTime(picked);
+                      },
               ),
             ),
             const SizedBox(width: 8),
@@ -2314,7 +2356,8 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
               child: TextField(
                 controller: _newLabelController,
                 enabled: !atCap,
-                decoration: InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'اكتب وصف أو اختر من الاقتراحات...', isDense: true),
+                decoration:
+                    InputDecoration(hintText: atCap ? 'وصلت لحد باقتك - قم بالترقية لإضافة المزيد' : 'اكتب وصف أو اختر من الاقتراحات...', isDense: true),
                 onSubmitted: atCap ? null : (_) => _submit(),
               ),
             ),
@@ -2475,11 +2518,12 @@ class _FontDropdown extends StatelessWidget {
                                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textSoft),
                               ),
                             ),
-                            for (final f in families) _FontOptionTile(
-                              fontFamily: f,
-                              isSelected: f == value,
-                              onTap: () => Navigator.pop(ctx, f),
-                            ),
+                            for (final f in families)
+                              _FontOptionTile(
+                                fontFamily: f,
+                                isSelected: f == value,
+                                onTap: () => Navigator.pop(ctx, f),
+                              ),
                           ],
                         );
                       },
@@ -2646,7 +2690,7 @@ class _SlideshowEditor extends StatelessWidget {
     final design = context.read<DesignProvider>();
     final draft = context.watch<DesignProvider>().draft;
     final locked = !design.planLimits.allowSlideshow;
-    final atCap = draft.slideshowImagePaths.length >= 8;
+    final atCap = draft.slideshowImagePaths.length >= kMaxSlideshowImages;
     const lockMessage = 'عرض الشرائح غير متاح بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.';
 
     return Column(
@@ -2654,7 +2698,7 @@ class _SlideshowEditor extends StatelessWidget {
       children: [
         const Text('عرض شرائح صور متحركة (اختياري - قسم مستقل)', style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
-        Text('صور مستقلة عن معرض الصور، تتقلب تلقائياً بالدعوة (حتى 8 صور)', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
+        Text('صور مستقلة عن معرض الصور، تتقلب تلقائياً بالدعوة (حتى $kMaxSlideshowImages صور)', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
         const SizedBox(height: 10),
         if (locked) ...[
           PlanLockNotice(compact: true, referenceCode: design.referenceCode, message: lockMessage),
@@ -2706,7 +2750,7 @@ class _SlideshowEditor extends StatelessWidget {
             else if (locked || atCap)
               _LockedAddTile(
                 design: design,
-                message: locked ? lockMessage : 'وصلت لحد عرض الشرائح (8 صور) بباقتك الحالية. قم بترقية باقتك لإضافة المزيد.',
+                message: locked ? lockMessage : 'وصلت للحد: $kMaxSlideshowImages صور لعرض الشرائح. احذف صورة عشان تضيف غيرها.',
               ),
           ],
         ),
@@ -2723,11 +2767,13 @@ class _GalleryEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = context.read<DesignProvider>();
     final draft = context.watch<DesignProvider>().draft;
-    final max = design.planLimits.maxGalleryImages;
-    final locked = max != null && max == 0;
-    final atCap = max != null && draft.galleryImagePaths.length >= max;
+    final planMax = design.planLimits.maxGalleryImages;
+    final locked = planMax != null && planMax == 0;
+    // حد الباقة، وبكل الأحوال ما يزيد عن kMaxGalleryImages.
+    final max = planMax == null ? kMaxGalleryImages : (planMax < kMaxGalleryImages ? planMax : kMaxGalleryImages);
+    final atCap = draft.galleryImagePaths.length >= max;
 
-    final titleSuffix = locked ? '(غير متاحة بباقتك الحالية)' : (max == null ? '(غير محدود)' : '(حتى $max صورة)');
+    final titleSuffix = locked ? '(غير متاحة بباقتك الحالية)' : '(حتى $max صور)';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2775,19 +2821,20 @@ class _GalleryEditor extends StatelessWidget {
                 design: design,
                 message: locked
                     ? 'معرض الصور غير متاح بباقتك الحالية. قم بترقية باقتك لإضافة صور لدعوتك.'
-                    : 'وصلت لحد معرض الصور ($max) بباقتك الحالية. قم بترقية باقتك لإضافة المزيد.',
+                    : 'وصلت للحد: $max صور للمعرض. احذف صورة عشان تضيف غيرها.',
               ),
           ],
         ),
-        if (atCap) ...[
+        if (atCap && locked) ...[
           const SizedBox(height: 10),
           PlanLockNotice(
             compact: true,
             referenceCode: design.referenceCode,
-            message: locked
-                ? 'معرض الصور غير متاح بباقتك الحالية'
-                : 'وصلت لحد معرض الصور ($max صورة) بباقتك الحالية',
+            message: 'معرض الصور غير متاح بباقتك الحالية',
           ),
+        ] else if (atCap) ...[
+          const SizedBox(height: 8),
+          Text('وصلت للحد: $max صور للمعرض. احذف صورة عشان تضيف غيرها.', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
         ],
         const SizedBox(height: 10),
         Wrap(
@@ -2838,7 +2885,9 @@ class _OverlayElementsEditor extends StatelessWidget {
     // مسموح بعنصر متحرك واحد بس فوق الفيديو (نص أو صورة)، عدا نوع "أحرف"
     // اللي يسمح باثنين مستقلّين (مونوغرام حرفين) - شوف
     // DesignProvider.canAddMoreLettersOverlay.
-    final hasElement = elements.isNotEmpty;
+    final canAddText = design.canAddTextOverlay;
+    final canAddImage = design.canAddImageOverlay;
+    final textCount = elements.where((e) => e.type == OverlayElementType.text).length;
     final canAddLetters = design.canAddMoreLettersOverlay;
     final lettersCount = elements.where((e) => e.type == OverlayElementType.letters).length;
 
@@ -2857,7 +2906,8 @@ class _OverlayElementsEditor extends StatelessWidget {
               child: ListTile(
                 leading: Icon(_iconFor(el.type)),
                 title: Text(_labelFor(el), maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text('يبدأ عند ${el.startDelaySeconds.toStringAsFixed(1)}ث - مدة ${el.durationSeconds.toStringAsFixed(1)}ث - ${el.animationType.arabicLabel}'),
+                subtitle: Text(
+                    'يبدأ عند ${el.startDelaySeconds.toStringAsFixed(1)}ث - مدة ${el.durationSeconds.toStringAsFixed(1)}ث - ${el.animationType.arabicLabel}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -2879,7 +2929,7 @@ class _OverlayElementsEditor extends StatelessWidget {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: hasElement ? null : onAddImage,
+                onPressed: canAddImage ? onAddImage : null,
                 icon: const Icon(Icons.image_outlined),
                 label: const Text('إضافة صورة PNG'),
               ),
@@ -2887,9 +2937,9 @@ class _OverlayElementsEditor extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: hasElement ? null : onAddText,
+                onPressed: canAddText ? onAddText : null,
                 icon: const Icon(Icons.text_fields),
-                label: const Text('إضافة نص متحرك'),
+                label: Text('إضافة نص متحرك ($textCount/${DesignProvider.kMaxTextOverlays})'),
               ),
             ),
           ],
@@ -2908,7 +2958,7 @@ class _OverlayElementsEditor extends StatelessWidget {
           child: Text(
             lettersCount > 0
                 ? 'عنصرا الأحرف مستقلّان تماماً - كل حرف له موقعه وحركته وتوقيته وقلبه وظله الخاص، وتقدر تحذف أو تعدّل كل وحد لحاله'
-                : 'يسمح بعنصر متحرك واحد بس (نص أو صورة) - أو بعنصري أحرف مستقلّين (مونوغرام)',
+                : 'تقدر تضيف حتى ${DesignProvider.kMaxTextOverlays} نصوص متحركة وصورة PNG وحدة، كل وحد بموقعه وحركته وتوقيته - أو عنصري أحرف (مونوغرام) لحالهم',
             style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
         ),
@@ -2944,8 +2994,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
   // العناصر الثانية (غير اللي يتعدَّل حالياً) - تُعرض كـ"شبح" شفاف بلوحة
   // المعاينة عشان المستخدم يقدر يوازن موقع الحرف الحالي بالنسبة لبقية
   // العناصر (خصوصاً الحرف الثاني بحالة المونوغرام) بدل ما يعدّل بالعمى.
-  List<OverlayElement> get _siblingElements =>
-      widget.design.draft.overlayElements.where((e) => e.id != widget.elementId).toList();
+  List<OverlayElement> get _siblingElements => widget.design.draft.overlayElements.where((e) => e.id != widget.elementId).toList();
 
   @override
   void initState() {
@@ -3042,7 +3091,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           ),
           const SizedBox(height: 8),
           Text('حجم الخط: ${el.fontSize.toStringAsFixed(0)}'),
-          Slider(value: el.fontSize.clamp(10.0, 60.0), min: 10, max: 60, onChanged: (v) => _update((e) => e.fontSize = v)),
+          Slider(value: el.fontSize.clamp(10.0, 140.0), min: 10, max: 140, onChanged: (v) => _update((e) => e.fontSize = v)),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
@@ -3053,7 +3102,9 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
             ),
           ),
         ] else if (el.type == OverlayElementType.letters) ...[
-          const SizedBox(height: 10,),
+          const SizedBox(
+            height: 10,
+          ),
           TextField(
             controller: _textController,
             textAlign: TextAlign.center,
@@ -3098,7 +3149,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           ),
           const SizedBox(height: 8),
           Text('حجم الخط: ${el.fontSize.toStringAsFixed(0)}'),
-          Slider(value: el.fontSize.clamp(20.0, 100.0), min: 20, max: 100, onChanged: (v) => _update((e) => e.fontSize = v)),
+          Slider(value: el.fontSize.clamp(20.0, 200.0), min: 20, max: 200, onChanged: (v) => _update((e) => e.fontSize = v)),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -3112,7 +3163,8 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
                 _LabeledColorDot(
                   label: 'لون الظل',
                   color: Color(el.shadowColorValue),
-                  onTap: () => _pickColor(context, label: 'لون الظل', currentValue: el.shadowColorValue, onSelected: (v) => _update((e) => e.shadowColorValue = v)),
+                  onTap: () =>
+                      _pickColor(context, label: 'لون الظل', currentValue: el.shadowColorValue, onSelected: (v) => _update((e) => e.shadowColorValue = v)),
                 ),
             ],
           ),
@@ -3166,9 +3218,7 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           initialValue: el.animationType,
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'نوع الأنيميشن'),
-          items: OverlayAnimationType.values
-              .map((a) => DropdownMenuItem(value: a, child: Text(a.arabicLabel)))
-              .toList(),
+          items: OverlayAnimationType.values.map((a) => DropdownMenuItem(value: a, child: Text(a.arabicLabel))).toList(),
           onChanged: (v) => _update((e) => e.animationType = v!),
         ),
       ],
@@ -3195,24 +3245,24 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
         height: isWide ? dialogHeight : null,
         child: isWide
             ? Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: SingleChildScrollView(child: canvasSide)),
-            const SizedBox(width: 20),
-            Expanded(child: SingleChildScrollView(child: controlsSide)),
-          ],
-        )
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: SingleChildScrollView(child: canvasSide)),
+                  const SizedBox(width: 20),
+                  Expanded(child: SingleChildScrollView(child: controlsSide)),
+                ],
+              )
             : SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              canvasSide,
-              const SizedBox(height: 16),
-              controlsSide,
-            ],
-          ),
-        ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    canvasSide,
+                    const SizedBox(height: 16),
+                    controlsSide,
+                  ],
+                ),
+              ),
       ),
       actions: [
         ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('تم')),
@@ -3271,7 +3321,8 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
   // أثناء السحب وتختفي بعده، عشان ما تشوش على المعاينة وقت السكون.
   bool _snapGuideX = false;
   bool _snapGuideY = false;
-  static const double _snapThreshold = 0.035;
+  // لصق خفيف عند المنتصف بس (أصغر من قبل عشان ما يمسك العنصر ويمنع التحريك الدقيق).
+  static const double _snapThreshold = 0.015;
 
   // خلفية حقيقية (فيديو مؤقّت عند ثانية بداية العنصر، أو صورة الغلاف).
   VideoPlayerController? _videoController;
@@ -3298,9 +3349,7 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
     if (path == null || path.isEmpty) return;
     // نفس منطق تحديد نوع المصدر المستخدم بالمعاينة الحية (live_preview.dart)
     // بالضبط - المشروع Flutter Web حالياً فقس دايماً يدخل فرع الشبكة.
-    final controller = (kIsWeb || path.startsWith('http'))
-        ? VideoPlayerController.networkUrl(Uri.parse(path))
-        : VideoPlayerController.file(File(path));
+    final controller = (kIsWeb || path.startsWith('http')) ? VideoPlayerController.networkUrl(Uri.parse(path)) : VideoPlayerController.file(File(path));
     _videoController = controller..setVolume(0); // خلفية صامتة أثناء التحرير
     controller.initialize().then((_) {
       if (!mounted) return;
@@ -3361,9 +3410,7 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
     _videoController?.seekTo(Duration.zero);
     _videoController?.play();
     _previewTicker?.dispose();
-    final maxTime = [widget.element, ...widget.siblings]
-        .map((e) => e.startDelaySeconds + e.durationSeconds)
-        .fold<double>(0, (m, v) => v > m ? v : m);
+    final maxTime = [widget.element, ...widget.siblings].map((e) => e.startDelaySeconds + e.durationSeconds).fold<double>(0, (m, v) => v > m ? v : m);
     _previewTicker = createTicker((_) {
       _previewElapsed.value = _previewStopwatch.elapsedMilliseconds / 1000;
       // يوقف نفسه تلقائياً بعد اكتمال كل الحركات بدل ما يضل شغّال بلا داعي.
@@ -3396,8 +3443,9 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
     final dy = details.localFocalPoint.dy - _gestureStartFocal!.dy;
     // تحويل الفرق بالبكسل لفرق بمقياس -1..1 بالنسبة لأبعاد اللوحة (كل محور
     // طوله 2 وحدة) - نفس مقياس positionX/Y المخزّن.
-    var newX = (_startPositionX + (dx / _canvasSize.width) * 2).clamp(-1.0, 1.0);
-    var newY = (_startPositionY + (dy / _canvasSize.height) * 2).clamp(-1.0, 1.0);
+    // نسمح يطلع العنصر شوي برا الحواف (لحد 1.2) عشان يقدر يلصق بالحافة تماماً.
+    var newX = (_startPositionX + (dx / _canvasSize.width) * 2).clamp(-1.2, 1.2);
+    var newY = (_startPositionY + (dy / _canvasSize.height) * 2).clamp(-1.2, 1.2);
     // لصق تلقائي لمنتصف كل محور لو اقترب العنصر منه لمسافة صغيرة - يسهّل
     // توسيط العنصر بدقة بدل محاولة إيقافه يدوياً بالضبط عند 0.
     final snapX = newX.abs() < _snapThreshold;
@@ -3418,8 +3466,8 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
     // الخط، بس يحدد أقصى عرض للف السطر (وحرف واحد ما يلف أصلاً). فلو قصرنا
     // التكبير/التصغير هنا على widthFraction بس، إصبعين المستخدم يقرصان بس
     // الحرف ما يتغيّر حجمه بصرياً إطلاقاً.
-    final newFontSize = isTextLike ? (_startFontSize * details.scale).clamp(10.0, 120.0) : _startFontSize;
-    final newWidth = isTextLike ? _startWidthFraction : (_startWidthFraction * details.scale).clamp(0.08, 1.0);
+    final newFontSize = isTextLike ? (_startFontSize * details.scale).clamp(8.0, 200.0) : _startFontSize;
+    final newWidth = isTextLike ? _startWidthFraction : (_startWidthFraction * details.scale).clamp(0.05, 1.5);
     setState(() {
       _snapGuideX = snapX;
       _snapGuideY = snapY;
@@ -3465,9 +3513,8 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
         ).copyWith(shadows: el.shadowEnabled ? [Shadow(color: Color(el.shadowColorValue), blurRadius: el.shadowBlur * fontScale)] : null),
       );
     } else {
-      content = (el.imagePath == null || el.imagePath!.isEmpty)
-          ? const Icon(Icons.image_outlined, color: Colors.white54, size: 32)
-          : SmartImage(path: el.imagePath!);
+      content =
+          (el.imagePath == null || el.imagePath!.isEmpty) ? const Icon(Icons.image_outlined, color: Colors.white54, size: 32) : SmartImage(path: el.imagePath!);
     }
     if (el.flipVertical || el.flipHorizontal) {
       content = Transform(
@@ -3534,9 +3581,7 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
           WebVideoSurface(
             path: videoPath,
             autoplay: _isPreviewPlaying,
-            startAt: _isPreviewPlaying
-                ? Duration.zero
-                : Duration(milliseconds: (widget.element.startDelaySeconds * 1000).round()),
+            startAt: _isPreviewPlaying ? Duration.zero : Duration(milliseconds: (widget.element.startDelaySeconds * 1000).round()),
           ),
         ],
       );
@@ -3558,11 +3603,11 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
   }
 
   Widget _fallbackBackground() => Container(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(colors: [Color(0xFF2A2A2A), Color(0xFF111111)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
-    ),
-    child: const Center(child: Icon(Icons.videocam_outlined, color: Colors.white24, size: 36)),
-  );
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [Color(0xFF2A2A2A), Color(0xFF111111)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+        ),
+        child: const Center(child: Icon(Icons.videocam_outlined, color: Colors.white24, size: 36)),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -3582,8 +3627,8 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
                 children: [
                   _buildRealBackground(),
                   if (_isPreviewPlaying)
-                  // معاينة حقيقية كاملة: نفس ويدجت العرض المستخدم بالمعاينة
-                  // الحية والمنشورة فعلياً - تطابق مضمون 100% بدل محاكاة.
+                    // معاينة حقيقية كاملة: نفس ويدجت العرض المستخدم بالمعاينة
+                    // الحية والمنشورة فعلياً - تطابق مضمون 100% بدل محاكاة.
                     ValueListenableBuilder<double>(
                       valueListenable: _previewElapsed,
                       builder: (context, elapsed, _) => OverlayElementsLayer(
@@ -3614,14 +3659,24 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
                     // العنصر نفسه) عشان السحب يشتغل بسهولة حتى لو العنصر
                     // صغير أو بزاوية اللوحة - النافذة أصلاً تعرض عنصر واحد
                     // فقط فما فيه لبس بمين يتحرك.
-                    GestureDetector(
+                    _buildPositionedElement(el, fontScale, ghost: false),
+                    // طبقة اللمس فوق العنصر نفسه (مو تحته) عشان اللمس على
+                    // العنصر يحرّكه بعد. ومعرّف اللمس هنا "يستعجل" ويفوز على
+                    // سكرول النافذة، فالسحب لفوق وتحت بإصبع وحدة يحرّك العنصر
+                    // بدل ما يسكرول النافذة.
+                    RawGestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onScaleStart: _onScaleStart,
-                      onScaleUpdate: _onScaleUpdate,
-                      onScaleEnd: _onScaleEnd,
+                      gestures: {
+                        _EagerScaleGestureRecognizer: GestureRecognizerFactoryWithHandlers<_EagerScaleGestureRecognizer>(
+                          () => _EagerScaleGestureRecognizer(),
+                          (r) => r
+                            ..onStart = _onScaleStart
+                            ..onUpdate = _onScaleUpdate
+                            ..onEnd = _onScaleEnd,
+                        ),
+                      },
                       child: const SizedBox.expand(),
                     ),
-                    _buildPositionedElement(el, fontScale, ghost: false),
                     Positioned(
                       right: 8,
                       top: 8,
@@ -3740,9 +3795,7 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                         ? (_) => _showPlanLockDialog(context, design, body: 'عرض الشرائح غير متاح بباقتك الحالية. قم بترقية باقتك لتفعيل هذا القسم.')
                         : (v) => design.toggleSection(section.type, v),
                     title: Text(section.type.arabicLabel),
-                    subtitle: locked
-                        ? const Text('غير متاح بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep))
-                        : null,
+                    subtitle: locked ? const Text('غير متاح بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep)) : null,
                     secondary: const Icon(Icons.drag_handle),
                   );
                 }),
@@ -3780,37 +3833,37 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                           child: sectionBgLocked
                               ? Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: TextButton.icon(
-                              onPressed: () => _showPlanLockDialog(context, design,
-                                  body: 'صورة الخلفية المخصصة غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
-                              icon: const Icon(Icons.workspace_premium, size: 16, color: AppColors.pinkDeep),
-                              label: const Text('غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 12, color: AppColors.pinkDeep)),
-                            ),
-                          )
-                              : Row(
-                            children: [
-                              const Icon(Icons.image_outlined, size: 16, color: AppColors.textMuted),
-                              const SizedBox(width: 6),
-                              const Text('صورة خلفية للقسم', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                              const Spacer(),
-                              if (_uploadingType == section.type)
-                                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                              else ...[
-                                if ((draft.sectionBackgroundImage[section.type.name] ?? '').isNotEmpty)
-                                  IconButton(
-                                    tooltip: 'إزالة الصورة',
-                                    icon: const Icon(Icons.close, size: 18, color: AppColors.danger),
-                                    onPressed: () => design.clearSectionBackgroundImage(section.type),
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: TextButton.icon(
+                                    onPressed: () => _showPlanLockDialog(context, design,
+                                        body: 'صورة الخلفية المخصصة غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
+                                    icon: const Icon(Icons.workspace_premium, size: 16, color: AppColors.pinkDeep),
+                                    label: const Text('غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 12, color: AppColors.pinkDeep)),
                                   ),
-                                TextButton.icon(
-                                  onPressed: () => _pickBackground(context, section.type),
-                                  icon: const Icon(Icons.upload_outlined, size: 16),
-                                  label: Text((draft.sectionBackgroundImage[section.type.name] ?? '').isEmpty ? 'إضافة' : 'تغيير'),
+                                )
+                              : Row(
+                                  children: [
+                                    const Icon(Icons.image_outlined, size: 16, color: AppColors.textMuted),
+                                    const SizedBox(width: 6),
+                                    const Text('صورة خلفية للقسم', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                    const Spacer(),
+                                    if (_uploadingType == section.type)
+                                      const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                    else ...[
+                                      if ((draft.sectionBackgroundImage[section.type.name] ?? '').isNotEmpty)
+                                        IconButton(
+                                          tooltip: 'إزالة الصورة',
+                                          icon: const Icon(Icons.close, size: 18, color: AppColors.danger),
+                                          onPressed: () => design.clearSectionBackgroundImage(section.type),
+                                        ),
+                                      TextButton.icon(
+                                        onPressed: () => _pickBackground(context, section.type),
+                                        icon: const Icon(Icons.upload_outlined, size: 16),
+                                        label: Text((draft.sectionBackgroundImage[section.type.name] ?? '').isEmpty ? 'إضافة' : 'تغيير'),
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                              ],
-                            ],
-                          ),
                         ),
                       ],
                     ),
@@ -4003,6 +4056,346 @@ class _FullColorPickerDialogState extends State<_FullColorPickerDialog> {
           },
           child: const Text('استخدام هذا اللون'),
         ),
+      ],
+    );
+  }
+}
+
+/// معرّف قرص/سحب يفوز فوراً أول ما يلمس الإصبع لوحة العنصر المتحرك، عشان
+/// سكرول النافذة ما يسرق السحب العمودي.
+class _EagerScaleGestureRecognizer extends ScaleGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
+}
+
+/// سطر من أسطر الغلاف بالصورة: نص حر وأيقونة صغيرة اختيارية.
+class _PhotoCoverLineEditor extends StatefulWidget {
+  final Map<String, String> line;
+  final ValueChanged<String> onText;
+  final ValueChanged<String> onIcon;
+  final VoidCallback onRemove;
+  const _PhotoCoverLineEditor({super.key, required this.line, required this.onText, required this.onIcon, required this.onRemove});
+
+  @override
+  State<_PhotoCoverLineEditor> createState() => _PhotoCoverLineEditorState();
+}
+
+class _PhotoCoverLineEditorState extends State<_PhotoCoverLineEditor> {
+  late final TextEditingController _c = TextEditingController(text: widget.line['text'] ?? '');
+
+  static const _icons = <String, IconData>{
+    '': Icons.block,
+    'place': Icons.place_outlined,
+    'time': Icons.schedule,
+    'heart': Icons.favorite_border,
+    'ring': Icons.diamond_outlined,
+  };
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.line['icon'] ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _c,
+                  maxLength: 60,
+                  decoration: const InputDecoration(labelText: 'نص السطر', counterText: ''),
+                  onChanged: widget.onText,
+                ),
+              ),
+              IconButton(tooltip: 'حذف السطر', icon: const Icon(Icons.close, color: AppColors.danger), onPressed: widget.onRemove),
+            ],
+          ),
+          Wrap(
+            spacing: 6,
+            children: _icons.entries
+                .map((e) => ChoiceChip(
+                      label: Icon(e.value, size: 18),
+                      tooltip: e.key.isEmpty ? 'بدون أيقونة' : null,
+                      selected: current == e.key,
+                      onSelected: (_) => widget.onIcon(e.key),
+                    ))
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// مجموعة ألوان جاهزة: الأساسي، اللمسات، الخلفية، النص.
+class ColorPalette {
+  final String name;
+  final int primary, secondary, background, text;
+  const ColorPalette(this.name, this.primary, this.secondary, this.background, this.text);
+}
+
+const kColorPalettes = <ColorPalette>[
+  ColorPalette('عنابي وذهبي', 0xFF6B1F4F, 0xFFC9A04E, 0xFFF8F2F6, 0xFF2D2228),
+  ColorPalette('كحلي وذهبي', 0xFF1F3B5B, 0xFFC9A45C, 0xFFF4F1EA, 0xFF1E2833),
+  ColorPalette('زيتي وبيج', 0xFF4F6B57, 0xFFB89A62, 0xFFF3F2EC, 0xFF26302A),
+  ColorPalette('وردي ناعم', 0xFFB4567A, 0xFFD9A3B6, 0xFFFCF4F6, 0xFF3A2A31),
+  ColorPalette('أسود وذهبي', 0xFF1C1C1E, 0xFFC8A45D, 0xFFF6F3EE, 0xFF1C1C1E),
+  ColorPalette('بني وكريمي', 0xFF7A5230, 0xFFC79A5B, 0xFFFAF5EE, 0xFF3A2A1E),
+  ColorPalette('فيروزي', 0xFF1F6F6B, 0xFFD4B26A, 0xFFF1F6F5, 0xFF1F2E2D),
+];
+
+class _PaletteSwatch extends StatelessWidget {
+  final ColorPalette palette;
+  final bool selected;
+  final VoidCallback onTap;
+  const _PaletteSwatch({required this.palette, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: palette.name,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: 64,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Color(palette.background),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: selected ? AppColors.mulberry : Colors.black12, width: selected ? 2 : 1),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                _dot(palette.primary, 18),
+                const SizedBox(width: 3),
+                _dot(palette.secondary, 12),
+              ]),
+              const SizedBox(height: 6),
+              Container(
+                  height: 3, width: 30, decoration: BoxDecoration(color: Color(palette.text).withValues(alpha: .6), borderRadius: BorderRadius.circular(2))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dot(int c, double s) => Container(width: s, height: s, decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle));
+}
+
+class _ColorRoleRow extends StatelessWidget {
+  final Color color;
+  final String label;
+  final String role;
+  final VoidCallback onTap;
+  const _ColorRoleRow({required this.color, required this.label, required this.role, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .15), blurRadius: 6)],
+              ),
+              child: CustomPaint(painter: _CheckerboardPainter(), child: Container(color: color)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(role, style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
+                ],
+              ),
+            ),
+            Icon(Icons.edit_outlined, size: 18, color: AppColors.textSoft),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// معاينة صغيرة توضّح وين يطلع كل لون.
+class _ColorPreview extends StatelessWidget {
+  final InvitationDraft draft;
+  const _ColorPreview({required this.draft});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Color(draft.primaryColorValue);
+    final detail = Color(draft.accentDetailColorValue);
+    final text = Color(draft.textColorValue);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(color: Color(draft.backgroundColorValue), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
+      child: Column(
+        children: [
+          Text('سالم & ريم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: primary)),
+          const SizedBox(height: 6),
+          Text('يسعدنا حضوركم حفل زفافنا', style: TextStyle(fontSize: 13, color: text)),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.schedule, size: 16, color: detail),
+              const SizedBox(width: 4),
+              Text('8:00 م', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: detail)),
+              const SizedBox(width: 10),
+              Text('الاستقبال', style: TextStyle(fontSize: 12, color: text.withValues(alpha: .62))),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(999)),
+            child: const Text('تأكيد الحضور', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// للأدمن: يختار قالب عام وينسخ منه الألوان والخطوط وأشكال الأقسام.
+Future<void> _copyStyleFromTemplate(BuildContext context, DesignProvider design) async {
+  final templates = context.read<TemplateProvider>();
+  final messenger = ScaffoldMessenger.of(context);
+  final list = templates.systemTemplates();
+  final picked = await showModalBottomSheet<TemplateModel>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) {
+      var q = '';
+      return StatefulBuilder(
+        builder: (ctx, set) {
+          final nq = normalizeArabicSearch(q);
+          final shown = list.where((t) => nq.isEmpty || normalizeArabicSearch(t.name).contains(nq)).toList();
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * .7,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: TextField(
+                      autofocus: true,
+                      decoration: const InputDecoration(hintText: 'ابحث باسم القالب', prefixIcon: Icon(Icons.search_rounded), isDense: true),
+                      onChanged: (v) => set(() => q = v),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: shown.length,
+                      itemBuilder: (_, i) => ListTile(
+                        title: Text(shown[i].name),
+                        subtitle: Text(shown[i].category.arabicLabel),
+                        onTap: () => Navigator.pop(ctx, shown[i]),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+  if (picked == null) return;
+  try {
+    final src = picked.draftSnapshot ?? await templates.fetchDraftFor(picked.id);
+    design.applyStyleFrom(src);
+    messenger.showSnackBar(SnackBar(content: Text('نسخت شكل «${picked.name}»')));
+  } catch (_) {
+    messenger.showSnackBar(const SnackBar(content: Text('تعذّر جلب القالب، حاول مرة ثانية')));
+  }
+}
+
+/// محتوى بطاقة الألوان: ألوان جاهزة، وأربع ألوان كل واحد بشغلته، ومعاينة.
+class ColorsCardBody extends StatelessWidget {
+  final DesignProvider design;
+  final InvitationDraft draft;
+  const ColorsCardBody({super.key, required this.design, required this.draft});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('ألوان جاهزة', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 64,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: kColorPalettes.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) {
+              final p = kColorPalettes[i];
+              final selected = draft.primaryColorValue == p.primary && draft.backgroundColorValue == p.background;
+              return _PaletteSwatch(
+                palette: p,
+                selected: selected,
+                onTap: () => design.applyPalette(primary: p.primary, secondary: p.secondary, background: p.background, text: p.text),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+        _ColorRoleRow(
+          color: Color(draft.primaryColorValue),
+          label: 'الأساسي',
+          role: 'الأسماء والعناوين والأزرار',
+          onTap: () => _pickColor(context, 'اللون الأساسي', Color(draft.primaryColorValue), design.setPrimaryColor),
+        ),
+        _ColorRoleRow(
+          color: Color(draft.accentDetailColorValue),
+          label: 'اللمسات',
+          role: 'الأيقونات والأوقات ونقاط البرنامج والعداد',
+          onTap: () => _pickColor(context, 'لون اللمسات', Color(draft.accentDetailColorValue), design.setSecondaryColor),
+        ),
+        _ColorRoleRow(
+          color: Color(draft.backgroundColorValue),
+          label: 'الخلفية',
+          role: 'خلفية الدعوة لو ما فيه صورة خلفية',
+          onTap: () => _pickColor(context, 'لون الخلفية', Color(draft.backgroundColorValue), design.setBackgroundColor),
+        ),
+        _ColorRoleRow(
+          color: Color(draft.textColorValue),
+          label: 'النص',
+          role: 'الكلام العادي، والتسميات الصغيرة بنفس اللون أخف',
+          onTap: () => _pickColor(context, 'لون النص', Color(draft.textColorValue), design.setTextColor),
+        ),
+        const SizedBox(height: 12),
+        _ColorPreview(draft: draft),
       ],
     );
   }

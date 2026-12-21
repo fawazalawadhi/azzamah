@@ -1,7 +1,7 @@
 import 'package:azzamah/models/invitation_draft.dart';
 import 'package:azzamah/models/plan_limits.dart';
 import 'package:azzamah/services/html_export/invitation_html_generator.dart';
-import 'package:azzamah/widgets/opening_gate_editor.dart';
+import 'package:azzamah/models/gate_shapes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -39,10 +39,11 @@ void main() {
       expect(InvitationDraft.fromJson(_base({'gateShape': '<x>'})).gateShape, 'heart');
     });
 
-    test('حروف الأسماء', () {
-      expect(gateInitials(InvitationDraft.fromJson(_base())), 'س & ر');
-      expect(gateInitials(InvitationDraft.fromJson(_base({'closingNamesText': 'محمد & فاطمة'}))), 'م & ف');
-      expect(gateInitials(InvitationDraft.fromJson(_base({'closingNamesText': '', 'titleText': 'بشرى مولود'}))), 'ب');
+    test('الأشكال الجديدة تنقرى، وشكل غريب يرجع قلب', () {
+      for (final id in ['arch', 'oval', 'seal', 'star']) {
+        expect(InvitationDraft.fromJson(_base({'gateShape': id})).gateShape, id);
+      }
+      expect(kGateShapeList.length, 7);
     });
   });
 
@@ -66,9 +67,12 @@ void main() {
       expect(h, contains('.az-gate.opening .az-gate-face { transform: scale(.82); opacity: 0; }'));
     });
 
-    test('بدون صورة: حروف الأسماء داخل الشكل', () async {
+    test('بدون صورة: أيقونة بدل الأسماء', () async {
       final h = await html({'openingGate': true});
-      expect(h, contains('class="az-gate-initials">س &amp; ر</text>'));
+      // بدون صورة: أيقونة ظرف، وما يطلع أي اسم داخل الغطاء
+      expect(h, contains('<rect x="-15" y="-10" width="30" height="21" rx="3"/>'));
+      final gate = h.substring(h.indexOf('id="az-gate"'), h.indexOf('id="az-gate-btn"'));
+      expect(gate, isNot(contains('سالم')));
     });
 
     test('دعوة قديمة ومعاينة وقت الكتابة: بدون غطاء', () async {

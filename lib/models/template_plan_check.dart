@@ -54,7 +54,8 @@ List<String> featuresAbovePlan(InvitationDraft d, PlanLimits l) {
     out.add('أشكال الأقسام (ترجع للشكل الأساسي)');
   }
   if (!l.allowPdf) {
-    if ((d.backgroundImagePath ?? '').trim().isNotEmpty || d.sectionBackgroundImage.isNotEmpty) out.add('صور الخلفيات');
+    // صورة الخلفية العامة متاحة لكل الباقات، خلفيات الأقسام بس مدفوعة.
+    if (d.sectionBackgroundImage.isNotEmpty) out.add('صور خلفيات الأقسام');
     if (d.showPdfButton) out.add('زر PDF');
   }
   final mp = l.maxProgramItems;

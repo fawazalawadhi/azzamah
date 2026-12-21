@@ -58,7 +58,8 @@
 
   var TIER_RANK = { free: 0, standard: 1, plus: 2, professional: 3 };
   var PLANS = [
-    { tier: 'standard', name: 'البسيطة', price: 3000, priceSar: 25, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
+    // price/priceSar = السعر الرسمي. offer = عرض السعر (يتحدّث من plan_limits).
+    { tier: 'standard', name: 'البسيطة', price: 5000, priceSar: 40, offer: { active: true, price: 3500, priceSar: 25 }, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
       ['حتى 50 رد تأكيد حضور'], ['القوالب العادية'], ['موسيقى وعدّ تنازلي ورابط الخريطة'],
       ['دفتر التهاني والهدايا ورابط الردود لك'], ['قائمة ضيوف حتى 50 وتصديرها'],
       ['فيديو الدعوة وعرض الصور', false], ['تذاكر الباركود والحارس', false]] },
@@ -78,11 +79,11 @@
       allow_pdf: false, allow_gifts: true, allow_music: true, allow_particles: true, allow_live_countdown: true,
       allow_guard_gate: false, allow_video: false },
     plus: { tier: 'plus', max_guests: 300, max_rsvp: 300, max_qr_tickets: 0, max_program_items: null,
-      max_rules_lines: null, max_gallery_images: null, allow_slideshow: true, allow_watermark_removal: false,
+      max_rules_lines: null, max_gallery_images: 4, allow_slideshow: true, allow_watermark_removal: false,
       allow_pdf: true, allow_gifts: true, allow_music: true, allow_particles: true, allow_live_countdown: true,
       allow_guard_gate: false, allow_video: true },
     professional: { tier: 'professional', max_guests: 300, max_rsvp: 300, max_qr_tickets: 300, max_program_items: null,
-      max_rules_lines: null, max_gallery_images: null, allow_slideshow: true, allow_watermark_removal: false,
+      max_rules_lines: null, max_gallery_images: 4, allow_slideshow: true, allow_watermark_removal: false,
       allow_pdf: true, allow_gifts: true, allow_music: true, allow_particles: true, allow_live_countdown: true,
       allow_guard_gate: true, allow_video: true }
   };
@@ -102,7 +103,29 @@
   function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   // أي سعر يطلع بالعملتين: "3,000 ريال يمني قديم · 25 ريال سعودي"
   var YER = 'ريال يمني قديم', SAR = 'ريال سعودي';
-  function dualPrice(p) { return fmt(p.price) + ' ' + YER + ' · ' + fmt(p.priceSar) + ' ' + SAR; }
+  var OFFER_LABEL = 'عرض الإطلاق';
+  function hasOffer(p) { return !!(p.offer && p.offer.active && p.offer.price > 0 && p.offer.priceSar > 0 && p.offer.price < p.price); }
+  function curPrice(p) { return hasOffer(p) ? p.offer.price : p.price; }
+  function curSar(p) { return hasOffer(p) ? p.offer.priceSar : p.priceSar; }
+  // السعر الحالي (العرض لو شغّال) بالعملتين
+  function dualPrice(p) { return fmt(curPrice(p)) + ' ' + YER + ' · ' + fmt(curSar(p)) + ' ' + SAR; }
+  function officialPrice(p) { return fmt(p.price) + ' ' + YER + ' · ' + fmt(p.priceSar) + ' ' + SAR; }
+  // الأسعار وعرض الإطلاق من plan_limits (الأدمن يعدّلها من التطبيق).
+  function loadPrices() {
+    return rest('plan_limits?select=*').then(function (rows) {
+      if (!Array.isArray(rows)) return;
+      rows.forEach(function (r) {
+        var p = PLANS.filter(function (x) { return x.tier === r.tier; })[0];
+        if (!p || typeof r.price_sar !== 'number') return;
+        p.price = r.price_sar;
+        if (typeof r.price_saudi === 'number') p.priceSar = r.price_saudi;
+        if ('offer_active' in r) p.offer = { active: !!r.offer_active, price: r.offer_price_yer, priceSar: r.offer_price_saudi };
+        if (LIMITS[r.tier] && 'max_gallery_images' in r) LIMITS[r.tier].max_gallery_images = r.max_gallery_images;
+      });
+      if (state.screen === 'plan') renderPlans();
+      if (state.screen === 'details' && $('publishPlan') && state.draft) fillForm();
+    }).catch(function () {});
+  }
   function plan(tier) { return PLANS.filter(function (p) { return p.tier === tier; })[0] || PLANS[1]; }
   function rank(tier) { return TIER_RANK[tier] || 0; }
   function svg(paths, cls) { return '<svg viewBox="0 0 24 24" class="' + (cls || '') + '" aria-hidden="true">' + paths + '</svg>'; }
@@ -443,8 +466,9 @@
         (p.featured ? '<span class="badge">الأكثر طلباً</span>' : '') +
         '<span class="p-eyebrow">' + esc(p.tagline) + '</span>' +
         '<h3>' + esc(p.name) + '</h3>' +
-        '<div class="price"><strong>' + fmt(p.price) + '</strong><span>' + YER + ' للدعوة</span></div>' +
-        '<div class="price-sar">أو ' + fmt(p.priceSar) + ' ' + SAR + '</div>' +
+        '<div class="price"><strong>' + fmt(curPrice(p)) + '</strong><span>' + YER + ' للدعوة</span></div>' +
+        '<div class="price-sar">أو ' + fmt(curSar(p)) + ' ' + SAR + '</div>' +
+        (hasOffer(p) ? '<div class="price-offer"><span class="offer-tag">' + OFFER_LABEL + '</span><s>بدل ' + officialPrice(p) + '</s></div>' : '') +
         '<ul>' + p.features.map(function (f) {
           return '<li' + (f[1] === false ? ' class="off"' : '') + '><i></i>' + esc(f[0]) + '</li>';
         }).join('') + '</ul>' +
@@ -490,6 +514,12 @@
   // ---------------------------------------------------------------- القوالب
   var templates = null;
   var tplFilter = null;
+  var tplQuery = '';
+  // يوحّد الحروف للبحث: بدون تشكيل، والألف والتاء المربوطة والياء بشكل وحد.
+  function normAr(x) {
+    return String(x || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+  }
   var wantTemplate = null;
   function loadTemplates() {
     if (tplFilter === null) tplFilter = state.occasion || 'all';
@@ -526,7 +556,10 @@
     $('tplFilter').innerHTML = cats.map(function (c) {
       return '<button type="button" role="tab" data-cat="' + c + '" aria-selected="' + (c === tplFilter) + '">' + (c === 'all' ? 'كل القوالب' : esc(catLabel(c))) + '</button>';
     }).join('');
-    var inCat = templates.filter(function (t) { return tplFilter === 'all' || (t.category || 'general') === tplFilter; });
+    var q = normAr(tplQuery);
+    var inCat = templates.filter(function (t) {
+      return (tplFilter === 'all' || (t.category || 'general') === tplFilter) && (!q || normAr(t.name).indexOf(q) >= 0);
+    });
     var list = inCat.filter(planAllows);
     var hidden = inCat.length - list.length;
     var more = hidden
@@ -534,7 +567,9 @@
         '. <button type="button" class="link-btn" data-go="plan">غيّر الباقة</button></div>'
       : '';
     if (!list.length) {
-      $('tplGrid').innerHTML = more || '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>';
+      $('tplGrid').innerHTML = more || (q
+        ? '<div class="empty">ما فيه قوالب تطابق بحثك. <button type="button" class="link-btn" id="tplClear">امسح البحث</button></div>'
+        : '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>');
       return;
     }
     $('tplGrid').innerHTML = list.map(function (t) {
@@ -573,7 +608,8 @@
     d.baseTemplateId = t.id;
     // دعوة جديدة = تبدأ بغطاء الفتح (الضيف يضغط الشكل فتنفتح الدعوة بالصوت).
     d.openingGate = true;
-    if (['heart', 'circle', 'square'].indexOf(d.gateShape) < 0) d.gateShape = 'heart';
+    d.filterCamera = true;
+    if (['heart', 'circle', 'square', 'arch', 'oval', 'seal', 'star'].indexOf(d.gateShape) < 0) d.gateShape = 'heart';
     // لو العميل كتب بياناته من قبل، تنتقل للقالب الجديد.
     if (keep && (state.templateId || state.needTemplate)) {
       ['titleText', 'hostIntroText', 'hostFamilyLine1', 'hostFamilyLine2', 'locationText', 'locationMapUrl',
@@ -932,7 +968,7 @@
     $('paySum').innerHTML = '<span>باقة <b>' + esc(p.name) + '</b></span><strong>' + dualPrice(p) + '</strong>';
     var title = (state.draft && state.draft.titleText) || '';
     $('waPay').href = waLink('السلام عليكم، دفعت لدعوتي في عزّامة وهذا الإيصال.\nالرقم المرجعي: ' + (inv.ref || '') +
-      '\nالباقة: ' + p.name + ' (' + dualPrice(p) + ')' + (title ? '\nالدعوة: ' + title : '') +
+      '\nالباقة: ' + p.name + ' (' + dualPrice(p) + (hasOffer(p) ? ' - ' + OFFER_LABEL : '') + ')' + (title ? '\nالدعوة: ' + title : '') +
       (isIOS() ? '\nجوالي آيفون، أبيكم تنشرون الدعوة لي.' : ''));
     var ios = isIOS();
     $('iosNext').hidden = !ios;
@@ -1086,6 +1122,13 @@
       qsa('span', $('plansDots')).forEach(function (s, i) { s.classList.toggle('on', i === best); });
     }, { passive: true });
 
+    $('tplSearch').addEventListener('input', function (e) {
+      tplQuery = e.target.value;
+      if (templates) renderTemplates();
+    });
+    $('tplGrid').addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'tplClear') { tplQuery = ''; $('tplSearch').value = ''; renderTemplates(); }
+    });
     $('tplFilter').addEventListener('click', function (e) {
       var b = e.target.closest('[data-cat]'); if (!b) return;
       tplFilter = b.getAttribute('data-cat');
@@ -1177,6 +1220,7 @@
   function start() {
     bind();
     renderAccount();
+    loadPrices();
     $('resumeBtn').hidden = !(state.occasion || state.draft) || state.screen === 'done';
     readOAuthReturn().then(function (back) {
       var params = new URLSearchParams(location.search);

@@ -47,7 +47,8 @@ class _Sty {
       program: s(SectionStyles.program),
       rules: s(SectionStyles.rules),
       rsvp: s(SectionStyles.rsvp),
-      buttons: s(SectionStyles.buttons),
+      // البسيطة (بدون اختيار الأشكال) تاخذ الأزرار الدائرية الجانبية، مو الشريط.
+      buttons: allow ? s(SectionStyles.buttons) : 'classic',
       // خيار الإيموجي انشال (شكلها ما كان أنيق): أي دعوة محفوظة عليه
       // تطلع بالأيقونات المرسومة بلون الدعوة.
       emoji: false,
@@ -60,7 +61,7 @@ class _Sty {
 String _ico(_Sty st, String svg, String emoji) => svg;
 
 String _programIcon(_Sty st, String label) {
-  return _iconForProgramLabel(label) ?? _iconSparkle;
+  return _programIconSvg(label);
 }
 
 /// أيقونة قاعدة من قواعد الحفل، من كلماتها. [no] = قاعدة منع (يمنع/ممنوع/
@@ -208,7 +209,7 @@ String _programAgenda(List<ProgramItem> items, _Sty st) {
 String _rulesGrid(List<String> rules, _Sty st) {
   final items = rules.map((r) {
     final ic = _ruleIcon(r);
-    return '<div class="rg-item${ic.no ? ' no' : ''}"><div class="rg-icon">${ic.svg}${ic.no ? _noBadge : ''}</div>'
+    return '<div class="rg-item${ic.no ? ' no' : ''}"><div class="rg-icon">${ic.no ? _noIcon(ic.svg) : ic.svg}</div>'
         '<div class="rg-text">${_esc(r)}</div></div>';
   }).join();
   return '<div class="rules-grid">$items</div>';
@@ -249,33 +250,41 @@ String _floatingBar(
   required bool hasGifts,
   required bool hasPdf,
   required bool hasRsvp,
+  bool hasCamera = false,
 }) {
   final items = <String>[];
-  if (hasRsvp) {
-    items.add('<button type="button" class="fb-item fb-rsvp" '
-        'onclick="var r=document.getElementById(\'rsvp\');if(r)r.scrollIntoView({behavior:\'smooth\',block:\'start\'});">'
-        '${_ico(st, _iconCheckCircle, '✅')}<span>الحضور</span></button>');
-  }
+  String item(String cls, String onclick, String icon, String label) =>
+      '<button type="button" class="fb-item $cls" onclick="$onclick"><span class="fb-ic">$icon</span><span class="fb-label">$label</span></button>';
+  final rsvpItem = hasRsvp
+      ? item('fb-rsvp', "var r=document.getElementById('rsvp');if(r)r.scrollIntoView({behavior:'smooth',block:'start'});",
+          _ico(st, _iconCheckCircle, '✅'), 'الحضور')
+      : null;
+  final cameraItem = hasCamera ? item('fb-camera', '__openCamera()', _iconCamera, 'صورة') : null;
+  if (rsvpItem != null) items.add(rsvpItem);
   if (hasWhatsapp) {
     final digits = draft.whatsappNumber!.replaceAll(RegExp(r'[^0-9]'), '');
     items.add('<a class="fb-item fb-whatsapp" href="https://wa.me/$digits" target="_blank" rel="noopener">'
-        '${_ico(st, _iconChat, '💬')}<span>واتساب</span></a>');
+        '<span class="fb-ic">$_iconWhatsappLine</span><span class="fb-label">واتساب</span></a>');
   }
-  if (hasGifts) {
-    items.add('<button type="button" class="fb-item fb-gifts" onclick="__openGifts()">'
-        '${_ico(st, _iconGift, '🎁')}<span>الهدايا</span></button>');
-  }
-  if (hasPdf) {
-    items.add('<button type="button" class="fb-item fb-pdf" onclick="__printPdf()">'
-        '${_ico(st, _iconPdf, '📄')}<span>PDF</span></button>');
-  }
+  if (hasGifts) items.add(item('fb-gifts', '__openGifts()', _ico(st, _iconGift, '🎁'), 'الهدايا'));
+  if (hasPdf) items.add(item('fb-pdf', '__printPdf()', _ico(st, _iconPdf, '📄'), 'PDF'));
 
   if (st.buttons == 'single') {
+    if (cameraItem != null) items.add(cameraItem);
     return '<div class="fab-container fab-single" id="fab-single">'
         '<div class="fs-menu">${items.join()}</div>'
         '<button type="button" class="fs-toggle" aria-label="خيارات" '
         'onclick="document.getElementById(\'fab-single\').classList.toggle(\'open\')">$_iconPlus</button>'
         '</div>';
+  }
+  // الشريط بلون القالب: زر بارز ذهبي بالنص، الكاميرا لو موجودة وإلا الحضور.
+  var hero = cameraItem;
+  if (hero == null && rsvpItem != null) {
+    items.remove(rsvpItem);
+    hero = rsvpItem;
+  }
+  if (hero != null) {
+    items.insert((items.length + 1) ~/ 2, hero.replaceFirst('class="fb-item ', 'class="fb-item fb-hero '));
   }
   return '<div class="fab-container fab-bar">${items.join()}</div>';
 }
@@ -394,9 +403,8 @@ String _sectionStylesCss(InvitationDraft draft) {
     .rg-item { padding: 14px 8px; border-radius: 16px; background: $a06; border: 1px solid $a25; display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .rg-icon { position: relative; width: 44px; height: 44px; border-radius: 999px; background: $d14; color: var(--accent2); display: flex; align-items: center; justify-content: center; font-size: 22px; }
     .rg-icon svg { width: 22px; height: 22px; }
+    .rg-icon svg.no-ic { width: 28px; height: 28px; }
     /* قاعدة منع: شارة حمراء صغيرة بزاوية الدائرة، ما تلمس الأيقونة */
-    .no-badge { position: absolute; top: -3px; left: -3px; display: flex; width: 18px; height: 18px; border-radius: 999px; background: #fff; }
-    .no-badge svg { width: 18px !important; height: 18px !important; display: block; }
     .rg-text { font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--text); }
     .section-shell > .timeline + .rules-grid,
     .section-shell > .program-rail + .rules-list, .section-shell > .program-rail + .rules-grid,
@@ -435,27 +443,45 @@ String _sectionStylesCss(InvitationDraft draft) {
 
     .rsvp-s-cards .rsvp-submit, .rsvp-s-wide .rsvp-submit, .rsvp-s-question .rsvp-submit { min-height: 52px; border-radius: 999px; font-size: 16px; }
 
-    /* الأزرار الثابتة: شريط تحت */
+    /* الأزرار الثابتة: شريط بلون القالب عائم بعرض الشاشة، أيقونات بيضاء بنص
+       صغير، وبالنص زر ذهبي بارز (الكاميرا، أو الحضور لو ما فيه كاميرا). */
     .fab-container.fab-bar {
-      left: 50%; right: auto; bottom: 14px; transform: translateX(-50%);
-      flex-direction: row; gap: 4px; padding: 6px;
-      border-radius: 999px; background: rgba(255,255,255,.78);
-      border: 1px solid rgba(255,255,255,.9);
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 8px 28px rgba(0,0,0,.18);
-      max-width: calc(100% - 24px);
+      left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      flex-direction: row; align-items: center; justify-content: space-around; gap: 2px; padding: 6px 6px;
+      min-height: 66px; border-radius: 26px;
+      background-color: var(--accent);
+      background-image: linear-gradient(135deg, rgba(255,255,255,.10), rgba(0,0,0,.28));
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 18px 36px -12px $a35, 0 4px 10px rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.16);
+      max-width: 520px; margin: 0 auto;
     }
     .fb-item {
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-      min-width: 64px; min-height: 52px; padding: 4px 10px; border-radius: 999px;
-      border: none; background: transparent; color: var(--accent);
-      font-family: $body; font-size: 11.5px; font-weight: 700; text-decoration: none; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      flex: 1 1 0; min-width: 0; max-width: 76px; min-height: 52px; padding: 4px 2px; border-radius: 18px;
+      border: none; background: transparent; color: rgba(255,255,255,.9);
+      font-family: $body; font-size: 10.5px; font-weight: 600; line-height: 1.1; white-space: nowrap;
+      text-decoration: none; cursor: pointer;
+      -webkit-tap-highlight-color: transparent; transition: transform .15s ease, background .2s ease;
     }
+    .fb-item:active { transform: scale(.94); background: rgba(255,255,255,.12); }
+    .fb-item:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .fb-item .fb-ic { display: flex; align-items: center; justify-content: center; }
     .fb-item svg { width: 22px; height: 22px; }
-    .fb-item .emo { font-size: 20px; }
-    .fb-whatsapp { color: #1DA851; }
-    .fb-rsvp { background: var(--accent); color: #fff; }
-    body.has-fab-bar .page, body.has-fab-single .page { padding-bottom: 92px; }
+    .fab-bar .fb-hero { flex: none; max-width: none; width: 76px; margin-top: -40px; gap: 5px; color: #fff; font-weight: 700; }
+    .fab-bar .fb-hero:active { background: transparent; }
+    .fab-bar .fb-hero .fb-ic {
+      width: 64px; height: 64px; border-radius: 999px; color: var(--accent);
+      background: linear-gradient(145deg, #F6DFA0, #CFA34E 55%, #B9893A);
+      border: 4px solid var(--bg); box-shadow: 0 10px 22px -6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.5);
+      position: relative; overflow: hidden;
+    }
+    .fab-bar .fb-hero .fb-ic::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%;
+      background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-18deg);
+      animation: fbShine 4.5s ease-in-out 1.5s infinite; }
+    @keyframes fbShine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+    .fab-bar .fb-hero svg { width: 28px; height: 28px; position: relative; z-index: 1; }
+    @media (prefers-reduced-motion: reduce) { .fb-item { transition: none; } .fab-bar .fb-hero .fb-ic::after { animation: none; } }
+    body.has-fab-bar .page, body.has-fab-single .page { padding-bottom: 104px; }
     body.has-fab-col .page { padding-bottom: 72px; }
 
     /* الأزرار الثابتة: زر واحد */
@@ -465,8 +491,9 @@ String _sectionStylesCss(InvitationDraft draft) {
     .fab-single.open .fs-toggle { transform: rotate(45deg); }
     .fs-menu { display: none; flex-direction: column; gap: 8px; }
     .fab-single.open .fs-menu { display: flex; }
-    .fs-menu .fb-item { flex-direction: row; gap: 8px; min-height: 44px; padding: 6px 16px 6px 12px; background: rgba(255,255,255,.92); box-shadow: 0 4px 14px rgba(0,0,0,.15); font-size: 13px; }
+    .fs-menu .fb-item { flex: none; max-width: none; flex-direction: row; gap: 8px; min-height: 44px; padding: 6px 16px 6px 12px; background: rgba(255,255,255,.92); box-shadow: 0 4px 14px rgba(0,0,0,.15); font-size: 13px; color: var(--accent); }
     .fs-menu .fb-rsvp { background: var(--accent); color: #fff; }
+    .fs-menu .fb-item .fb-ic { width: 26px; height: 26px; background: transparent; }
 
     @media print {
       .fab-bar, .fab-single { display: none !important; }
@@ -476,9 +503,6 @@ String _sectionStylesCss(InvitationDraft draft) {
 ''';
 }
 
-const String _iconSparkle =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>';
 const String _iconSmoke =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<rect x="2" y="14" width="16" height="4" rx="1"/><path d="M21 14v4M18 3c0 2-2 2-2 4s2 2 2 4"/></svg>';

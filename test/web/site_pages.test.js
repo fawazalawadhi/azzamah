@@ -34,7 +34,10 @@ for (const page of ['privacy', 'faq', 'terms']) {
   check(`${page}: parses without errors`, errors.length === 0);
   check(`${page}: rtl arabic with mobile viewport`, doc.documentElement.dir === 'rtl' && doc.documentElement.lang === 'ar' && !!doc.querySelector('meta[name=viewport]'));
   check(`${page}: has a title and h1`, !!doc.title && !!doc.querySelector('h1'));
-  check(`${page}: no scripts`, doc.querySelectorAll('script').length === 0);
+  // صفحات ثابتة: ولا سكربت، إلا سكربت الأسئلة الصغير اللي يقرا عرض الإطلاق من plan_limits.
+  const scripts = [...doc.querySelectorAll('script')];
+  check(`${page}: no scripts (except the faq offer line)`, scripts.length === 0 ||
+    (page === 'faq' && scripts.length === 1 && !scripts[0].src && scripts[0].textContent.includes('plan_limits') && scripts[0].textContent.includes('faq-offer')));
   check(`${page}: no-cache header in firebase.json`, noCache.includes(`/${page}/index.html`));
   const links = [...doc.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'));
   const local = links.filter((h) => h.startsWith('/'));
@@ -45,11 +48,14 @@ for (const page of ['privacy', 'faq', 'terms']) {
   });
   check(`${page}: every local link exists (${local.length})`, missing.length === 0 || console.log('  missing', missing));
   const external = links.filter((h) => !h.startsWith('/'));
-  check(`${page}: only WhatsApp and support email outside the site`, external.every((h) => h === 'https://wa.me/967783092182' || h === 'mailto:support@azzamah.com'));
+  check(`${page}: only WhatsApp and support email outside the site`, external.every((h) => h === 'https://wa.me/967783092182' || h.startsWith('https://wa.me/967783092182?text=') || h === 'mailto:support@azzamah.com'));
   check(`${page}: no em dash`, !html.includes('—'));
 }
 
 const faq = read('public/faq/index.html');
+check('faq: basic plan official price and launch offer', faq.includes('5,000 ريال يمني قديم (40 ريال سعودي)') && faq.includes('3,500 ريال يمني قديم (25 ريال سعودي)'));
+check('home: basic plan shows the launch offer', home.includes('data-tier="standard"') && home.includes('<b>3,500</b>') && home.includes('بدل 5,000 ريال يمني قديم · 40 ريال سعودي'));
+check('home: no emoji left', !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(home.replace(/<!--[\s\S]*?-->/g, '').replace(/\u2713/g, '')));
 check('faq: prices match the homepage', ['3,000', '8,000', '15,000', '5,000', '3,000'].every((p) => home.includes(p) && faq.includes(p)));
 const terms = read('public/terms/index.html');
 check('terms: refund and activation match the faq', terms.includes('70%') && terms.includes('12 ساعة') && faq.includes('70%') && faq.includes('12 ساعة'));

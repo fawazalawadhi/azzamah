@@ -112,11 +112,11 @@
     <div class="a">
       <p>السعر للدعوة الواحدة، وتدفعه مرة وحدة:</p>
       <ul>
-        <li><span><b>البسيطة، 3,000 ريال يمني قديم (25 ريال سعودي):</b> كل الأساسيات، لحد 50 رد حضور و50 ضيف في القائمة.</span></li>
+        <li><span><b>البسيطة، 5,000 ريال يمني قديم (40 ريال سعودي)<span id="faq-offer">، وعليها الحين عرض الإطلاق بـ 3,500 ريال يمني قديم (25 ريال سعودي)</span>:</b> كل الأساسيات، لحد 50 رد حضور و50 ضيف في القائمة.</span></li>
         <li><span><b>الزفاف، 8,000 ريال يمني قديم (60 ريال سعودي):</b> كل القوالب وكل المزايا (فيديو، عرض صور، أشكال الأقسام، ملف PDF)، لحد 300.</span></li>
         <li><span><b>البوابة، 15,000 ريال يمني قديم (110 ريال سعودي):</b> كل مزايا الزفاف، ومعها تذكرة باركود لكل ضيف وبوابة الحارس.</span></li>
       </ul>
-      <p>وفيه خدمتين إضافيتين مع أي باقة: نجهّز الدعوة لك بالكامل بـ 5,000 ريال يمني قديم، والتسليم المستعجل في نفس اليوم بـ 3,000 ريال يمني قديم (25 ريال سعودي). والتفاصيل كاملة في <a href="/#pricing">صفحة الأسعار</a>.</p>
+      <p>وفيه خدمتين إضافيتين مع أي باقة: نجهّز الدعوة لك بالكامل بـ 5,000 ريال يمني قديم (وبالريال السعودي <a href="https://wa.me/967783092182?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%A8%D8%BA%D9%89%20%D8%AE%D8%AF%D9%85%D8%A9%20%C2%AB%D9%86%D8%AC%D9%87%D9%91%D8%B2%D9%87%D8%A7%20%D9%84%D9%83%20%D8%A8%D8%A7%D9%84%D9%83%D8%A7%D9%85%D9%84%C2%BB%20%D9%88%D8%A3%D8%AF%D9%81%D8%B9%20%D8%A8%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D9%84%20%D8%A7%D9%84%D8%B3%D8%B9%D9%88%D8%AF%D9%8A" target="_blank" rel="noopener noreferrer">تواصل معنا</a>)، والتسليم المستعجل في نفس اليوم بـ 3,000 ريال يمني قديم (25 ريال سعودي). والتفاصيل كاملة في <a href="/#pricing">صفحة الأسعار</a>.</p>
     </div>
   </details>
 
@@ -256,5 +256,23 @@
   <a href="/">الرئيسية</a> · <a href="/privacy/">سياسة الخصوصية</a> · <a href="/terms/">الشروط والأحكام</a> · <a href="/download/">حمّل التطبيق</a>
   <div>© 2026 عزّامة</div>
 </footer>
+<script>
+  // عرض الإطلاق يختفي من هنا لو الأدمن طفاه (phase23)، ويتحدّث سعره لو تغيّر.
+  (function () {
+    var el = document.getElementById('faq-offer');
+    if (!el || !window.fetch) return;
+    var KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+    fetch('https://sayhaiiirpecqioxhcke.supabase.co/rest/v1/plan_limits?select=tier,price_sar,offer_active,offer_price_yer,offer_price_saudi&tier=eq.standard', {
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }
+    }).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+      var r = rows && rows[0];
+      if (!r || !('offer_active' in r)) return;
+      var ok = r.offer_active === true && r.offer_price_yer > 0 && r.offer_price_saudi > 0 && r.offer_price_yer < r.price_sar;
+      if (!ok) { el.hidden = true; return; }
+      var f = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+      el.textContent = '، وعليها الحين عرض الإطلاق بـ ' + f(r.offer_price_yer) + ' ريال يمني قديم (' + f(r.offer_price_saudi) + ' ريال سعودي)';
+    }).catch(function () {});
+  })();
+</script>
 </body>
 </html>

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models/event_category.dart';
 import '../models/gallery_layout.dart';
 import '../models/invitation_draft.dart';
+import '../models/particle_shapes.dart';
 import '../models/invitation_section.dart';
 import '../models/overlay_element.dart';
 import '../models/plan_limits.dart';
@@ -180,6 +181,11 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setFilterCamera(bool value) {
+    _draft.filterCamera = value;
+    notifyListeners();
+  }
+
   void setGateImage(String? path) {
     _draft.gateImagePath = (path == null || path.isEmpty) ? null : path;
     notifyListeners();
@@ -232,7 +238,8 @@ class DesignProvider extends ChangeNotifier {
       ..isPublished = false
       ..slug = null
       // دعوة جديدة: غطاء الفتح دايم (حتى لو القالب أقدم منه)
-      ..openingGate = true;
+      ..openingGate = true
+      ..filterCamera = true;
     // دعوة جديدة من قالب: لازم ننسى أي دعوة كنا نعدّلها قبل، وإلا النشر
     // يكتب فوق تلك الدعوة القديمة بدل ما ينشئ دعوة جديدة.
     editingInvitationId = null;
@@ -309,7 +316,7 @@ class DesignProvider extends ChangeNotifier {
   /// يتحكم بحجم خط تصميم العنوان الزخرفي (بعض تصاميم معرض "اختر تصميم
   /// للعنوان" تطلع أصغر من غيرها بنفس الحجم الافتراضي).
   void setTitleDesignFontSize(double size) {
-    _draft.titleDesignFontSize = size.clamp(16, 120);
+    _draft.titleDesignFontSize = size.clamp(16, 180);
     notifyListeners();
   }
 
@@ -340,7 +347,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setExtraNoteFontSize(double size) {
-    _draft.extraNoteFontSize = size.clamp(12, 26);
+    _draft.extraNoteFontSize = size.clamp(12, 40);
     notifyListeners();
   }
 
@@ -349,8 +356,46 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setTitleFontSize(double size) {
+    _draft.titleFontSize = size.clamp(18, 96);
+    notifyListeners();
+  }
+
+  void setPhotoCover(bool v) {
+    _draft.photoCover = v;
+    // أول مرة: السطر الأول اسم القاعة من بيانات الدعوة، يعدّله أو يحذفه.
+    final venue = (_draft.locationText ?? '').trim();
+    if (v && _draft.photoCoverLines.isEmpty && venue.isNotEmpty) {
+      _draft.photoCoverLines = [
+        {'text': venue, 'icon': 'place'}
+      ];
+    }
+    notifyListeners();
+  }
+
+  void addPhotoCoverLine() {
+    if (_draft.photoCoverLines.length >= 3) return;
+    _draft.photoCoverLines = [..._draft.photoCoverLines, {'text': '', 'icon': ''}];
+    notifyListeners();
+  }
+
+  void updatePhotoCoverLine(int i, {String? text, String? icon}) {
+    if (i < 0 || i >= _draft.photoCoverLines.length) return;
+    final l = Map<String, String>.from(_draft.photoCoverLines[i]);
+    if (text != null) l['text'] = text;
+    if (icon != null) l['icon'] = icon;
+    _draft.photoCoverLines = [..._draft.photoCoverLines]..[i] = l;
+    notifyListeners();
+  }
+
+  void removePhotoCoverLine(int i) {
+    if (i < 0 || i >= _draft.photoCoverLines.length) return;
+    _draft.photoCoverLines = [..._draft.photoCoverLines]..removeAt(i);
+    notifyListeners();
+  }
+
   void setClosingNamesFontSize(double size) {
-    _draft.closingNamesFontSize = size.clamp(16, 38);
+    _draft.closingNamesFontSize = size.clamp(16, 84);
     notifyListeners();
   }
 
@@ -360,7 +405,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setHostIntroFontSize(double size) {
-    _draft.hostIntroFontSize = size.clamp(12, 26);
+    _draft.hostIntroFontSize = size.clamp(12, 40);
     notifyListeners();
   }
 
@@ -370,7 +415,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setAttendanceNoteFontSize(double size) {
-    _draft.attendanceNoteFontSize = size.clamp(12, 24);
+    _draft.attendanceNoteFontSize = size.clamp(12, 36);
     notifyListeners();
   }
 
@@ -398,7 +443,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setWelcomeNoteFontSize(double size) {
-    _draft.welcomeNoteFontSize = size.clamp(12, 30);
+    _draft.welcomeNoteFontSize = size.clamp(12, 44);
     notifyListeners();
   }
 
@@ -436,7 +481,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setHostFamilyLine1FontSize(double size) {
-    _draft.hostFamilyLine1FontSize = size.clamp(14, 32);
+    _draft.hostFamilyLine1FontSize = size.clamp(14, 56);
     notifyListeners();
   }
 
@@ -446,7 +491,7 @@ class DesignProvider extends ChangeNotifier {
   }
 
   void setHostFamilyLine2FontSize(double size) {
-    _draft.hostFamilyLine2FontSize = size.clamp(14, 32);
+    _draft.hostFamilyLine2FontSize = size.clamp(14, 56);
     notifyListeners();
   }
 
@@ -471,6 +516,7 @@ class DesignProvider extends ChangeNotifier {
   void addGalleryImage(String path) {
     final max = planLimits.maxGalleryImages;
     if (max != null && _draft.galleryImagePaths.length >= max) return;
+    if (_draft.galleryImagePaths.length >= kMaxGalleryImages) return;
     _draft.galleryImagePaths.add(path);
     notifyListeners();
   }
@@ -484,7 +530,7 @@ class DesignProvider extends ChangeNotifier {
   // --- عرض شرائح صور متحركة (صور مستقلة عن معرض الصور) ---
   void addSlideshowImage(String path) {
     if (!planLimits.allowSlideshow) return;
-    if (_draft.slideshowImagePaths.length >= 8) return;
+    if (_draft.slideshowImagePaths.length >= kMaxSlideshowImages) return;
     _draft.slideshowImagePaths.add(path);
     notifyListeners();
   }
@@ -607,12 +653,16 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleFallingParticle(String emoji) {
-    if (_draft.fallingParticles.contains(emoji)) {
-      _draft.fallingParticles.remove(emoji);
+  /// يختار شكل تساقط أو يشيله. الإيموجي القديمة بالدعوة تتحوّل لمعرّفات
+  /// الأشكال الجديدة أول ما يعدّل عليها.
+  void toggleFallingParticle(String id) {
+    final ids = normalizeParticleIds(_draft.fallingParticles);
+    if (ids.contains(id)) {
+      ids.remove(id);
     } else {
-      _draft.fallingParticles.add(emoji);
+      ids.add(id);
     }
+    _draft.fallingParticles = ids;
     notifyListeners();
   }
 
@@ -675,16 +725,32 @@ class DesignProvider extends ChangeNotifier {
   // الاستثناء الوحيد هو نوع "أحرف" (شوف addLettersOverlay/lettersMaxCount
   // بالأسفل) اللي يسمح باثنين. لو فيه عنصر موجود مسبقاً، الإضافة تُرفض هنا
   // كخط دفاع أخير حتى لو واجهة المستخدم سمحت بالضغط بأي طريقة.
+  /// حتى [kMaxTextOverlays] نصوص متحركة، وصورة PNG وحدة معها. نوع "أحرف"
+  /// يبقى لحاله (ما يختلط بالنصوص أو الصورة).
+  static const kMaxTextOverlays = 3;
+  int get _textOverlayCount => _draft.overlayElements.where((e) => e.type == OverlayElementType.text).length;
+  bool get _hasLettersOverlay => _draft.overlayElements.any((e) => e.type == OverlayElementType.letters);
+  bool get canAddTextOverlay => !_hasLettersOverlay && _textOverlayCount < kMaxTextOverlays;
+  bool get canAddImageOverlay =>
+      !_hasLettersOverlay && !_draft.overlayElements.any((e) => e.type == OverlayElementType.image);
+
   OverlayElement? addTextOverlay() {
-    if (_draft.overlayElements.isNotEmpty) return null;
-    final element = OverlayElement(id: _newOverlayId(), type: OverlayElementType.text, text: 'نص جديد');
+    if (!canAddTextOverlay) return null;
+    // كل نص جديد ينزل شوي تحت اللي قبله عشان ما يطلعون فوق بعض.
+    final slot = _textOverlayCount;
+    final element = OverlayElement(
+      id: _newOverlayId(),
+      type: OverlayElementType.text,
+      text: 'نص جديد',
+      positionY: const [0.0, 0.25, -0.25][slot % 3],
+    );
     _draft.overlayElements.add(element);
     notifyListeners();
     return element;
   }
 
   OverlayElement? addImageOverlay(String path) {
-    if (_draft.overlayElements.isNotEmpty) return null;
+    if (!canAddImageOverlay) return null;
     final element = OverlayElement(id: _newOverlayId(), type: OverlayElementType.image, imagePath: path, widthFraction: 0.4);
     _draft.overlayElements.add(element);
     notifyListeners();
@@ -783,6 +849,37 @@ class DesignProvider extends ChangeNotifier {
 
   /// لون التسميات الصغيرة/الثانوية (تسميات العد التنازلي، "عدد الحضور
   /// المتوقع"...).
+  /// يطبّق مجموعة ألوان جاهزة بضغطة.
+  void applyPalette({required int primary, required int secondary, required int background, required int text}) {
+    _draft
+      ..primaryColorValue = primary
+      ..secondaryColorValue = secondary
+      ..secondaryColorChosen = true
+      ..backgroundColorValue = background
+      ..textColorValue = text;
+    notifyListeners();
+  }
+
+  /// للأدمن: ينسخ الألوان والخطوط وأشكال الأقسام والتأثيرات من دعوة/قالب
+  /// ثاني، بدون ما يلمس النصوص والصور والمواعيد.
+  void applyStyleFrom(InvitationDraft src) {
+    _draft
+      ..primaryColorValue = src.primaryColorValue
+      ..secondaryColorValue = src.secondaryColorValue
+      ..secondaryColorChosen = src.secondaryColorChosen
+      ..backgroundColorValue = src.backgroundColorValue
+      ..textColorValue = src.textColorValue
+      ..namesFontFamily = src.namesFontFamily
+      ..titlesFontFamily = src.titlesFontFamily
+      ..bodyFontFamily = src.bodyFontFamily
+      ..sectionStyles = Map<String, String>.from(src.sectionStyles)
+      ..gateShape = src.gateShape
+      ..fallingAnimationEnabled = src.fallingAnimationEnabled
+      ..fallingParticles = List<String>.from(src.fallingParticles)
+      ..fallingAnimationDurationSeconds = src.fallingAnimationDurationSeconds;
+    notifyListeners();
+  }
+
   void setMutedTextColor(Color color) {
     _draft.mutedTextColorValue = color.value;
     notifyListeners();

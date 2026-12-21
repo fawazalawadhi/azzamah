@@ -4,6 +4,7 @@ import 'overlay_element.dart';
 import 'invitation_section.dart';
 import 'program_item.dart';
 import 'section_styles.dart';
+import 'gate_shapes.dart';
 
 /// يمثّل مسودة الدعوة كاملة أثناء التصميم: من صورة الغلاف إلى كل قسم
 /// من أقسام صفحة التفاصيل. هذا الكائن بالكامل يُبث لحظياً لشاشة المعاينة
@@ -11,6 +12,7 @@ import 'section_styles.dart';
 ///
 /// البنية مبنية على 6 أقسام مدمجة (A-F) + تأكيد الحضور (بدل 15 قسم صغير
 /// منفصل قديماً) - انظر lib/models/invitation_section.dart لشرح كل قسم.
+
 class InvitationDraft {
   // -------- الغلاف (قبل الكشف) --------
   String titleText; // مثال: "أحمد و سارة" أو "بشرى مولود"
@@ -33,8 +35,20 @@ class InvitationDraft {
   /// ويشتغل الفيديو والموسيقى). الدعوات الجديدة تبدأ فيه، والمنشورة قبله
   /// (ما عندها المفتاح) تبقى على فتحها القديم.
   bool openingGate;
-  String gateShape; // heart | circle | square
+  String gateShape; // انظر kGateShapeList (gate_shapes.dart)
   String? gateImagePath; // صورة تتغلف على الزر، فاضي = الأسماء
+
+  /// كاميرا الفلتر للضيف (الباقات الكبيرة): صورة بإطار الدعوة تنحفظ بجواله
+  /// بس. الدعوات الجديدة تبدأ فيها، والقديمة (بدون المفتاح) بدونها.
+  bool filterCamera;
+
+  /// غلاف بالصورة: الأسماء كبيرة فوق صورة الغلاف، وتحتها حتى 3 أسطر زجاجية
+  /// يكتبها العميل. كل سطر {text, icon} والأيقونة: place/time/heart/ring أو ''.
+  bool photoCover;
+  List<Map<String, String>> photoCoverLines;
+
+  /// حجم خط العنوان المكتوب (الأسماء على الغلاف/أول الدعوة).
+  double titleFontSize;
 
   // ============================================================
   // قسم A: الترحيب والأسماء (العنوان + الشعر + يتشرف + العائلات + الحضور)
@@ -187,6 +201,10 @@ class InvitationDraft {
     this.openingGate = true,
     this.gateShape = 'heart',
     this.gateImagePath,
+    this.filterCamera = true,
+    this.photoCover = false,
+    List<Map<String, String>>? photoCoverLines,
+    this.titleFontSize = 30,
     this.welcomeNoteText = '',
     this.welcomeNoteAlign = 'center',
     this.welcomeNoteFontSize = 16,
@@ -246,6 +264,7 @@ class InvitationDraft {
         slideshowImagePaths = slideshowImagePaths ?? [],
         galleryImagePaths = galleryImagePaths ?? [],
         fallingParticles = fallingParticles ?? [],
+        photoCoverLines = photoCoverLines ?? [],
         sections = sections ?? SectionConfig.defaults(),
         overlayElements = overlayElements ?? [],
         sectionBackgroundImage = sectionBackgroundImage ?? {},
@@ -285,6 +304,10 @@ class InvitationDraft {
     'openingGate': openingGate,
     'gateShape': gateShape,
     'gateImagePath': gateImagePath,
+    'filterCamera': filterCamera,
+    'photoCover': photoCover,
+    'photoCoverLines': photoCoverLines,
+    'titleFontSize': titleFontSize,
     'welcomeNoteText': welcomeNoteText,
     'welcomeNoteAlign': welcomeNoteAlign,
     'welcomeNoteFontSize': welcomeNoteFontSize,
@@ -352,8 +375,17 @@ class InvitationDraft {
     revealVideoPath: json['revealVideoPath'] as String?,
     // مسودة قديمة بدون المفتاح = دعوة قبل الغطاء، تبقى بدونه.
     openingGate: json['openingGate'] as bool? ?? false,
-    gateShape: const {'heart', 'circle', 'square'}.contains(json['gateShape']) ? json['gateShape'] as String : 'heart',
+    gateShape: kGateShapeIds.contains(json['gateShape']) ? json['gateShape'] as String : 'heart',
     gateImagePath: json['gateImagePath'] as String?,
+    filterCamera: json['filterCamera'] as bool? ?? false,
+    photoCover: json['photoCover'] as bool? ?? false,
+    photoCoverLines: (json['photoCoverLines'] as List?)
+            ?.whereType<Map>()
+            .map((m) => {'text': '${m['text'] ?? ''}', 'icon': '${m['icon'] ?? ''}'})
+            .take(3)
+            .toList() ??
+        [],
+    titleFontSize: (json['titleFontSize'] as num?)?.toDouble() ?? 24,
     welcomeNoteText: json['welcomeNoteText'] as String? ?? '',
     welcomeNoteAlign: json['welcomeNoteAlign'] as String? ?? 'center',
     welcomeNoteFontSize: (json['welcomeNoteFontSize'] as num?)?.toDouble() ?? 16,

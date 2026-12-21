@@ -5,14 +5,17 @@ import '../../models/invitation_draft.dart';
 import '../../models/invitation_section.dart';
 import '../../models/overlay_element.dart';
 import '../../models/plan_limits.dart';
+import '../../models/gate_shapes.dart';
 import '../../models/program_item.dart';
 import '../../models/program_rule_icons.dart';
+import '../../models/particle_shapes.dart';
 import '../../models/section_styles.dart';
 import '../../theme/font_catalog.dart';
 import '../public_endpoints.dart';
 import 'local_font_loader.dart';
 
 part 'invitation_section_styles.dart';
+part 'invitation_program_path.dart';
 
 /// يحوّل [InvitationDraft] إلى صفحة HTML كاملة جاهزة للرفع على Supabase
 /// Storage وفتحها من أي متصفح بدون أي حاجة لفلاتر إطلاقاً.
@@ -91,7 +94,8 @@ Future<String> generateInvitationHtml(
   final accent2 = _toHex(draft.accentDetailColorValue);
   final bgColor = _toHex(draft.backgroundColorValue);
   final textColor = _toHex(draft.textColorValue);
-  final mutedColor = _toHex(draft.mutedTextColorValue);
+  // النص الصغير (التسميات) من لون النص نفسه بشفافية، بدل لون مستقل.
+  final mutedColor = _accentRgba(draft.textColorValue, 0.62);
   // فيديو الكشف مقفول على البسيطة (allowVideo، المرحلة 13): فيديو محفوظ
   // بالمسودة من باقة أعلى ما يطلع للضيف، نفس مبدأ hasFalling/hasBgAudio.
   final hasVideo = limits.allowVideo && (draft.revealVideoPath ?? '').trim().isNotEmpty;
@@ -108,7 +112,9 @@ Future<String> generateInvitationHtml(
       limits.allowMusic;
   // صورة الخلفية العامة ميزة مدفوعة (allowPdf) - نفس مبدأ hasFalling/hasBgAudio
   // أعلاه: محفوظة بالمسودة لا يكفي، لازم الباقة الحالية تسمح فيها فعلياً.
-  final hasGeneralBg = limits.allowPdf && (draft.backgroundImagePath ?? '').trim().isNotEmpty;
+  // صورة الخلفية العامة متاحة لكل الباقات (البسيطة كمان). خلفيات الأقسام بس
+  // تبقى ميزة مدفوعة (allowPdf).
+  final hasGeneralBg = (draft.backgroundImagePath ?? '').trim().isNotEmpty;
   // خطوط محلية (غير متوفرة على Google Fonts) مستخدمة فعلياً بهذي الدعوة
   // (الأسماء/العناوين/النصوص) - تُضمَّن كـ base64 مباشرة بالـ HTML، لأنها
   // غير مستضافة على أي CDN، تماماً متل ما فلاتر يشحنها مرفقة بالتطبيق.
@@ -151,8 +157,10 @@ Future<String> generateInvitationHtml(
     body { min-height: 100vh; overflow-x: hidden; }
     .page { max-width: 480px; margin: 0 auto; position: relative; }
 
-    /* -------- صورة خلفية عامة للدعوة (تمتد خلف كل المحتوى) -------- */
-    .page-bg { position: absolute; inset: 0; z-index: 0; }
+    /* -------- صورة خلفية عامة للدعوة: ثابتة بحجم الشاشة خلف المحتوى --------
+       كانت تتمدّد على طول الصفحة كلها (آلاف البكسلات) فتتكبّر وتطلع مغبّشة.
+       الحين بحجم الشاشة فتطلع بدقتها، والمحتوى يمرّ فوقها. */
+    .page-bg { position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 480px; transform: translateX(-50%); z-index: 0; pointer-events: none; }
     .page-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
     /* -------- الغلاف -------- */
@@ -194,6 +202,7 @@ Future<String> generateInvitationHtml(
       display: none; animation: scrollBounce 1.2s ease-in-out infinite alternate; z-index: 3;
     }
     .scroll-hint svg { width: 26px; height: 26px; color: rgba(255,255,255,.7); }
+${_photoCoverCss(draft)}
     @keyframes scrollBounce { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(6px); } }
     .cover.revealed.has-more .scroll-hint { display: block; }
 
@@ -201,13 +210,14 @@ Future<String> generateInvitationHtml(
     .overlay-el { position: absolute; opacity: 0; text-align: center; white-space: pre-line; }
 
     /* -------- قسم A (وأي قسم لاحق يستخدم نفس البطاقة الزجاجية) -------- */
+    /* ترتيب أهدأ: مسافة أكبر بين الأقسام وداخلها، وحدود أخف. */
     .section-shell {
       position: relative;
-      margin: 20px 16px;
-      padding: 24px;
-      border-radius: 24px;
-      background: rgba(255, 255, 255, 0.18);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      margin: 34px 18px;
+      padding: 34px 26px;
+      border-radius: 26px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       text-align: center;
@@ -221,7 +231,7 @@ Future<String> generateInvitationHtml(
       transition: opacity .9s ease-out, transform .9s ease-out;
     }
     .section-shell.revealed { opacity: 1; transform: translateY(0); }
-    .section-shell > * + * { margin-top: 18px; }
+    .section-shell > * + * { margin-top: 26px; }
 
     /* -------- صورة خلفية خاصة بقسم واحد -------- */
     .section-bg-wrapper {
@@ -238,9 +248,12 @@ Future<String> generateInvitationHtml(
     .title-decorative { color: var(--accent); }
     .title-plain {
       font-family: ${_cssFontStack(draft.namesFontFamily)};
-      font-size: 24px;
+      font-size: min(${draft.titleFontSize}px, 18vw);
+      line-height: 1.25;
       font-weight: 700;
       color: var(--accent);
+      max-width: 100%;
+      overflow-wrap: break-word;
     }
     .welcome-note {
       font-family: ${_cssFontStack(draft.bodyFontFamily)};
@@ -261,6 +274,9 @@ Future<String> generateInvitationHtml(
       white-space: pre-line;
     }
     .family-names {
+      line-height: 1.3;
+      max-width: 100%;
+      overflow-wrap: break-word;
       font-family: ${_cssFontStack(draft.namesFontFamily)};
       font-size: ${draft.hostFamilyLine1FontSize}px;
       font-weight: 700;
@@ -278,6 +294,9 @@ Future<String> generateInvitationHtml(
 
     /* -------- قسم B: اسم/أسماء صاحب المناسبة -------- */
     .closing-names {
+      line-height: 1.3;
+      max-width: 100%;
+      overflow-wrap: break-word;
       font-family: ${_cssFontStack(draft.namesFontFamily)};
       font-size: ${draft.closingNamesFontSize}px;
       font-weight: 700;
@@ -355,6 +374,30 @@ Future<String> generateInvitationHtml(
     .map-button svg { width: 18px; height: 18px; flex: none; }
     .map-button { white-space: nowrap; }
     .add-to-calendar { margin-top: 10px; }
+    /* -------- التاريخ كورقة رزنامة -------- */
+    .cal-page { position: relative; width: min(240px, 78%); margin: 18px auto 24px; perspective: 900px;
+      filter: drop-shadow(0 16px 22px ${_accentRgba(draft.primaryColorValue, 0.2)}); }
+    .cal-top { position: relative; height: 56px; border-radius: 18px 18px 0 0; display: flex; align-items: center; justify-content: center;
+      background-color: var(--accent); background-image: linear-gradient(135deg, rgba(255,255,255,.12), rgba(0,0,0,.25));
+      color: #fff; font-family: ${_cssFontStack(draft.titlesFontFamily)}; font-size: 18px; font-weight: 700; }
+    .cal-ring { position: absolute; top: -11px; z-index: 2; width: 11px; height: 26px; border-radius: 8px;
+      background: linear-gradient(#f4eef1, #b9a8b2); box-shadow: inset 0 -2px 0 rgba(0,0,0,.15); }
+    .cal-ring-a { right: 24%; } .cal-ring-b { left: 24%; }
+    .cal-body { position: relative; z-index: 1; padding: 12px 10px 30px; background: #fff; text-align: center;
+      transform-origin: top center; backface-visibility: hidden;
+      -webkit-mask: linear-gradient(#000, #000) top / 100% calc(100% - 10px) no-repeat, radial-gradient(circle at 50% 100%, transparent 6px, #000 6.5px) bottom / 16px 10px repeat-x;
+      mask: linear-gradient(#000, #000) top / 100% calc(100% - 10px) no-repeat, radial-gradient(circle at 50% 100%, transparent 6px, #000 6.5px) bottom / 16px 10px repeat-x; }
+    .cal-day { font-family: ${_cssFontStack(draft.titlesFontFamily)}; font-size: 84px; font-weight: 800; line-height: 1.05; color: var(--accent); }
+    .cal-wd { margin-top: 4px; font-family: ${_cssFontStack(draft.bodyFontFamily)}; font-size: 18px; font-weight: 700; color: var(--text); }
+    .cal-tm { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 6px 14px; border-radius: 999px;
+      background: ${_accentRgba(draft.primaryColorValue, 0.08)}; color: var(--accent); font-family: ${_cssFontStack(draft.bodyFontFamily)}; font-size: 14px; font-weight: 700; }
+    .cal-tm svg { width: 16px; height: 16px; }
+    .cal-under { position: absolute; left: 8px; right: 8px; bottom: -8px; height: 22px; border-radius: 0 0 14px 14px; background: ${_accentRgba(draft.primaryColorValue, 0.08)}; z-index: 0; }
+    .section-shell .cal-body { transform: rotateX(-78deg); opacity: .2; transition: transform 1s cubic-bezier(.2,.9,.3,1.25) .25s, opacity .5s ease .25s; }
+    .section-shell.revealed .cal-body { transform: none; opacity: 1; }
+    .cal-hint { margin-top: 10px; text-align: center; font-size: 12.5px; color: var(--muted, #8a7682); }
+    @media (prefers-reduced-motion: reduce) { .section-shell .cal-body { transform: none; opacity: 1; transition: none; } }
+    @media print { .section-shell .cal-body { transform: none !important; opacity: 1 !important; } }
 
     /* -------- قسم D: عنوان القسم + برنامج الحفل + قواعد وتعليمات -------- */
     .section-header-label {
@@ -362,7 +405,8 @@ Future<String> generateInvitationHtml(
       font-size: 13px;
       font-weight: 600;
       color: var(--accent2);
-      margin-bottom: 10px;
+      margin-bottom: 16px;
+      letter-spacing: .3px;
     }
     .section-shell > .section-header-label + * { margin-top: 0 !important; }
     .section-shell > .timeline + .rules-list { margin-top: 24px; }
@@ -433,17 +477,14 @@ Future<String> generateInvitationHtml(
     }
     .timeline-line-fill.revealed { height: 100%; animation: tlLineShimmer 1.8s linear infinite; }
     @keyframes tlLineShimmer { from { background-position: 0 -160%; } to { background-position: 0 160%; } }
+    /* الفقرة نص بجنب النقطة بدون بطاقة: الوقت صغير بلون الدعوة فوق اسم الفقرة. */
     .timeline-card {
       --tl-dir: 1;
-      max-width: 220px;
-      margin-bottom: 30px;
-      padding: 12px 14px;
-      border-radius: 18px;
-      background: rgba(255, 255, 255, 0.35);
-      border: 1px solid ${_accentRgba(draft.accentDetailColorValue, 0.25)};
-      box-shadow: 0 6px 16px ${_accentRgba(draft.accentDetailColorValue, 0.18)};
+      max-width: 170px;
+      margin-bottom: 34px;
+      padding: 2px 4px;
       opacity: 0;
-      transform: scale(.78) translateX(calc(var(--tl-dir) * 26px));
+      transform: translateX(calc(var(--tl-dir) * 18px));
       transition: opacity .8s ease-out, transform .8s cubic-bezier(.22,.9,.32,1.18);
     }
     .timeline-card.revealed { opacity: 1; transform: scale(1) translateX(0); }
@@ -452,25 +493,22 @@ Future<String> generateInvitationHtml(
     .timeline-card.align-end { text-align: left; }
     .time-badge {
       display: inline-block;
-      padding: 5px 12px;
-      border-radius: 30px;
-      background: ${_accentRgba(draft.accentDetailColorValue, 0.14)};
-      border: 1px solid ${_accentRgba(draft.accentDetailColorValue, 0.4)};
       color: var(--accent2);
       font-family: ${_cssFontStack(draft.bodyFontFamily)};
-      font-size: 12.5px;
-      font-weight: 700;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .3px;
     }
     .timeline-label {
-      margin-top: 6px;
+      margin-top: 3px;
       font-family: ${_cssFontStack(draft.bodyFontFamily)};
-      font-size: 14.5px;
-      font-weight: 500;
+      font-size: 16px;
+      font-weight: 600;
       line-height: 1.4;
       color: var(--text);
     }
 
-    .rules-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+    .rules-list { display: flex; flex-direction: column; gap: 14px; width: 100%; }
     .rule-item {
       display: flex;
       align-items: center;
@@ -483,13 +521,12 @@ Future<String> generateInvitationHtml(
       text-align: right;
     }
     .rule-item .rule-icon {
-      position: relative; flex: none; width: 32px; height: 32px; border-radius: 999px;
+      position: relative; flex: none; width: 40px; height: 40px; border-radius: 999px;
       display: flex; align-items: center; justify-content: center;
       background: ${_accentRgba(draft.primaryColorValue, 0.10)}; color: var(--accent2);
     }
-    .rule-item .rule-icon svg { width: 17px; height: 17px; display: block; }
-    .rule-item .rule-icon .no-badge { position: absolute; top: -3px; left: -3px; display: flex; width: 14px; height: 14px; border-radius: 999px; background: #fff; }
-    .rule-item .rule-icon .no-badge svg { width: 14px; height: 14px; }
+    .rule-item .rule-icon svg { width: 20px; height: 20px; display: block; }
+    .rule-item .rule-icon svg.no-ic { width: 26px; height: 26px; }
     .rule-item .rule-text {
       flex: 1;
       min-width: 0;
@@ -796,21 +833,29 @@ Future<String> generateInvitationHtml(
       gap: 12px;
       z-index: 40;
     }
+    /* أزرار جانبية (الباقة البسيطة): دوائر بلون القالب بأيقونة بيضاء، نفس روح
+       الشريط بالباقات الكبيرة. */
     .fab {
-      width: 48px;
-      height: 48px;
+      width: 52px;
+      height: 52px;
       border-radius: 999px;
       display: flex;
       align-items: center;
       justify-content: center;
-      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      background-color: var(--accent);
+      background-image: linear-gradient(135deg, rgba(255,255,255,.12), rgba(0,0,0,.25));
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 10px 24px -8px ${_accentRgba(draft.primaryColorValue, 0.6)}, 0 2px 5px rgba(0, 0, 0, 0.12);
+      color: #fff;
       cursor: pointer;
       text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform .15s ease;
     }
-    .fab svg { width: 22px; height: 22px; color: #fff; }
-    .fab-whatsapp { background: #25D366; box-shadow: 0 4px 14px rgba(37, 211, 102, 0.45); }
-    .fab-gifts { background: var(--accent); box-shadow: 0 4px 14px ${_accentRgba(draft.primaryColorValue, 0.45)}; }
-    .fab-pdf { background: #6B6B6B; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+    .fab:active { transform: scale(.94); }
+    .fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .fab svg { width: 23px; height: 23px; color: currentColor; }
+    .fab-container { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 
     /* -------- نافذة الهدايا -------- */
     .gifts-overlay {
@@ -916,6 +961,9 @@ Future<String> generateInvitationHtml(
       animation-iteration-count: infinite, infinite;
     }
     .falling-particle img { display: block; }
+    .falling-particle svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.18)); }
+    @keyframes fallSpin { from { transform: rotate(0deg) rotateY(0deg); } to { transform: rotate(360deg) rotateY(180deg); } }
+    @keyframes fallTilt { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
     @keyframes fallDown {
       0% { transform: translateY(-10vh); opacity: 0; }
       6% { opacity: 1; }
@@ -930,6 +978,7 @@ Future<String> generateInvitationHtml(
     }
 
 ${_sectionStylesCss(draft)}
+${_programPathCss(draft)}
     /* -------- تنسيق الطباعة (زر PDF): يفرض ظهور كل شي كامل بدون انتظار
        حركات السكرول، ويخفي العناصر التفاعلية اللي ما لها معنى بورقة
        مطبوعة (أزرار عائمة، تلميحات، تساقط، نافذة الهدايا). -------- */
@@ -978,7 +1027,9 @@ ${_gateCss(draft)}
   ${_buildRevealScript(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay, hasBgAudio: hasBgAudio)}
   ${_buildFallingScript(draft, hasFalling: hasFalling)}
   ${_buildScrollAnimationsScript(draft)}
+  ${_programPathScript()}
   ${_buildRsvpAndFabScript(draft, limits, preview: preview)}
+  ${_hasFilterCamera(draft, limits) ? _buildFilterCamera(draft) : ''}
   ${preview ? _previewBridgeScript(previewScrollY) : ''}
 </body>
 </html>
@@ -988,6 +1039,62 @@ ${_gateCss(draft)}
 /// -------- الغلاف: صورة + (اختياري) فيديو كشف يشتغل بالضغط + تلميح ضغط
 /// نابض + تلميح سكرول + طبقة العناصر المتحركة. مطابق لـ _CoverHeader
 /// بـ live_preview.dart. --------
+/// -------- الغلاف بالصورة: الأسماء بخط كبير فوق الصورة، وتحتها التاريخ
+/// وحتى 3 أسطر زجاجية يكتبها العميل (بأيقونة صغيرة لو اختارها). --------
+String _photoCover(InvitationDraft d) {
+  if (!d.photoCover) return '';
+  final names = d.titleText.trim();
+  final date = d.eventDate == null ? '' : DateFormat('EEEE d MMMM yyyy', 'ar').format(d.eventDate!);
+  const icons = {
+    'place': '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/>',
+    'time': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    'heart': '<path d="M12 20s-7-4.35-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 5c-2.5 4.65-9.5 9-9.5 9Z"/>',
+    'ring': '<circle cx="12" cy="15" r="6"/><path d="m12 9-2.5-2.5L11 4h2l1.5 2.5Z"/>',
+  };
+  final lines = d.photoCoverLines.where((l) => (l['text'] ?? '').trim().isNotEmpty).take(3).toList();
+  final buf = StringBuffer('<div class="pcv" aria-hidden="false"><div class="pcv-in">');
+  if (names.isNotEmpty) buf.write('<h1 class="pcv-names">${_esc(names)}</h1>');
+  if (date.isNotEmpty) buf.write('<div class="pcv-date">${_esc(date)}</div>');
+  if (lines.isNotEmpty) {
+    buf.write('<div class="pcv-lines">');
+    for (var i = 0; i < lines.length; i++) {
+      final ic = icons[lines[i]['icon']];
+      final icon = ic == null ? '' : _pIco(ic);
+      buf.write('<div class="pcv-line" style="--k:$i">$icon<span>${_esc(lines[i]['text']!.trim())}</span></div>');
+    }
+    buf.write('</div>');
+  }
+  buf.write('</div></div>');
+  return buf.toString();
+}
+
+String _photoCoverCss(InvitationDraft d) {
+  if (!d.photoCover) return '';
+  final names = _cssFontStack(d.namesFontFamily);
+  final body = _cssFontStack(d.bodyFontFamily);
+  return '''
+    .pcv { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: flex; align-items: flex-end;
+      background: linear-gradient(180deg, rgba(0,0,0,0) 38%, rgba(0,0,0,.28) 62%, rgba(0,0,0,.62) 100%); }
+    .pcv-in { width: 100%; padding: 0 24px calc(104px + env(safe-area-inset-bottom, 0px)); text-align: center; color: #fff; }
+    .pcv-names { margin: 0; font-family: $names; font-weight: 700; line-height: 1.2;
+      font-size: min(${(d.titleFontSize * 1.7).round()}px, 19vw); text-shadow: 0 6px 28px rgba(0,0,0,.35); overflow-wrap: break-word;
+      animation: pcvUp 1.1s cubic-bezier(.22,.9,.32,1) .25s both; }
+    .pcv-date { display: inline-block; margin-top: 14px; padding: 7px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.55);
+      font-family: $body; font-size: 14px; font-weight: 700; letter-spacing: .3px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      animation: pcvUp 1s cubic-bezier(.22,.9,.32,1) .5s both; }
+    .pcv-lines { display: flex; flex-direction: column; gap: 10px; margin: 26px auto 0; max-width: 380px; }
+    .pcv-line { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px 18px; border-radius: 18px;
+      background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.34);
+      backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+      font-family: $body; font-size: 15.5px; font-weight: 600; line-height: 1.4; box-shadow: 0 10px 28px -12px rgba(0,0,0,.4);
+      animation: pcvUp .9s cubic-bezier(.22,.9,.32,1) both; animation-delay: calc(.75s + var(--k) * .14s); }
+    .pcv-line svg { flex: none; width: 19px; height: 19px; opacity: .9; }
+    @keyframes pcvUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    html.gate-on .pcv-names, html.gate-on .pcv-date, html.gate-on .pcv-line { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) { .pcv-names, .pcv-date, .pcv-line { animation: none; } }
+''';
+}
+
 String _buildCover(InvitationDraft draft, {required bool hasVideo, required bool hasSectionsBelow, required bool hasOverlay}) {
   final coverPath = draft.coverImagePath;
   final coverImg = (coverPath == null || coverPath.isEmpty)
@@ -1005,6 +1112,7 @@ String _buildCover(InvitationDraft draft, {required bool hasVideo, required bool
     $videoTag
     $coverImg
     $overlayLayer
+    ${_photoCover(draft)}
     <button type="button" class="cover-tap-area" id="cover-tap" aria-label="تشغيل"></button>
     <div class="tap-hint" id="tap-hint">$_iconPlay</div>
     <div class="scroll-hint" id="scroll-hint">$_iconChevronDown</div>
@@ -1014,41 +1122,20 @@ String _buildCover(InvitationDraft draft, {required bool hasVideo, required bool
 /// -------- غطاء الفتح: الغلاف مغبّش ورا زجاج بلون الدعوة، وبالنص زر كبير
 /// (قلب أو دائرة أو مربع) فيه صورة العميل أو حروف الأسماء. الضغطة تفتح
 /// الدعوة وتشغّل الفيديو والموسيقى بالصوت (المتصفح يسمح بالتشغيل بعد ضغطة).
-const _gateShapes = <String, String>{
-  'heart': 'M50 90 C22 70 4 54 4 33 C4 18 15 8 29 8 C38 8 45 13 50 21 C55 13 62 8 71 8 C85 8 96 18 96 33 C96 54 78 70 50 90 Z',
-  'circle': 'M50 4 A46 46 0 1 1 49.99 4 Z',
-  'square': 'M24 5 H76 A19 19 0 0 1 95 24 V76 A19 19 0 0 1 76 95 H24 A19 19 0 0 1 5 76 V24 A19 19 0 0 1 24 5 Z',
-};
-
-/// حروف الأسماء للزر لو ما فيه صورة: "سالم وريم" -> "س & ر".
-String _gateInitials(InvitationDraft d) {
-  final raw = (d.closingNamesText.trim().isNotEmpty ? d.closingNamesText : d.titleText).trim();
-  final parts = raw
-      .split(RegExp(r'\s*&\s*|\s*،\s*|\s*,\s*|\s+و(?=\S)'))
-      .map((p) => p.trim())
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '';
-  String first(String p) {
-    final t = p.replaceFirst(RegExp(r'^ال'), '');
-    return t.isEmpty ? p.substring(0, 1) : t.substring(0, 1);
-  }
-  return parts.length >= 2 ? '${first(parts[0])} & ${first(parts[1])}' : first(parts[0]);
-}
-
 /// الغطاء: لوحين زجاج (يسار ويمين) يغبّشون الدعوة اللي وراهم، بينهم خط
 /// خفيف بالنص، وفوقهم الشكل (صورة العميل أو حروف الأسماء). عند الضغط
 /// يختفي الشكل بسرعة، وبعدها ينسحب كل لوح لجهته مثل الستارة.
 String _buildGate(InvitationDraft d) {
-  final path = _gateShapes[d.gateShape] ?? _gateShapes['heart']!;
+  final path = gateShapeById(d.gateShape).svgPath;
   final img = (d.gateImagePath ?? '').trim();
-  final names = d.closingNamesText.trim().isNotEmpty ? d.closingNamesText.trim() : d.titleText.trim();
-  final initials = _gateInitials(d);
+  // بدون صورة: الشكل بلون الدعوة وبنصه أيقونة ظرف خفيفة (ما نكتب أي اسم).
+  final iconY = d.gateShape == 'heart' ? 40 : (d.gateShape == 'arch' ? 58 : 50);
   final fill = img.isNotEmpty
       ? '<image href="${_esc(img)}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" clip-path="url(#az-gate-clip)"/>'
       : '<path d="$path" fill="url(#az-gate-grad)"/>'
           '<path d="$path" fill="url(#az-gate-gloss)"/>'
-          '<text x="50" y="${d.gateShape == 'heart' ? 47 : 52}" text-anchor="middle" dominant-baseline="middle" class="az-gate-initials">${_esc(initials)}</text>';
+          '<g transform="translate(50 $iconY)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".92">'
+          '<rect x="-15" y="-10" width="30" height="21" rx="3"/><path d="M-14 -8 0 3 14 -8"/></g>';
   return '''
   <script>document.documentElement.classList.add('gate-on');</script>
   <div class="az-gate" id="az-gate">
@@ -1074,8 +1161,7 @@ String _buildGate(InvitationDraft d) {
           <path d="$path" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.6"/>
         </svg>
       </div>
-      ${names.isNotEmpty ? '<div class="az-gate-names">${_esc(names)}</div>' : ''}
-      <div class="az-gate-hint">اضغط لفتح الدعوة</div>
+      <div class="az-gate-hint"><span class="az-gate-line"></span><span>اضغط لفتح الدعوة</span><span class="az-gate-line"></span></div>
     </div>
     <button type="button" class="az-gate-hit" id="az-gate-btn" aria-label="اضغط لفتح الدعوة"></button>
   </div>
@@ -1129,41 +1215,185 @@ String _gateCss(InvitationDraft d) => '''
     }
     .az-gate.opening .az-gate-face { transform: scale(.82); opacity: 0; }
     .az-gate-shape {
-      width: min(64vw, 270px); height: min(64vw, 270px);
-      filter: drop-shadow(0 18px 38px rgba(0,0,0,.32));
-      animation: azGateBreath 2.6s ease-in-out infinite;
+      width: min(42vw, 180px); height: min(42vw, 180px);
+      filter: drop-shadow(0 14px 30px rgba(0,0,0,.30));
     }
     .az-gate-shape svg { width: 100%; height: 100%; display: block; overflow: visible; }
     .az-gs1 { stop-color: var(--accent); }
     .az-gs2 { stop-color: var(--accent2); }
-    .az-gate-initials { font-family: ${_cssFontStack(d.namesFontFamily)}; font-size: 17px; font-weight: 700; fill: #fff; }
-    .az-gate-sweep { animation: azGateSweep 3.2s ease-in-out infinite; }
-    .az-gate-names {
-      max-width: 86vw; text-align: center; color: #fff;
-      font-family: ${_cssFontStack(d.namesFontFamily)}; font-size: 26px; line-height: 1.35;
-      text-shadow: 0 2px 14px rgba(0,0,0,.45);
-    }
+    .az-gate-sweep { animation: azGateSweep 4.5s ease-in-out infinite; }
     .az-gate-hint {
-      padding: 9px 20px; border-radius: 999px;
-      background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.55); color: #fff;
-      font-family: ${_cssFontStack(d.bodyFontFamily)}; font-size: 15px; font-weight: 700;
-      text-shadow: 0 1px 6px rgba(0,0,0,.3);
-      animation: azGateHint 1.6s ease-in-out infinite alternate;
+      display: flex; align-items: center; gap: 12px; color: #fff;
+      font-family: ${_cssFontStack(d.bodyFontFamily)}; font-size: 15px; font-weight: 600; letter-spacing: .3px;
+      text-shadow: 0 1px 10px rgba(0,0,0,.45);
     }
+    .az-gate-line { width: 30px; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.85), rgba(255,255,255,0)); }
     .az-gate-hit {
       position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; border: 0; padding: 0; margin: 0;
       background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;
     }
     .az-gate.opening .az-gate-hit { pointer-events: none; }
-    .az-gate.opening .az-gate-shape, .az-gate.opening .az-gate-sweep, .az-gate.opening .az-gate-hint { animation: none; }
-    @keyframes azGateBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
-    @keyframes azGateSweep { 0% { transform: translateX(0) skewX(-18deg); } 60%, 100% { transform: translateX(200px) skewX(-18deg); } }
-    @keyframes azGateHint { from { opacity: .78; } to { opacity: 1; } }
+    .az-gate.opening .az-gate-sweep { animation: none; }
+    @keyframes azGateSweep { 0%, 55% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(200px) skewX(-18deg); } }
     @media (prefers-reduced-motion: reduce) {
-      .az-gate-shape, .az-gate-sweep, .az-gate-hint { animation: none; }
+      .az-gate-sweep { animation: none; }
       .az-gate-half { transition-duration: .5s; }
     }
 ''';
+
+/// -------- كاميرا الفلتر للضيف (الباقات الكبيرة): يفتح كاميرا الجوال
+/// وفوق الصورة إطار أنيق بلون الدعوة واسم صاحب المناسبة والتاريخ والمكان.
+/// الصورة تنحفظ بجوال الضيف أو يشاركها، وما تنرفع ولا تنحفظ عندنا أبداً.
+bool _hasFilterCamera(InvitationDraft d, PlanLimits limits) => d.filterCamera && limits.allowPdf;
+
+String _buildFilterCamera(InvitationDraft d) {
+  final names = d.closingNamesText.trim().isNotEmpty ? d.closingNamesText.trim() : d.titleText.trim();
+  final date = d.eventDate == null ? '' : DateFormat('EEEE d MMMM yyyy', 'ar').format(d.eventDate!);
+  final venue = (d.locationText ?? '').trim();
+  final cfg = jsonEncode({
+    'names': names,
+    'date': date,
+    'venue': venue,
+    'accent': _toHex(d.primaryColorValue),
+    'accent2': _toHex(d.accentDetailColorValue),
+    'namesFont': _cssFontStack(d.namesFontFamily),
+    'bodyFont': _cssFontStack(d.bodyFontFamily),
+  });
+  return '''
+  <div class="fc" id="fc" hidden>
+    <canvas class="fc-canvas" id="fc-canvas" width="1080" height="1440"></canvas>
+    <img class="fc-shot" id="fc-shot" alt="" hidden>
+    <button type="button" class="fc-x" id="fc-x" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="fc-bar" id="fc-live">
+      <button type="button" class="fc-sm" id="fc-flip" aria-label="قلب الكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg></button>
+      <button type="button" class="fc-shutter" id="fc-snap" aria-label="التقط الصورة"></button>
+      <span class="fc-sm fc-ghost"></span>
+    </div>
+    <div class="fc-bar fc-after" id="fc-after" hidden>
+      <button type="button" class="fc-btn" id="fc-again">صورة ثانية</button>
+      <button type="button" class="fc-btn fc-main" id="fc-save">حفظ الصورة</button>
+    </div>
+    <div class="fc-note" id="fc-note">الصورة تنحفظ بجوالك بس</div>
+    <input type="file" accept="image/*" capture="user" id="fc-file" hidden>
+  </div>
+  <style>
+    .fc { position: fixed; inset: 0; z-index: 9500; background: #0d0a0c; display: flex; align-items: center; justify-content: center; }
+    .fc[hidden] { display: none; }
+    .fc-canvas, .fc-shot { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .fc-canvas[hidden], .fc-shot[hidden] { display: none; }
+    .fc-x { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 14px; width: 42px; height: 42px; border-radius: 999px; border: 0; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; }
+    .fc svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .fc-bar { position: absolute; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: center; gap: 34px; }
+    .fc-bar[hidden] { display: none; }
+    .fc-sm { width: 46px; height: 46px; border-radius: 999px; border: 0; background: rgba(255,255,255,.16); color: #fff; display: flex; align-items: center; justify-content: center; }
+    .fc-ghost { background: transparent; }
+    .fc-shutter { width: 74px; height: 74px; border-radius: 999px; background: #fff; border: 5px solid rgba(255,255,255,.4); background-clip: padding-box; box-shadow: 0 0 0 2px #fff; }
+    .fc-shutter:active { transform: scale(.94); }
+    .fc-after { gap: 12px; }
+    .fc-btn { min-height: 46px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(255,255,255,.6); background: rgba(0,0,0,.35); color: #fff; font: 600 15px ${_cssFontStack(d.bodyFontFamily)}; }
+    .fc-main { background: #fff; color: #222; border-color: #fff; }
+    .fc-note { position: absolute; top: calc(24px + env(safe-area-inset-top, 0px)); right: 16px; color: rgba(255,255,255,.75); font: 500 12px ${_cssFontStack(d.bodyFontFamily)}; }
+    @media print { .fc { display: none !important; } }
+  </style>
+  <script>
+    (function () {
+      var C = $cfg;
+      var box = document.getElementById('fc'), cv = document.getElementById('fc-canvas'), ctx = cv.getContext('2d');
+      var shot = document.getElementById('fc-shot'), file = document.getElementById('fc-file');
+      var live = document.getElementById('fc-live'), after = document.getElementById('fc-after');
+      var W = cv.width, H = cv.height, video = null, stream = null, facing = 'user', raf = 0, blob = null;
+
+      function cover(src, sw, sh, mirror) {
+        var s = Math.max(W / sw, H / sh), dw = sw * s, dh = sh * s;
+        ctx.save();
+        if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        ctx.restore();
+      }
+      // الإطار: خط أبيض رفيع وتحته خط بلون الدعوة، وتدرّج غامق تحت عليه
+      // الأسماء والتاريخ والمكان، وعلامة عزّامة صغيرة.
+      function frame() {
+        var g = ctx.createLinearGradient(0, H * 0.58, 0, H);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.62)');
+        ctx.fillStyle = g; ctx.fillRect(0, H * 0.58, W, H * 0.42);
+        ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 3; ctx.strokeRect(34, 34, W - 68, H - 68);
+        ctx.strokeStyle = C.accent2; ctx.globalAlpha = .9; ctx.lineWidth = 2; ctx.strokeRect(48, 48, W - 96, H - 96); ctx.globalAlpha = 1;
+        ctx.textAlign = 'center'; ctx.direction = 'rtl'; ctx.fillStyle = '#fff';
+        ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 12;
+        if (C.names) { ctx.font = '600 86px ' + C.namesFont; ctx.fillText(C.names, W / 2, H - 260, W - 160); }
+        ctx.shadowBlur = 0;
+        if (C.date) { ctx.font = '500 38px ' + C.bodyFont; ctx.fillText(C.date, W / 2, H - 186, W - 160); }
+        if (C.venue) { ctx.globalAlpha = .85; ctx.font = '400 32px ' + C.bodyFont; ctx.fillText(C.venue, W / 2, H - 134, W - 160); ctx.globalAlpha = 1; }
+        ctx.globalAlpha = .7; ctx.font = '600 24px ' + C.bodyFont; ctx.fillText('عزّامة', W / 2, H - 82); ctx.globalAlpha = 1;
+      }
+      function loop() {
+        if (video && video.readyState >= 2) { cover(video, video.videoWidth, video.videoHeight, facing === 'user'); frame(); }
+        raf = requestAnimationFrame(loop);
+      }
+      function stop() {
+        cancelAnimationFrame(raf);
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        stream = null;
+      }
+      function showLive() {
+        shot.hidden = true; cv.hidden = false; live.hidden = false; after.hidden = true;
+      }
+      function start() {
+        showLive();
+        ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H); frame();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { file.click(); return; }
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1920 } }, audio: false })
+          .then(function (s) {
+            stream = s;
+            video = document.createElement('video');
+            video.setAttribute('playsinline', ''); video.muted = true; video.srcObject = s;
+            video.play().catch(function () {});
+            cancelAnimationFrame(raf); loop();
+          })
+          .catch(function () { file.click(); });
+      }
+      function done() {
+        cv.toBlob(function (b) {
+          blob = b;
+          if (!b) return;
+          if (shot.src) URL.revokeObjectURL(shot.src);
+          shot.src = URL.createObjectURL(b);
+          shot.hidden = false; cv.hidden = true; live.hidden = true; after.hidden = false;
+        }, 'image/jpeg', 0.92);
+      }
+      window.__openCamera = function () {
+        box.hidden = false;
+        document.documentElement.style.overflow = 'hidden';
+        (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(start);
+      };
+      document.getElementById('fc-x').onclick = function () {
+        stop(); box.hidden = true; document.documentElement.style.overflow = '';
+      };
+      document.getElementById('fc-flip').onclick = function () { stop(); facing = facing === 'user' ? 'environment' : 'user'; start(); };
+      document.getElementById('fc-snap').onclick = function () { cancelAnimationFrame(raf); stop(); done(); };
+      document.getElementById('fc-again').onclick = start;
+      // لو الكاميرا المباشرة ما اشتغلت (متصفح داخل تطبيق مثلاً)، نصوّر بكاميرا الجوال ونحط الإطار.
+      file.onchange = function () {
+        var f = file.files && file.files[0];
+        if (!f) return;
+        var img = new Image();
+        img.onload = function () { cover(img, img.naturalWidth, img.naturalHeight, false); frame(); URL.revokeObjectURL(img.src); done(); };
+        img.src = URL.createObjectURL(f);
+        file.value = '';
+      };
+      document.getElementById('fc-save').onclick = function () {
+        if (!blob) return;
+        var name = 'azzamah-photo.jpg';
+        try {
+          var f = new File([blob], name, { type: 'image/jpeg' });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(function () {}); return; }
+        } catch (e) {}
+        var a = document.createElement('a');
+        a.href = shot.src; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      };
+    })();
+  </script>''';
+}
 
 /// -------- يبني كل الأقسام المفعّلة بترتيب المستخدم الفعلي (نفس
 /// draft.enabledSectionsInOrder المستخدم بفلاتر بالضبط) - بدل ترتيب
@@ -1308,21 +1538,27 @@ String _sectionCInner(InvitationDraft draft, _Sty st) {
   }
 
   if (hasDate) {
-    final date = draft.eventDate!;
-    blocks.add(_buildEventInfoCard(
-      icon: _ico(st, _iconCalendar, '📅'),
-      label: 'التاريخ',
-      value: DateFormat('EEEE d MMMM yyyy', 'ar').format(date),
-    ));
-    blocks.add(_buildEventInfoCard(
-      icon: _ico(st, _iconClock, '🕗'),
-      label: 'الوقت',
-      value: DateFormat('hh:mm a', 'ar').format(date),
-    ));
-    blocks.add(_addToCalendarButton(draft));
+    blocks.add(_calendarPage(draft.eventDate!));
+    blocks.add(_addToCalendarButton(draft, label: 'احفظ الموعد'));
+    blocks.add('<div class="cal-hint">يضيف الموعد لتقويم جوالك مع تذكير قبلها بيوم</div>');
   }
 
   return blocks.join();
+}
+
+/// التاريخ كورقة رزنامة: رأس بلون الدعوة فيه الشهر والسنة، ورقم اليوم كبير،
+/// واسم اليوم والوقت، والورقة مقصوصة من تحت. تنزل الورقة بلطف لما يظهر القسم.
+String _calendarPage(DateTime date) {
+  final month = DateFormat('MMMM yyyy', 'ar').format(date);
+  final day = DateFormat('d', 'ar').format(date);
+  final weekday = DateFormat('EEEE', 'ar').format(date);
+  final time = DateFormat('h:mm a', 'ar').format(date);
+  return '<div class="cal-page" role="img" aria-label="${_esc('$weekday $day $month، $time')}">'
+      '<span class="cal-ring cal-ring-a"></span><span class="cal-ring cal-ring-b"></span>'
+      '<div class="cal-top">${_esc(month)}</div>'
+      '<div class="cal-body"><div class="cal-day">${_esc(day)}</div><div class="cal-wd">${_esc(weekday)}</div>'
+      '<div class="cal-tm">$_iconClock<span>${_esc(time)}</span></div></div>'
+      '<div class="cal-under"></div></div>';
 }
 
 /// زر "أضف للتقويم": يضيف الموعد لتقويم الجوال نفسه، بدون صفحة تقويم Google
@@ -1333,7 +1569,7 @@ String _sectionCInner(InvitationDraft draft, _Sty st) {
 /// - آيفون وباقي الأجهزة: ملف تقويم (.ics) يفتح تطبيق التقويم مباشرة.
 /// الملف فيه تذكير قبل يوم، ورابط الدعوة والخريطة بالوصف. الوقت "محلي"
 /// (بدون منطقة زمنية) فيظهر بنفس الساعة المكتوبة بالدعوة. المدة 3 ساعات.
-String _addToCalendarButton(InvitationDraft draft) {
+String _addToCalendarButton(InvitationDraft draft, {String label = 'أضف للتقويم'}) {
   final start = draft.eventDate!;
   final end = start.add(const Duration(hours: 3));
   // تنسيق يدوي بأرقام إنجليزية (DateFormat ممكن يطلع أرقام عربية حسب اللغة)
@@ -1380,7 +1616,7 @@ String _addToCalendarButton(InvitationDraft draft) {
   final endParts = '${end.year},${end.month - 1},${end.day},${end.hour},${end.minute}';
 
   return '<a class="map-button add-to-calendar" href="${_esc(dataUrl)}" download="azzamah-invitation.ics" '
-      'onclick="return window.__azzAddToCalendar(event);">$_iconCalendar أضف للتقويم</a>'
+      'onclick="return window.__azzAddToCalendar(event);">$_iconCalendar ${_esc(label)}</a>'
       '<script>'
       '(function () {'
       "  var ICS = '${js(icsText)}';"
@@ -1472,6 +1708,13 @@ String _sectionDInner(InvitationDraft draft, _Sty st) {
       case 'agenda':
         blocks.add(_programAgenda(items, st));
         break;
+      case 'rose':
+      case 'diamond':
+      case 'arch':
+      case 'star':
+      case 'wave':
+        blocks.add(_programPath(items, st, st.program));
+        break;
       default:
         blocks.add(_buildProgramTimeline(items, st));
     }
@@ -1523,7 +1766,7 @@ String _buildRulesList(List<String> rules, _Sty st) {
     final ic = _ruleIcon(r);
     return '''
     <div class="rule-item">
-      <div class="rule-icon">${ic.svg}${ic.no ? _noBadge : ''}</div>
+      <div class="rule-icon">${ic.no ? _noIcon(ic.svg) : ic.svg}</div>
       <div class="rule-text">${_esc(r)}</div>
     </div>''';
   }).join();
@@ -1701,27 +1944,32 @@ String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits, _Sty st) 
   // allowPdf هنا لنفس سبب allowGifts: زر محفوظ بدعوة انخفضت باقتها ما
   // يظهر للضيف (نفس شرط المعاينة بفلاتر).
   final hasPdf = draft.showPdfButton && limits.allowPdf;
-  if (!hasWhatsapp && !hasGifts && !hasPdf) return '';
+  final hasCamera = _hasFilterCamera(draft, limits);
+  if (!hasWhatsapp && !hasGifts && !hasPdf && !hasCamera) return '';
 
   if (st.buttons != 'classic') {
     final rsvpConfig = draft.sections.where((s) => s.type == SectionType.rsvp);
     final hasRsvp = rsvpConfig.isEmpty || rsvpConfig.first.enabled;
-    return _floatingBar(draft, st, hasWhatsapp: hasWhatsapp, hasGifts: hasGifts, hasPdf: hasPdf, hasRsvp: hasRsvp);
+    return _floatingBar(draft, st, hasWhatsapp: hasWhatsapp, hasGifts: hasGifts, hasPdf: hasPdf, hasRsvp: hasRsvp, hasCamera: hasCamera);
   }
 
   final buttons = <String>[];
   if (hasWhatsapp) {
     final digits = draft.whatsappNumber!.replaceAll(RegExp(r'[^0-9]'), '');
     buttons.add('<a class="fab fab-whatsapp" href="https://wa.me/$digits" target="_blank" '
-        'rel="noopener" title="تواصل عبر واتساب">${_ico(st, _iconChat, '💬')}</a>');
+        'rel="noopener" title="تواصل عبر واتساب" aria-label="تواصل عبر واتساب">$_iconWhatsappLine</a>');
   }
   if (hasGifts) {
     buttons.add('<button type="button" class="fab fab-gifts" onclick="__openGifts()" '
-        'title="حسابات الهدايا">${_ico(st, _iconGift, '🎁')}</button>');
+        'title="حسابات الهدايا" aria-label="حسابات الهدايا">${_ico(st, _iconGift, '🎁')}</button>');
   }
   if (hasPdf) {
     buttons.add('<button type="button" class="fab fab-pdf" onclick="__printPdf()" '
-        'title="حفظ كـ PDF">${_ico(st, _iconPdf, '📄')}</button>');
+        'title="حفظ كـ PDF" aria-label="حفظ كـ PDF">${_ico(st, _iconPdf, '📄')}</button>');
+  }
+  if (hasCamera) {
+    buttons.add('<button type="button" class="fab fab-camera" onclick="__openCamera()" '
+        'title="صورة بإطار الدعوة" aria-label="صورة بإطار الدعوة">$_iconCamera</button>');
   }
   return '<div class="fab-container">${buttons.join()}</div>';
 }
@@ -2077,7 +2325,22 @@ String _buildFallingScript(InvitationDraft draft, {required bool hasFalling}) {
   final duration = draft.fallingAnimationDurationSeconds;
   final imagePath = (draft.fallingParticleImagePath ?? '').trim();
   final useImage = imagePath.isNotEmpty;
-  final emojisJs = draft.fallingParticles.map((e) => '"${_jsEsc(e)}"').join(',');
+  // كل شكل: رسمة SVG بألوان الدعوة (اللون العشوائي "mix" يتحدد لكل قطعة).
+  final accent = _toHex(draft.primaryColorValue);
+  final accent2 = _toHex(draft.accentDetailColorValue);
+  String fill(String role) => switch (role) {
+        'accent' => accent,
+        'accent2' => accent2,
+        'gold' => '#D4AF62',
+        'sage' => '#8FA383',
+        'white' => '#FFFFFF',
+        _ => '{mix}',
+      };
+  final shapes = normalizeParticleIds(draft.fallingParticles).map(particleShapeFor).whereType<ParticleShape>();
+  final emojisJs = shapes.map((sh) {
+    final layers = sh.layers.map((l) => '<path d="${l.d}" fill="${fill(l.color)}" fill-opacity="${l.opacity}"/>').join();
+    return '{svg:"${_jsEsc('<svg viewBox="0 0 100 100" aria-hidden="true">$layers</svg>')}",spin:${sh.spins}}';
+  }).join(',');
   return '''
   <script>
     window.addEventListener('load', function () {
@@ -2105,7 +2368,12 @@ String _buildFallingScript(InvitationDraft draft, {required bool hasFalling}) {
           img.style.height = size + 'px';
           span.appendChild(img);
         } else if (emojis.length) {
-          span.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+          var sh = emojis[Math.floor(Math.random() * emojis.length)];
+          var mixes = ['$accent', '#D4AF62', '$accent2'];
+          span.innerHTML = sh.svg.replace(/\{mix\}/g, mixes[Math.floor(Math.random() * 3)]);
+          var g = span.firstChild;
+          g.style.width = size + 'px'; g.style.height = size + 'px';
+          g.style.animation = (sh.spin ? 'fallSpin ' : 'fallTilt ') + (4 + Math.random() * 5).toFixed(2) + 's ' + (sh.spin ? 'linear' : 'ease-in-out') + ' infinite' + (Math.random() < .5 ? ' reverse' : '');
         } else {
           continue;
         }
@@ -2521,53 +2789,10 @@ $rsvpScript$giftsScript$pdfScript
 // أيقونات محطات البرنامج: تُختار تلقائياً من نص الوصف بنفس الكلمات
 // المفتاحية العربية المستخدمة بـ _iconForLabel بفلاتر بالضبط. ما فيه
 // تطابق يرجع null فتُعرض نقطة بيضاء بسيطة بمكانها (dot-plain بالـ CSS).
-String? _iconForProgramLabel(String label) {
-  switch (programIconKind(label)) {
-    case ProgramIconKind.reception:
-      return _iconCelebration;
-    case ProgramIconKind.zaffa:
-      return _iconHeart;
-    case ProgramIconKind.dinner:
-      return _iconRestaurant;
-    case ProgramIconKind.cake:
-      return _iconCake;
-    case ProgramIconKind.gifts:
-      return _iconGift;
-    case ProgramIconKind.coffee:
-      return _iconCafe;
-    case ProgramIconKind.speech:
-      return _iconMic;
-    case ProgramIconKind.shabka:
-      return _iconRing;
-    case ProgramIconKind.farewell:
-      return _iconFarewell;
-    case ProgramIconKind.prayer:
-      return _iconPrayer;
-    case ProgramIconKind.poetry:
-      return _iconFeather;
-    case ProgramIconKind.music:
-      return _iconMusic;
-    case null:
-      return null;
-  }
-}
+String? _iconForProgramLabel(String label) =>
+    programIconKind(label) == null ? null : _programIconSvg(label);
 
 // أيقونات أضيفت مع اقتراحات البرنامج والقواعد (نفس سماكة الخط 2).
-const String _iconMic =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M18 11a6 6 0 0 1-12 0M12 17v4M8.5 21h7"/></svg>';
-const String _iconRing =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<circle cx="12" cy="15" r="6"/><path d="M9.5 3.5h5l1.5 2.5-4 3-4-3z"/></svg>';
-const String _iconFarewell =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M3 21h18M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M14 12h.01"/></svg>';
-const String _iconPrayer =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/><path d="M17 3v4M15 5h4"/></svg>';
-const String _iconFeather =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M20 4c-6 0-11 4-12 11l-1 5"/><path d="M8 15c4 0 8-2 10-6M11 10h5"/></svg>';
 const String _iconCamera =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -2575,35 +2800,12 @@ const String _iconParking =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/></svg>';
 
-const String _iconCelebration =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M4 20 9 9l6 6L4 20Z"/><path d="M13 4v3M17 3l1.5 2.5M20 7h-3"/></svg>';
-const String _iconHeart =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M12 20s-7-4.35-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 5c-2.5 4.65-9.5 9-9.5 9Z"/></svg>';
-const String _iconRestaurant =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M6 3v7a2 2 0 0 0 4 0V3M8 10v11M17 3c-1.5 0-3 2-3 5s1 5 3 5m0-10v16"/></svg>';
-const String _iconCake =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M4 21v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7Zm0 0h16M8 12V8m4 4V8m4 4V8M12 3v2M12 3c-.8 0-1.4-.7-1.2-1.5C11 1 12 0 12 0s1 1 .8 1.5C12.6 2.3 12.8 3 12 3Z"/></svg>';
 const String _iconGift =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M4 13h16M12 9v11M8 9c-1.7 0-3-1.3-3-3s1.3-3 3-3c1.9 0 4 3 4 3s2.1-3 4-3c1.7 0 3 1.3 3 3s-1.3 3-3 3"/></svg>';
-const String _iconCafe =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M4 9h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9Z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M7 3c-.7.6-.7 1.4 0 2M11 3c-.7.6-.7 1.4 0 2"/></svg>';
-const String _iconMusic =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
 const String _iconCheckCircle =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5"/></svg>';
-// أيقونة "دردشة" عامة (Icons.chat بفلاتر - فقاعة كلام بسيطة) بدل شعار
-// واتساب الرسمي، عشان تطابق الأيقونة الفعلية المستخدمة بـ _WhatsappFab
-// بفلاتر بالضبط (اللون الأخضر المميز يبقى كافي للتعرّف البصري).
-const String _iconChat = '<svg viewBox="0 0 24 24" fill="currentColor">'
-    '<path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/></svg>';
 const String _iconCopy =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
@@ -2615,10 +2817,24 @@ const String _iconPdf =
 // تأكيد الحضور: سأحضر = صح داخل دائرة (نفس أيقونة زر «الحضور» بالشريط)،
 // وأعتذر = X خفيفة داخل دائرة. نفس سماكة الخط لكل أيقونات الصفحة.
 const String _iconRsvpYes = _iconCheckCircle;
-// شارة "ممنوع" لقواعد المنع: دائرة حمراء فيها شرطة بيضاء، بزاوية الأيقونة
-// بدل خط مائل فوقها (كان يقطع الرسمة).
-const String _noBadge = '<span class="no-badge"><svg viewBox="0 0 20 20">'
-    '<circle cx="10" cy="10" r="9" fill="#C0392B"/><path d="M5.5 10h9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span>';
+// قاعدة المنع: علامة المنع المعروفة (دائرة وخط مائل) والرسمة داخلها، مع
+// فراغ حول الخط عشان ما يتداخل مع الرسمة. كلها بخط وحد وبلون الدعوة. بدل الشارة الحمراء الصغيرة
+// اللي كانت فوق الأيقونة.
+String _noIcon(String svg) {
+  final open = svg.indexOf('>');
+  final close = svg.lastIndexOf('</svg>');
+  final inner = (open < 0 || close < open) ? '' : svg.substring(open + 1, close);
+  return '<svg class="no-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      '<mask id="az-no-cut"><rect width="24" height="24" fill="#fff" stroke="none"/>'
+      '<path d="M5 5 19 19" stroke="#000" stroke-width="3.6"/></mask>'
+      '<g mask="url(#az-no-cut)"><g transform="translate(4.08 4.08) scale(.66)" stroke-width="2.73">$inner</g></g>'
+      '<circle cx="12" cy="12" r="10"/><path d="M5 5 19 19"/></svg>';
+}
+// واتساب بخط (فقاعة دائرية) بنفس سماكة باقي الأيقونات، بدون شعار واتساب الرسمي.
+const String _iconWhatsappLine =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M20.5 11.6a8.4 8.4 0 0 1-12.4 7.4L3.5 20.5l1.6-4.4a8.4 8.4 0 1 1 15.4-4.5Z"/><path d="M9 10.5h6M9 13.5h4"/></svg>';
 const String _iconRsvpNo =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
     '<circle cx="12" cy="12" r="9"/><path d="m9.5 9.5 5 5M14.5 9.5l-5 5"/></svg>';
