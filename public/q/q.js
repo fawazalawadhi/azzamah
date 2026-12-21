@@ -60,13 +60,13 @@
   var PLANS = [
     // price/priceSar = السعر الرسمي. offer = عرض السعر (يتحدّث من plan_limits).
     { tier: 'standard', name: 'البسيطة', price: 5000, priceSar: 40, offer: { active: true, price: 3500, priceSar: 25 }, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
-      ['حتى 50 رد تأكيد حضور'], ['القوالب العادية'], ['موسيقى وعدّ تنازلي ورابط الخريطة'],
+      ['حتى 50 رد تأكيد حضور'], ['كل القوالب، بشكل البسيطة'], ['موسيقى وعدّ تنازلي ورابط الخريطة'],
       ['دفتر التهاني والهدايا ورابط الردود لك'], ['قائمة ضيوف حتى 50 وتصديرها'],
       ['فيديو الدعوة وعرض الصور', false], ['تذاكر الباركود والحارس', false]] },
     { tier: 'plus', name: 'الزفاف', price: 8000, priceSar: 60, featured: true, tagline: 'كل شي لزفاف كامل', features: [
       ['حتى 300 رد تأكيد حضور'], ['كل القوالب'], ['فيديو الدعوة وعرض الصور'], ['PDF وخلفيات الأقسام'],
       ['برنامج ومعرض وقواعد بدون حدود'], ['قائمة ضيوف حتى 300 وتصديرها'], ['تذاكر الباركود والحارس', false]] },
-    { tier: 'professional', name: 'البوابة', price: 15000, priceSar: 110, tagline: 'الزفاف ومعه ضبط الباب', features: [
+    { tier: 'professional', name: 'الزفاف + البوابة', price: 15000, priceSar: 110, tagline: 'الزفاف ومعه ضبط الباب', features: [
       ['كل مزايا الزفاف'], ['تذكرة باركود لكل ضيف (حتى 300)'], ['الحارس من أي عدد جوالات على الباب'],
       ['يشتغل حتى بدون نت'], ['تشوف مين دخل وكم باقي']] }
   ];
@@ -88,8 +88,16 @@
       allow_guard_gate: true, allow_video: true }
   };
 
-  var SCREENS_ORDER = ['intro', 'q-occasion', 'q-guests', 'q-gate', 'q-extras', 'plan', 'templates', 'details', 'pay', 'mine', 'replies'];
-  var STEP_ORDER = ['questions', 'plan', 'templates', 'details', 'pay'];
+  // الرحلة: القالب (أو «ساعدني أختار» بالأسئلة) ← الباقة + إضافة البوابة ← البيانات ← الدفع.
+  // القالب ما له باقة: أي قالب يشتغل مع البسيطة والزفاف.
+  var SCREENS_ORDER = ['intro', 'templates', 'q-occasion', 'q-guests', 'q-gate', 'q-extras', 'plan', 'details', 'pay', 'mine', 'replies'];
+  var STEP_ORDER = ['templates', 'plan', 'details', 'pay'];
+  var BASES = ['standard', 'plus'];
+  var KEY_FEATURES = {
+    standard: ['حتى 50 ضيف ورد حضور', 'موسيقى وعدّ تنازلي ورابط الخريطة', 'دفتر التهاني والهدايا'],
+    plus: ['حتى 300 ضيف ورد حضور', 'فيديو الدعوة وعرض الصور', 'أشكال الأقسام وملف PDF']
+  };
+  var GATE_TICKETS = { standard: 50, plus: 300 };
 
   // ---------------------------------------------------------------- أدوات
   var $ = function (id) { return document.getElementById(id); };
@@ -123,10 +131,30 @@
         if (LIMITS[r.tier] && 'max_gallery_images' in r) LIMITS[r.tier].max_gallery_images = r.max_gallery_images;
       });
       if (state.screen === 'plan') renderPlans();
+      if (state.screen === 'pay') enterPay();
       if (state.screen === 'details' && $('publishPlan') && state.draft) fillForm();
     }).catch(function () {});
   }
   function plan(tier) { return PLANS.filter(function (p) { return p.tier === tier; })[0] || PLANS[1]; }
+
+  // ---- الطلب = باقة (البسيطة/الزفاف) + إضافة البوابة ----
+  // الزفاف مع البوابة ينحفظ 'professional'، والبسيطة مع البوابة 'standard'
+  // + requested_gate (phase25)، والأدمن يعطيها 50 تذكرة.
+  function baseOf(tier) { return tier === 'plus' || tier === 'professional' ? 'plus' : 'standard'; }
+  function wantsGate() { return state.gate === 'yes'; }
+  function orderTier() { return state.plan === 'plus' && wantsGate() ? 'professional' : (state.plan || 'plus'); }
+  function orderName(base, gate) { return (base === 'plus' ? 'الزفاف' : 'البسيطة') + (gate ? ' + البوابة' : ''); }
+  function addonYer() { return Math.max(0, curPrice(plan('professional')) - curPrice(plan('plus'))); }
+  function addonSar() { return Math.max(0, curSar(plan('professional')) - curSar(plan('plus'))); }
+  function addonText() { return '+' + fmt(addonYer()) + ' ' + YER + ' · ' + fmt(addonSar()) + ' ' + SAR; }
+  function orderYer(base, gate) { return curPrice(plan(base)) + (gate ? addonYer() : 0); }
+  function orderSar(base, gate) { return curSar(plan(base)) + (gate ? addonSar() : 0); }
+  function orderPrice(base, gate) { return fmt(orderYer(base, gate)) + ' ' + YER + ' · ' + fmt(orderSar(base, gate)) + ' ' + SAR; }
+  // من باقة مخزّنة (دعوة قديمة أو رابط ?plan=professional).
+  function setOrderFromTier(tier, gate) {
+    state.plan = baseOf(tier);
+    state.gate = tier === 'professional' || gate ? 'yes' : 'no';
+  }
   function rank(tier) { return TIER_RANK[tier] || 0; }
   function svg(paths, cls) { return '<svg viewBox="0 0 24 24" class="' + (cls || '') + '" aria-hidden="true">' + paths + '</svg>'; }
   var TICK = '<span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
@@ -449,75 +477,86 @@
   }
 
   // ---------------------------------------------------------------- الباقة
-  function suggestedTier() {
-    if (state.gate === 'yes') return 'professional';
+  // «ساعدني أختار»: الأسئلة تقترح الباقة والبوابة.
+  function suggestedBase() {
     var needPlus = guestsCount() > 50 || state.extras.some(function (x) {
       return EXTRAS.some(function (e) { return e.id === x && e.needs === 'plus'; });
     });
     return needPlus ? 'plus' : 'standard';
   }
-  function whySuggested(t) {
-    if (t === 'professional') return 'اخترنا لك البوابة لأنك تبي تذاكر وحارس';
-    if (t === 'plus') return guestsCount() > 50 ? 'اخترنا لك الزفاف لأن ضيوفك أكثر من 50' : 'اخترنا لك الزفاف لأنها تشمل الإضافات اللي اخترتها';
-    return 'البسيطة تكفي إجاباتك';
+  function whySuggested() {
+    var b = suggestedBase(), why;
+    if (b === 'plus') why = guestsCount() > 50 ? 'لأن ضيوفك أكثر من 50' : 'لأنها تشمل الإضافات اللي اخترتها';
+    else why = 'لأنها تكفي إجاباتك';
+    return 'اقترحنا لك ' + orderName(b, wantsGate()) + ' ' + why + (wantsGate() ? '، ومعها البوابة لأنك تبي تذاكر وحارس' : '');
+  }
+  // نهاية الأسئلة: نحط الاقتراح ونرجع للقوالب.
+  function applySuggestion() {
+    state.plan = suggestedBase();
+    state.planTouched = false;
+    state.helped = true;
+    if (state.occasion) tplFilter = state.occasion;
+    save();
   }
 
   function renderPlans() {
-    var sug = suggestedTier();
-    if (!state.planTouched || !state.plan) state.plan = sug;
-    dropTemplateAbovePlan();
-    $('planWhy').textContent = whySuggested(sug);
+    if (!state.plan || BASES.indexOf(state.plan) < 0) setOrderFromTier(state.plan || 'plus', wantsGate());
+    $('planWhy').textContent = state.helped && !state.planTouched ? whySuggested()
+      : (state.templateName ? 'قالب «' + state.templateName + '» يشتغل مع الباقتين' : 'كل القوالب تشتغل مع الباقتين');
     $('bigLink').href = waLink('السلام عليكم، حفلي أكثر من 300 ضيف وأبي دعوة من عزّامة');
-    $('plans').innerHTML = PLANS.map(function (p) {
-      var sel = p.tier === state.plan;
-      return '<article class="plan' + (p.featured ? ' feat' : '') + (sel ? ' sel' : '') + '" data-tier="' + p.tier + '">' +
+    $('plans').innerHTML = BASES.map(function (t) {
+      var p = plan(t);
+      var sel = t === state.plan;
+      return '<article class="plan' + (p.featured ? ' feat' : '') + (sel ? ' sel' : '') + '" data-tier="' + t + '">' +
         (p.featured ? '<span class="badge">الأكثر طلباً</span>' : '') +
         '<span class="p-eyebrow">' + esc(p.tagline) + '</span>' +
         '<h3>' + esc(p.name) + '</h3>' +
         '<div class="price"><strong>' + fmt(curPrice(p)) + '</strong><span>' + YER + ' للدعوة</span></div>' +
         '<div class="price-sar">أو ' + fmt(curSar(p)) + ' ' + SAR + '</div>' +
         (hasOffer(p) ? '<div class="price-offer"><span class="offer-tag">' + OFFER_LABEL + '</span><s>بدل ' + officialPrice(p) + '</s></div>' : '') +
-        '<ul>' + p.features.map(function (f) {
+        '<ul>' + KEY_FEATURES[t].map(function (f) { return '<li><i></i>' + esc(f) + '</li>'; }).join('') + '</ul>' +
+        '<details class="all-feats"><summary>شوف كل المزايا</summary><ul>' + p.features.map(function (f) {
           return '<li' + (f[1] === false ? ' class="off"' : '') + '><i></i>' + esc(f[0]) + '</li>';
-        }).join('') + '</ul>' +
-        '<button type="button" class="btn ' + (sel ? 'gold' : 'ghost') + ' pick" data-tier="' + p.tier + '" aria-pressed="' + sel + '">' +
+        }).join('') + '</ul></details>' +
+        '<button type="button" class="btn ' + (sel ? 'gold' : 'ghost') + ' pick" data-tier="' + t + '" aria-pressed="' + sel + '">' +
         (sel ? 'مختارة' : 'اختر ' + esc(p.name)) + '</button></article>';
     }).join('');
-    $('plansDots').innerHTML = PLANS.map(function (p) { return '<span' + (p.tier === state.plan ? ' class="on"' : '') + '></span>'; }).join('');
+    $('plansDots').innerHTML = BASES.map(function (t) { return '<span' + (t === state.plan ? ' class="on"' : '') + '></span>'; }).join('');
+    var g = wantsGate();
+    $('gateAddon').className = 'gate-addon' + (g ? ' on' : '');
+    $('gateAddon').innerHTML =
+      '<label class="ga-row"><span class="ga-ic" aria-hidden="true">' + svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M10 10v4M13 10v4M16 10v4"/>') + '</span>' +
+      '<span class="ga-txt"><b>أضف بوابة الحارس والتذاكر</b><em>' + addonText() + '</em></span>' +
+      '<input type="checkbox" id="gateToggle" role="switch"' + (g ? ' checked' : '') + ' aria-label="أضف بوابة الحارس والتذاكر"><span class="ga-sw" aria-hidden="true"></span></label>' +
+      '<ul><li>تذكرة باركود لكل ضيف (حتى ' + GATE_TICKETS[state.plan] + ')</li><li>الحارس يمسحها على الباب من أي جوال</li><li>يشتغل حتى بدون نت، وتشوف مين دخل</li></ul>';
+    $('gateToggle').onchange = function () { pickGate(this.checked); };
+    $('planTotal').innerHTML = '<span>' + esc(orderName(state.plan, g)) + '</span><strong>' + orderPrice(state.plan, g) + '</strong>';
+    $('planNext').textContent = state.draft && !state.needTemplate ? 'كمّل للبيانات' : 'اختر القالب';
     save();
     var sel = document.querySelector('.plan.sel');
     var wrap = $('plans');
     if (sel && wrap.scrollWidth > wrap.clientWidth + 4) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 
-  // العميل يختار الباقة اللي يبيها، والقوالب تنعرض حسبها (البسيطة ما يشتغل
-  // معها قالب الزفاف أو البوابة، والزفاف ما يشتغل معه قالب البوابة). لو
-  // نزّل الباقة تحت قالبه، نشيل القالب ويختار واحد من باقته.
-  // يرجّع true لو شال القالب لأنه فوق الباقة.
-  function dropTemplateAbovePlan() {
-    if (!state.templateId || rank(state.templateTier) <= rank(state.plan || 'standard')) return false;
-    toast('القالب اللي اخترته من باقة ' + plan(state.templateTier).name + '، اختر قالب من باقة ' + plan(state.plan).name);
-    state.templateId = null;
-    state.templateName = null;
-    state.templateTier = 'standard';
-    state.needTemplate = true; // التصميم الحالي من قالب فوق الباقة: لازم يختار قالب
-    return true;
-  }
+  // القالب ما يتقيّد بالباقة: الباقة تحدد شكل الدعوة بس (اللي فوقها يختفي
+  // من المعاينة ويبقى محفوظ بالتصميم).
+  function dropTemplateAbovePlan() { return false; }
   function pickPlan(tier) {
-    state.plan = tier;
+    state.plan = baseOf(tier);
+    if (tier === 'professional') state.gate = 'yes';
     state.planTouched = true;
-    if (dropTemplateAbovePlan()) {
-      renderPlans();
-      if (templates) renderTemplates();
-      if (current === 'details') { save(); show('templates'); }
-      return;
-    }
     renderPlans();
     renderPublishPlan();
-    if (templates) renderTemplates();
     if (current === 'details') refreshPreview();
   }
-  function planAllows(t) { return rank(normTier(t.required_plan)) <= rank(state.plan || 'standard'); }
+  function pickGate(on) {
+    state.gate = on ? 'yes' : 'no';
+    state.planTouched = true;
+    setChecked('deckGate', state.gate);
+    renderPlans();
+    renderPublishPlan();
+  }
+  function planAllows() { return true; }
 
   // ---------------------------------------------------------------- القوالب
   var templates = null;
@@ -541,8 +580,7 @@
         if (hit) {
           tplFilter = 'all';
           if (!state.occasion && hit.category) state.occasion = hit.category;
-          // اختار القالب بنفسه من الصفحة الرئيسية وما حدد باقة: باقته باقة القالب.
-          if (!state.planTouched) { state.plan = normTier(hit.required_plan); state.planTouched = true; }
+
         }
         renderTemplates();
         if (hit) chooseTemplate(hit.id);
@@ -568,12 +606,10 @@
     var inCat = templates.filter(function (t) {
       return (tplFilter === 'all' || (t.category || 'general') === tplFilter) && (!q || normAr(t.name).indexOf(q) >= 0);
     });
-    var list = inCat.filter(planAllows);
-    var hidden = inCat.length - list.length;
-    var more = hidden
-      ? '<div class="empty">فيه ' + hidden + ' ' + (hidden === 1 ? 'قالب' : 'قوالب') + ' من باقة أعلى من ' + esc(plan(state.plan || 'standard').name) +
-        '. <button type="button" class="link-btn" data-go="plan">غيّر الباقة</button></div>'
-      : '';
+    var list = inCat;
+    var more = '';
+    $('tplHelped').hidden = !state.helped;
+    if (state.helped) $('tplHelped').innerHTML = esc(whySuggested()) + '. اختر القالب اللي يعجبك، وتقدر تغيّر الباقة بعده.';
     if (!list.length) {
       $('tplGrid').innerHTML = more || (q
         ? '<div class="empty">ما فيه قوالب تطابق بحثك. <button type="button" class="link-btn" id="tplClear">امسح البحث</button></div>'
@@ -592,10 +628,6 @@
   function chooseTemplate(id) {
     var t = (templates || []).filter(function (x) { return x.id === id; })[0];
     if (!t) return;
-    if (!planAllows(t)) {
-      toast('هذا القالب من باقة ' + plan(normTier(t.required_plan)).name + '. غيّر الباقة أو اختر قالب ثاني');
-      return;
-    }
     var card = document.querySelector('.tcard[data-id="' + CSS.escape(id) + '"] .use');
     if (card) card.textContent = 'لحظة...';
     rest('templates?select=draft_json&id=eq.' + encodeURIComponent(id)).then(function (rows) {
@@ -626,12 +658,12 @@
     if (state.coverData) d.coverImagePath = state.coverData;
     state.templateId = t.id;
     state.templateName = t.name;
-    state.templateTier = normTier(t.required_plan);
     state.needTemplate = false;
     state.draft = d;
     fillForm();
     save();
-    show('details');
+    // بعد القالب: الباقة وإضافة البوابة، وبعدها البيانات.
+    show('plan');
   }
 
   // ---------------------------------------------------------------- البيانات
@@ -708,11 +740,12 @@
   }
 
   function renderPublishPlan() {
-    var p = plan(state.plan || 'plus');
-    $('publishPlan').innerHTML = '<div><b>' + esc(p.name) + '</b> <button type="button" id="changePlan">تغيير</button></div><span>' + dualPrice(p) + '</span>';
+    if (!$('publishPlan')) return;
+    var b = state.plan || 'plus', g = wantsGate();
+    $('publishPlan').innerHTML = '<div><b>' + esc(orderName(b, g)) + '</b> <button type="button" id="changePlan">تغيير</button></div><span>' + orderPrice(b, g) + '</span>';
     $('changePlan').onclick = function () { show('plan'); };
-    var b = $('publishBtn');
-    b.textContent = state.invitation ? 'احفظ التعديلات وكمّل للدفع' : 'احفظ الدعوة وكمّل للدفع';
+    var btn = $('publishBtn');
+    btn.textContent = state.invitation ? 'احفظ التعديلات وكمّل للدفع' : 'احفظ الدعوة وكمّل للدفع';
   }
 
   function enterDetails() {
@@ -912,15 +945,24 @@
       var d = state.draft;
       d.slug = slug;
       d.isPublished = false;
-      return rest('invitations?select=id,slug,reference_code,plan_tier,payment_status,requested_plan_tier', {
-        method: 'POST', prefer: 'return=representation',
-        body: { slug: slug, owner_user_id: session.user && session.user.id, draft_json: d,
-          payment_status: 'pending', requested_plan_tier: state.plan }
+      var body = { slug: slug, owner_user_id: session.user && session.user.id, draft_json: d,
+        payment_status: 'pending', requested_plan_tier: orderTier() };
+      // البسيطة مع البوابة: عمود requested_gate (phase25). لو الملف ما انشغّل
+      // نحفظ بدونه، والأدمن يعرف من رسالة الواتساب.
+      if (state.plan === 'standard' && wantsGate()) body.requested_gate = true;
+      var post = function (b) {
+        return rest('invitations?select=id,slug,reference_code,plan_tier,payment_status,requested_plan_tier', {
+          method: 'POST', prefer: 'return=representation', body: b
+        });
+      };
+      return post(body).catch(function (e) {
+        if (body.requested_gate && missingGateColumn(e)) { delete body.requested_gate; return post(body); }
+        throw e;
       });
     }).then(function (rows) {
       var row = rows && rows[0];
       if (!row) throw new Error('insert');
-      state.invitation = { id: row.id, slug: row.slug, ref: row.reference_code, tier: row.requested_plan_tier || state.plan };
+      state.invitation = { id: row.id, slug: row.slug, ref: row.reference_code, tier: row.requested_plan_tier || orderTier(), gate: wantsGate() };
     });
   }
 
@@ -930,11 +972,20 @@
     return readInvitation(inv.id).then(function (row) {
       var body = { draft_json: state.draft };
       // الباقة المطلوبة تتغيّر بس قبل تأكيد الدفع.
-      if (awaiting(row) && row.requested_plan_tier !== state.plan) body.requested_plan_tier = state.plan;
+      if (awaiting(row)) {
+        body.requested_plan_tier = orderTier();
+        body.requested_gate = state.plan === 'standard' && wantsGate();
+        inv.tier = orderTier();
+        inv.gate = wantsGate();
+      }
       if (!awaiting(row)) state.draft.isPublished = row.draft_json && row.draft_json.isPublished === true;
       return rest('invitations?id=eq.' + encodeURIComponent(inv.id), { method: 'PATCH', body: body, prefer: 'return=minimal' })
         .catch(function (e) {
-          // لو السيرفر رفض تغيير الباقة، نحفظ التصميم بس.
+          // لو السيرفر رفض البوابة (قبل phase25) أو الباقة، نحفظ اللي نقدر عليه.
+          if (body.requested_plan_tier && missingGateColumn(e)) {
+            return rest('invitations?id=eq.' + encodeURIComponent(inv.id), { method: 'PATCH',
+              body: { draft_json: state.draft, requested_plan_tier: body.requested_plan_tier }, prefer: 'return=minimal' });
+          }
           if (body.requested_plan_tier) {
             return rest('invitations?id=eq.' + encodeURIComponent(inv.id), { method: 'PATCH', body: { draft_json: state.draft }, prefer: 'return=minimal' });
           }
@@ -948,6 +999,7 @@
       .then(function (rows) { if (!rows || !rows[0]) { var e = new Error('missing'); e.status = 404; throw e; } return rows[0]; });
   }
   function awaiting(row) { return row.payment_status === 'pending' && (row.plan_tier || 'free') === 'free'; }
+  function missingGateColumn(e) { return /requested_gate/.test(JSON.stringify((e && e.body) || '') + String(e && e.message)); }
 
   // ---------------------------------------------------------------- الدفع ثم التطبيق
   // رحلة الويب تخلص هنا: رقم مرجعي + واتساب للإيصال + الانتقال للتطبيق.
@@ -970,12 +1022,15 @@
   function enterPay() {
     var inv = state.invitation;
     if (!inv) { show(state.draft ? 'details' : 'intro', { noHistory: true }); return; }
-    var p = plan(inv.tier || state.plan);
+    var base = baseOf(inv.tier || orderTier());
+    var gate = inv.tier === 'professional' || !!inv.gate;
+    var p = plan(base);
+    var name = orderName(base, gate), price = orderPrice(base, gate);
     $('refCode').textContent = inv.ref || '—';
-    $('paySum').innerHTML = '<span>باقة <b>' + esc(p.name) + '</b></span><strong>' + dualPrice(p) + '</strong>';
+    $('paySum').innerHTML = '<span>باقة <b>' + esc(name) + '</b></span><strong>' + price + '</strong>';
     var title = (state.draft && state.draft.titleText) || '';
     $('waPay').href = waLink('السلام عليكم، دفعت لدعوتي في عزّامة وهذا الإيصال.\nالرقم المرجعي: ' + (inv.ref || '') +
-      '\nالباقة: ' + p.name + ' (' + dualPrice(p) + (hasOffer(p) ? ' - ' + OFFER_LABEL : '') + ')' + (title ? '\nالدعوة: ' + title : '') +
+      '\nالباقة: ' + name + ' (' + price + (hasOffer(p) ? ' - ' + OFFER_LABEL : '') + ')' + (title ? '\nالدعوة: ' + title : '') +
       (isIOS() ? '\nجوالي آيفون، أبيكم تنشرون الدعوة لي.' : ''));
     var ios = isIOS();
     $('iosNext').hidden = !ios;
@@ -999,10 +1054,10 @@
     var box = $('mineList');
     if (!session) { box.innerHTML = '<div class="empty">سجّل دخولك عشان تشوف دعواتك.</div>'; openAuth(loadMine); return; }
     box.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
-    rest('invitations?select=id,slug,reference_code,plan_tier,payment_status,requested_plan_tier,draft_json&order=created_at.desc&limit=30')
+    rest('invitations?select=*&order=created_at.desc&limit=30')
       .then(function (rows) {
         rows = rows || [];
-        if (!rows.length) { box.innerHTML = '<div class="empty">ما عندك دعوات للحين. <button type="button" class="link-btn" data-go="q-occasion">ابدأ دعوتك</button></div>'; return; }
+        if (!rows.length) { box.innerHTML = '<div class="empty">ما عندك دعوات للحين. <button type="button" class="link-btn" data-go="templates">ابدأ دعوتك</button></div>'; return; }
         box.innerHTML = rows.map(function (r) {
           var d = r.draft_json || {};
           var live = !awaiting(r) && d.isPublished === true;
@@ -1024,9 +1079,11 @@
     var rows = $('mineList')._rows || [];
     var r = rows.filter(function (x) { return x.id === id; })[0];
     if (!r) return;
-    state.invitation = { id: r.id, slug: r.slug, ref: r.reference_code, tier: awaiting(r) ? r.requested_plan_tier : r.plan_tier };
+    var tier = awaiting(r) ? r.requested_plan_tier : r.plan_tier;
+    var gate = awaiting(r) ? r.requested_gate === true : (r.max_qr_tickets_override || 0) > 0;
+    state.invitation = { id: r.id, slug: r.slug, ref: r.reference_code, tier: tier, gate: gate || tier === 'professional' };
     state.draft = r.draft_json;
-    state.plan = state.invitation.tier || state.plan;
+    if (tier) setOrderFromTier(tier, gate);
     save();
     show('pay');
   }
@@ -1128,6 +1185,10 @@
       });
       qsa('span', $('plansDots')).forEach(function (s, i) { s.classList.toggle('on', i === best); });
     }, { passive: true });
+
+    // نهاية «ساعدني أختار»: الاقتراح جاهز، ويرجع يختار القالب.
+    $('qDone').addEventListener('click', function () { applySuggestion(); show('templates'); });
+    $('planNext').addEventListener('click', function () { show(state.draft && !state.needTemplate ? 'details' : 'templates'); });
 
     $('tplSearch').addEventListener('input', function (e) {
       tplQuery = e.target.value;
@@ -1237,7 +1298,7 @@
 
     $('resumeBtn').addEventListener('click', function () {
       var s = state.screen;
-      show(s && s !== 'intro' && s !== 'done' ? s : (state.draft ? 'details' : 'q-occasion'));
+      show(s && s !== 'intro' && s !== 'done' ? s : (state.draft ? 'details' : 'templates'));
     });
   }
 
@@ -1267,12 +1328,13 @@
         wantTemplate = params.get('template');
         target = 'templates';
       } else if (params.get('plan') && PLANS.some(function (p) { return p.tier === params.get('plan'); })) {
-        state.plan = params.get('plan');
+        // من زر باقة بالصفحة الرئيسية: الباقة جاهزة، ويختار القالب.
+        setOrderFromTier(params.get('plan'), params.get('gate') === '1');
         state.planTouched = true;
-        if (params.get('plan') === 'professional') state.gate = 'yes';
         fillDecksFromState();
+        target = 'templates';
       }
-      if (target === 'details' && !state.draft) target = 'templates';
+      if ((target === 'details' || target === 'plan') && !state.draft) target = 'templates';
       if ((target === 'pay' || target === 'done') && !state.invitation) target = 'intro';
       if (target === 'done') target = 'pay';
       try { history.replaceState({ s: target }, '', '#' + target); } catch (e) {}

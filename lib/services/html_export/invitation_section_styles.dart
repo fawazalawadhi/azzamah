@@ -421,16 +421,17 @@ String _sectionStylesCss(InvitationDraft draft) {
     .rsvp-s-cards .rc-emoji { display: inline-flex; line-height: 1; margin-bottom: 4px; }
     .rsvp-s-cards .rc-emoji svg { width: 40px; height: 40px; color: currentColor; }
     .rsvp-s-cards .rsvp-choice[data-value="yes"] { background: $a10; border-color: $a35; }
-    .rsvp-s-cards .rsvp-choice[data-value="no"] { color: #8A8190; }
+    .rsvp-s-cards .rsvp-choice[data-value="no"] { color: var(--accent); background: $a06; border-color: $a25; }
     .rsvp-s-cards .rc-t { font-size: 16px; font-weight: 800; }
     .rsvp-s-cards .rc-s { font-size: 12px; font-weight: 600; color: var(--muted); }
-    .rsvp-s-cards .rsvp-choice[data-value="yes"].active { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .rsvp-s-cards .rsvp-choice[data-value="yes"].active .rc-s { color: rgba(255,255,255,.85); }
+    .rsvp-s-cards .rsvp-choice[data-value="yes"].active { background: var(--accent); color: ${_onColor(draft.primaryColorValue)}; border-color: var(--accent); }
+    .rsvp-s-cards .rsvp-choice[data-value="yes"].active .rc-s { color: inherit; opacity: .85; }
+    .rsvp-s-cards .rsvp-choice[data-value="no"].active { background: $a10; border-color: var(--accent); }
 
     /* تأكيد الحضور: زرين عريضة */
     .rsvp-s-wide .rsvp-choices { flex-direction: column; align-items: stretch; }
     .rsvp-s-wide .rsvp-choice { max-width: none; min-height: 56px; flex-direction: row; justify-content: center; gap: 8px; border-radius: 999px; font-size: 15.5px; }
-    .rsvp-s-wide .rsvp-choice[data-value="yes"] { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; border: none; box-shadow: 0 8px 20px $a35; }
+    .rsvp-s-wide .rsvp-choice[data-value="yes"] { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: ${_onColor(draft.primaryColorValue)}; border: none; box-shadow: 0 8px 20px $a35; }
     .rsvp-s-wide .rsvp-choice[data-value="no"] { min-height: 48px; background: transparent; border: 1.5px solid $a35; }
     .rsvp-s-wide .rsvp-choice.active { outline: 3px solid $a25; outline-offset: 2px; }
 
@@ -439,7 +440,8 @@ String _sectionStylesCss(InvitationDraft draft) {
     .rsvp-s-question .rsvp-choices { gap: 0; padding: 5px; border-radius: 999px; background: $a10; border: 1px solid $a25; }
     .rsvp-s-question .rsvp-choice { max-width: none; min-height: 50px; border: none; border-radius: 999px; background: transparent; font-size: 15px; transition: background .25s, color .25s; }
     .rsvp-s-question .rsvp-choice.active { background: var(--accent); color: #fff; box-shadow: 0 4px 12px $a35; }
-    .rsvp-s-question .rsvp-choice[data-value="no"].active { background: #8a8a8a; color: #fff; }
+    .rsvp-s-question .rsvp-choice.active { color: ${_onColor(draft.primaryColorValue)}; }
+    .rsvp-s-question .rsvp-choice[data-value="no"].active { background: $a25; color: var(--accent); box-shadow: none; }
 
     .rsvp-s-cards .rsvp-submit, .rsvp-s-wide .rsvp-submit, .rsvp-s-question .rsvp-submit { min-height: 52px; border-radius: 999px; font-size: 16px; }
 
@@ -470,7 +472,7 @@ String _sectionStylesCss(InvitationDraft draft) {
     .fab-bar .fb-hero { flex: none; max-width: none; width: 76px; margin-top: -40px; gap: 5px; color: #fff; font-weight: 700; }
     .fab-bar .fb-hero:active { background: transparent; }
     .fab-bar .fb-hero .fb-ic {
-      width: 64px; height: 64px; border-radius: 999px; color: var(--accent);
+      width: 64px; height: 64px; border-radius: 999px; color: ${_onGold(draft)};
       background: linear-gradient(145deg, #F6DFA0, #CFA34E 55%, #B9893A);
       border: 4px solid var(--bg); box-shadow: 0 10px 22px -6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.5);
       position: relative; overflow: hidden;

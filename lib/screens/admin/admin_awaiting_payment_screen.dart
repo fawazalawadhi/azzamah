@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../models/template_model.dart' show planTierLabel;
+import '../../models/order_plan.dart';
+import '../../services/invitation_overrides.dart';
+import '../../services/order_service.dart';
 import '../../services/supabase_config.dart';
 import '../../theme/app_theme.dart';
-
-// الباقات اللي تنعطى عند الفتح (ما فيه مجانية).
-const _paidTiers = ['standard', 'plus', 'professional'];
+import '../../widgets/admin_order_picker.dart';
 
 /// الدعوات المحفوظة اللي تنتظر الدفع، مع مفتاح "فتح للنشر" لكل وحدة.
 /// الفتح يعطيها باقة مدفوعة ويفعّلها من السيرفر (admin_open_invitation)،
@@ -44,10 +44,47 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
       _error = null;
     });
     try {
-      final rows = await supabase.rpc('admin_list_awaiting_payment') as List;
+      final rows = (await supabase.rpc('admin_list_awaiting_payment') as List).cast<Map<String, dynamic>>();
+      // البوابة على البسيطة وطلبات الترقية (أعمدة phase25). لو الملف ما
+      // انشغّل، القائمة تطلع مثل قبل.
+      final extra = <String, Map<String, dynamic>>{};
+      final upgrades = <Map<String, dynamic>>[];
+      try {
+        final ids = rows.map((r) => r['invitation_id']).whereType<String>().toList();
+        if (ids.isNotEmpty) {
+          final x = await supabase.from('invitations').select('id, requested_gate').inFilter('id', ids);
+          for (final r in (x as List).cast<Map<String, dynamic>>()) {
+            extra[r['id'] as String] = r;
+          }
+        }
+        final u = await supabase
+            .from('invitations')
+            .select('id, reference_code, slug, plan_tier, requested_plan_tier, requested_gate, max_qr_tickets_override, upgrade_requested_at, title:draft_json->>titleText, names:draft_json->>closingNamesText')
+            .not('upgrade_requested_at', 'is', null)
+            .order('upgrade_requested_at', ascending: false)
+            .limit(200);
+        for (final r in (u as List).cast<Map<String, dynamic>>()) {
+          final name = '${r['names'] ?? ''}'.trim().isNotEmpty ? r['names'] : ('${r['title'] ?? ''}'.trim().isNotEmpty ? r['title'] : r['slug']);
+          upgrades.add({
+            'kind': 'upgrade',
+            'invitation_id': r['id'],
+            'reference_code': r['reference_code'],
+            'invitation_name': name,
+            'requested_plan_tier': r['requested_plan_tier'],
+            'requested_gate': r['requested_gate'],
+            'plan_tier': r['plan_tier'],
+            'max_qr_tickets_override': r['max_qr_tickets_override'],
+            'saved_at': r['upgrade_requested_at'],
+          });
+        }
+      } catch (_) {}
+      for (final r in rows) {
+        final e = extra[r['invitation_id']];
+        if (e != null) r['requested_gate'] = e['requested_gate'];
+      }
       if (!mounted) return;
       setState(() {
-        _rows = rows.cast<Map<String, dynamic>>();
+        _rows = [...upgrades, ...rows];
         _loading = false;
       });
     } on PostgrestException catch (e) {
@@ -81,65 +118,48 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
 
   Future<void> _open(Map<String, dynamic> row) async {
     final ref = row['reference_code'] as String? ?? '';
-    final requested = row['requested_plan_tier'] as String?;
-    String tier = _paidTiers.contains(requested) ? requested! : 'standard';
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('فتح الدعوة للنشر'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('"${row['invitation_name'] ?? ref}" · رقم مرجعي $ref'),
-              const SizedBox(height: 6),
-              const Text('تأكد إن المبلغ وصل قبل الفتح.', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
-              const SizedBox(height: 14),
-              const Text('الباقة اللي دفع عليها:', style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final t in _paidTiers)
-                    ChoiceChip(
-                      label: Text(planTierLabel(t) + (t == requested ? ' (طلبها)' : '')),
-                      selected: tier == t,
-                      onSelected: (_) => setDialogState(() => tier = t),
-                    ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('افتحها')),
-          ],
-        ),
-      ),
+    final id = row['invitation_id'] as String?;
+    final upgrade = row['kind'] == 'upgrade';
+    final requested = OrderChoice.requestedFromRow(row);
+    final current = upgrade ? OrderChoice.activeFromRow(row) : null;
+    final picked = await pickAdminOrder(
+      context,
+      title: upgrade ? 'ترقية الدعوة' : 'فتح الدعوة للنشر',
+      subtitle: '"${row['invitation_name'] ?? ref}" · رقم مرجعي $ref',
+      requested: requested,
+      current: current,
+      confirmLabel: upgrade ? 'رقّها' : 'افتحها',
     );
-    if (confirmed != true || !mounted) return;
+    if (picked == null || id == null || !mounted) return;
 
-    setState(() => _openingId = row['invitation_id'] as String?);
+    setState(() => _openingId = id);
     try {
-      await supabase.rpc('admin_open_invitation', params: {'p_reference_code': ref, 'p_plan_tier': tier});
+      await adminActivateOrder(referenceCode: ref, invitationId: id, order: picked);
+      // دعوة منشورة (ترقية): نعيد صفحة الضيف بحدود الباقة الجديدة.
+      var republished = false;
+      if (upgrade) {
+        try {
+          republished = await republishInvitationPage(id);
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         _rows.remove(row);
         _openingId = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('انفتحت بالباقة ${planTierLabel(tier)}. صاحبها يقدر ينشرها الحين.'),
+        content: Text(upgrade
+            ? 'صارت ${picked.label}${republished ? '، وانحدّثت صفحة الضيوف' : ''}.'
+            : 'انفتحت بباقة ${picked.label}. صاحبها يقدر ينشرها الحين.'),
       ));
     } on PostgrestException catch (e) {
       if (!mounted) return;
       setState(() => _openingId = null);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ما انفتحت: ${e.message}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ما تفعّلت: ${e.message}')));
     } catch (_) {
       if (!mounted) return;
       setState(() => _openingId = null);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ما انفتحت، تأكد من الاتصال.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ما تفعّلت، تأكد من الاتصال.')));
     }
   }
 
@@ -157,7 +177,7 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
     final rows = _visible;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('بانتظار الدفع'),
+        title: const Text('بانتظار الدفع والترقيات'),
         actions: [IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh), tooltip: 'تحديث')],
       ),
       body: Container(
@@ -184,7 +204,7 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
                       : _error != null
                           ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
                           : rows.isEmpty
-                              ? const Center(child: Text('ما فيه دعوات تنتظر الدفع'))
+                              ? const Center(child: Text('ما فيه دعوات تنتظر الدفع أو الترقية'))
                               : RefreshIndicator(
                                   onRefresh: _load,
                                   child: ListView.separated(
@@ -206,6 +226,8 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
   Widget _row(Map<String, dynamic> row) {
     final ref = row['reference_code'] as String? ?? '—';
     final requested = row['requested_plan_tier'] as String?;
+    final upgrade = row['kind'] == 'upgrade';
+    final order = OrderChoice.requestedFromRow(row);
     final opening = _openingId != null && _openingId == row['invitation_id'];
     return Card(
       child: Padding(
@@ -236,7 +258,10 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(color: AppColors.mulberryTint, borderRadius: BorderRadius.circular(999)),
-                          child: Text('طلب ${planTierLabel(requested)}', style: const TextStyle(fontSize: 11.5, color: AppColors.mulberry)),
+                          child: Text(
+                            upgrade ? 'ترقية من ${OrderChoice.activeFromRow(row).label} إلى ${order.label}' : 'طلب ${order.label}',
+                            style: TextStyle(fontSize: 11.5, color: AppColors.mulberry, fontWeight: upgrade ? FontWeight.w800 : FontWeight.w500),
+                          ),
                         ),
                       Text(_ago(row['saved_at'] as String?), style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
                     ],
@@ -251,7 +276,7 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Switch(value: false, onChanged: (_) => _open(row)),
-                      const Text('فتح للنشر', style: TextStyle(fontSize: 11)),
+                      Text(upgrade ? 'ترقية' : 'فتح للنشر', style: const TextStyle(fontSize: 11)),
                     ],
                   ),
           ],

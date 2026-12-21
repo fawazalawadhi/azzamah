@@ -35,6 +35,8 @@ import '../providers/template_provider.dart';
 import '../theme/app_fonts.dart';
 import '../theme/app_theme.dart';
 import '../widgets/plan_lock_widget.dart';
+import '../widgets/customer_plan_bar.dart';
+import '../models/order_plan.dart';
 import '../widgets/admin_template_plan_bar.dart';
 import '../models/template_plan_check.dart';
 import '../widgets/program_rule_suggestions.dart';
@@ -81,11 +83,38 @@ void _showPlanLockDialog(BuildContext context, DesignProvider design, {String? b
     );
     return;
   }
-  PlanLockedAction.show(
-    context,
-    title: 'ميزة مقفولة بباقتك الحالية',
-    body: body ?? kPlanLockDefaultMessage,
-    referenceCode: design.referenceCode,
+  if (design.isAdmin || design.partnerPlanTier != null) {
+    PlanLockedAction.show(
+      context,
+      title: 'ميزة مقفولة بباقتك الحالية',
+      body: body ?? kPlanLockDefaultMessage,
+      referenceCode: design.referenceCode,
+    );
+    return;
+  }
+  // العميل: قبل الدفع يغيّر باقته على طول، وبعده يرقّي بالفرق.
+  final order = design.order;
+  final free = design.canChangeOrderFreely;
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('هذي الميزة في باقة الزفاف'),
+      content: Text(
+        '${body ?? kPlanLockDefaultMessage}\n\n'
+        '${free ? 'باقتك الحين ${order.label}. تقدر تغيّرها للزفاف الحين وتكمّل تصميمك، وتدفع وقت النشر.' : 'تقدر ترقّي دعوتك للزفاف وتدفع الفرق بس، وتصميمك يبقى مثل ما هو.'}',
+        style: const TextStyle(height: 1.6),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('لاحقاً')),
+        ElevatedButton(
+          onPressed: () {
+            Navigator.pop(ctx);
+            changeOrderFromEditor(context, suggest: OrderChoice('plus', gate: order.gate));
+          },
+          child: Text(free ? 'غيّر للزفاف' : 'ترقية'),
+        ),
+      ],
+    ),
   );
 }
 
@@ -535,7 +564,7 @@ class _DesignScreenState extends State<DesignScreen> {
     }
     if (!context.mounted) return;
     if (awaitingPayment) {
-      _showAwaitingPaymentDialog(context, design.referenceCode, design.requestedPlanTier);
+      _showAwaitingPaymentDialog(context, design.referenceCode, design.order, design.editingInvitationId);
       return;
     }
     final link = StorageService.guestUrlForSlug(slug);
@@ -577,7 +606,7 @@ class _DesignScreenState extends State<DesignScreen> {
 
   /// الدعوة انحفظت بس ما انفتحت للضيوف: ما فيه نشر مجاني، فنوجّه العميل
   /// للدفع برقمه المرجعي. بعد ما الأدمن يأكد الدفع، يضغط نشر مرة ثانية.
-  void _showAwaitingPaymentDialog(BuildContext context, String? referenceCode, String requestedTier) {
+  void _showAwaitingPaymentDialog(BuildContext context, String? referenceCode, OrderChoice order, String? invitationId) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -587,7 +616,7 @@ class _DesignScreenState extends State<DesignScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'الدعوة محفوظة بالباقة ${planTierLabel(requestedTier)}، ورابطها ينفتح للضيوف بعد تأكيد الدفع. '
+              'الدعوة محفوظة بباقة ${order.label} (${order.dualPriceText})، ورابطها ينفتح للضيوف بعد تأكيد الدفع. '
               'ادفع وأرسل رقمك المرجعي بالواتساب، وبعد التأكيد ارجع لها واضغط نشر.',
               style: const TextStyle(fontSize: 13.5, height: 1.6),
             ),
@@ -606,7 +635,14 @@ class _DesignScreenState extends State<DesignScreen> {
               Navigator.pop(ctx);
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => ManualPaymentScreen(referenceCode: referenceCode, initialTier: requestedTier)),
+                MaterialPageRoute(
+                  builder: (_) => ManualPaymentScreen(
+                    referenceCode: referenceCode,
+                    initialTier: order.tier,
+                    initialGate: order.gate,
+                    invitationId: invitationId,
+                  ),
+                ),
               );
             },
             icon: const Icon(Icons.workspace_premium_outlined, size: 18),
@@ -1101,6 +1137,7 @@ class _ControlsPanel extends StatelessWidget {
             return Column(
               children: [
                 const AdminTemplatePlanBar(),
+                const CustomerPlanBar(),
                 const SizedBox(height: 12),
                 bar,
                 Expanded(child: views),
@@ -1110,6 +1147,7 @@ class _ControlsPanel extends StatelessWidget {
           return Column(
             children: [
               const AdminTemplatePlanBar(),
+              const CustomerPlanBar(),
               bar,
               Expanded(child: views),
             ],
@@ -1776,7 +1814,7 @@ class _ControlsPanel extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            'صمّم وعاين براحتك، والرابط ينفتح للضيوف بعد تأكيد الدفع (الباقة ${planTierLabel(design.requestedPlanTier)}).',
+            'صمّم وعاين براحتك، والرابط ينفتح للضيوف بعد تأكيد الدفع (باقة ${design.order.label}، ${design.order.dualPriceText}).',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.5),
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/event_category.dart';
+import '../models/order_plan.dart';
 import '../models/template_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/design_provider.dart';
@@ -10,7 +11,7 @@ import '../theme/app_theme.dart';
 import '../widgets/smart_image.dart';
 import '../widgets/account_sidebar.dart';
 import '../widgets/brand_ui.dart';
-import '../widgets/plan_lock_widget.dart';
+import '../widgets/order_plan_sheet.dart';
 import 'design_screen.dart';
 import 'main_shell.dart';
 import 'my_invitations_screen.dart';
@@ -122,8 +123,17 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
     );
   }
 
-  void _startBlank(BuildContext context) {
-    context.read<DesignProvider>().resetBlank();
+  Future<void> _startBlank(BuildContext context) async {
+    final design = context.read<DesignProvider>();
+    final auth = context.read<AuthProvider>();
+    OrderChoice? order;
+    if (!auth.isAdmin && !auth.isPartner) {
+      order = await showOrderPlanSheet(context);
+      if (order == null || !context.mounted) return;
+    }
+    design.resetBlank();
+    if (order != null) await design.setOrder(order);
+    if (!context.mounted) return;
     Navigator.push(context, MaterialPageRoute(builder: (_) => const DesignScreen()));
   }
 }
@@ -259,9 +269,8 @@ class SystemTemplatesTab extends StatelessWidget {
     final q = normalizeArabicSearch(query);
     final items = inCategory
         .where((t) => q.isEmpty || normalizeArabicSearch(t.name).contains(q))
-        .where((t) => plan == null || paidTierAtLeast(t.requiredPlan) == plan)
         .toList();
-    final searching = q.isNotEmpty || plan != null;
+    final searching = q.isNotEmpty;
     return LayoutBuilder(
       builder: (context, constraints) {
         return CustomScrollView(
@@ -342,13 +351,18 @@ class SystemTemplatesTab extends StatelessWidget {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               sliver: SliverToBoxAdapter(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _PlanChip(label: 'كل الباقات', selected: plan == null, onTap: () => onPlanChanged(null)),
-                    for (final tier in const ['standard', 'plus', 'professional'])
-                      _PlanChip(label: planTierLabel(tier), selected: plan == tier, onTap: () => onPlanChanged(plan == tier ? null : tier)),
+                // القوالب ما لها باقة: أي قالب يشتغل مع البسيطة والزفاف،
+                // والعميل يختار باقته بعد ما يختار القالب.
+                child: Row(
+                  children: const [
+                    Icon(Icons.auto_awesome_outlined, size: 16, color: AppColors.mulberry),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'كل القوالب تشتغل مع كل الباقات. اختر اللي يعجبك، وبعدها تختار باقتك.',
+                        style: TextStyle(fontSize: 12.5, color: AppColors.textSoft, height: 1.4),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -369,7 +383,6 @@ class SystemTemplatesTab extends StatelessWidget {
                           TextButton(
                             onPressed: () {
                               onQueryChanged('');
-                              onPlanChanged(null);
                             },
                             child: const Text('امسح البحث'),
                           ),
@@ -385,16 +398,11 @@ class SystemTemplatesTab extends StatelessWidget {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final t = items[index];
-                      final partnerTier = userPlanTier;
-                      final locked = partnerTier != null && planTierRank(partnerTier) < planTierRank(t.requiredPlan);
                       return _TemplateCard(
                         name: t.name,
                         thumbnailImagePath: t.thumbnailImagePath,
                         categoryLabel: t.category.arabicLabel,
-                        locked: locked,
-                        // اسم الباقة من kPlanTierLabels الموحّدة بtemplate_model.dart
-                        planLabel: planTierLabel(paidTierAtLeast(t.requiredPlan)),
-                        onTap: () => locked ? _showPartnerLockedDialog(context, t) : _openInDesigner(context, t),
+                        onTap: () => _openInDesigner(context, t),
                         onPreview: () => _openPreview(context, t),
                       );
                     },
@@ -589,21 +597,19 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// القفل باقي بس للشريك (الحساب العادي يفتح أي قالب ويدفع وقت النشر):
-/// القالب أعلى من باقة الشراكة المتفق عليها.
-Future<void> _showPartnerLockedDialog(BuildContext context, TemplateModel template) {
-  final planLabel = planTierLabel(template.requiredPlan);
-  return showPartnerContactDialog(
-    context,
-    title: 'قالب خارج باقتك',
-    body: 'هذا القالب "${template.name}" يتطلب باقة $planLabel، وهي أعلى من باقة الشراكة المتفق عليها. تواصل مع عزّامة لو تبيه.',
-  );
-}
-
 Future<void> _openInDesigner(BuildContext context, TemplateModel template) async {
   final templates = context.read<TemplateProvider>();
   final design = context.read<DesignProvider>();
   final navigator = Navigator.of(context);
+  final auth = context.read<AuthProvider>();
+
+  // العميل يختار باقته بعد القالب (الأدمن والشريك عندهم باقتهم).
+  var order = OrderChoice.wedding;
+  if (!auth.isAdmin && !auth.isPartner) {
+    final picked = await showOrderPlanSheet(context, subtitle: 'قالب «${template.name}» يشتغل مع الباقتين، والباقة تحدد وش يطلع في دعوتك. تقدر تغيّرها قبل الدفع.');
+    if (picked == null || !context.mounted) return;
+    order = picked;
+  }
 
   // اللقطة الكاملة قد ما تكون معبّاة أصلاً (المعرض يحمّل نسخة مختصرة من
   // القوالب لتسريع فتح الصفحة) - نجلبها هنا فقط، لحظة الضغط الفعلي على
@@ -619,7 +625,7 @@ Future<void> _openInDesigner(BuildContext context, TemplateModel template) async
   try {
     final draft = await templates.fetchDraftFor(template.id);
     navigator.pop(); // يقفل مؤشر التحميل
-    design.loadFromTemplate(template.copyWith(draftSnapshot: draft));
+    design.loadFromTemplate(template.copyWith(draftSnapshot: draft), order: order);
     navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
   } catch (_) {
     navigator.pop();
@@ -673,8 +679,6 @@ class _TemplateCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onPreview;
   final VoidCallback? onDelete;
-  final bool locked;
-  final String? planLabel;
   const _TemplateCard({
     required this.name,
     required this.categoryLabel,
@@ -682,8 +686,6 @@ class _TemplateCard extends StatelessWidget {
     this.thumbnailImagePath,
     this.onPreview,
     this.onDelete,
-    this.locked = false,
-    this.planLabel,
   });
 
   @override
@@ -753,32 +755,6 @@ class _TemplateCard extends StatelessWidget {
                             style: const TextStyle(fontSize: 12, color: AppColors.textSoft),
                           ),
                         ),
-                        if (planLabel != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: locked ? AppColors.mulberry : AppColors.mulberryTint,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (locked) ...[
-                                  const Icon(Icons.lock_outline, size: 11, color: Colors.white),
-                                  const SizedBox(width: 3),
-                                ],
-                                Text(
-                                  planLabel!,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: locked ? Colors.white : AppColors.mulberry,
-                                    height: 1.2,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                       ],
                     ),
                   ],
@@ -885,39 +861,6 @@ class _TemplateSearchFieldState extends State<_TemplateSearchField> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: AppColors.mulberry.withValues(alpha: .12))),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.mulberry, width: 1.4)),
-      ),
-    );
-  }
-}
-
-class _PlanChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _PlanChip({required this.label, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.mulberry : Colors.white,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: selected ? AppColors.mulberry : AppColors.mulberry.withValues(alpha: .14)),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.ink),
-          ),
-        ),
       ),
     );
   }

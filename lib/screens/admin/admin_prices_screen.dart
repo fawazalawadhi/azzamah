@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/plan_catalog.dart';
+import '../../models/order_plan.dart';
 import '../../services/plan_prices.dart';
 import '../../services/server_error.dart';
 import '../../services/supabase_config.dart';
@@ -172,6 +173,18 @@ class _PlanPriceCardState extends State<_PlanPriceCard> {
             ),
             const SizedBox(height: 4),
             Text('يطلع للعميل الحين: ${p.dualPriceText}', style: const TextStyle(fontSize: 12.5, color: AppColors.textSoft)),
+            if (p.tier == 'professional') ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: AppColors.mulberryTint, borderRadius: BorderRadius.circular(12)),
+                child: Text(
+                  'هذا سعر الزفاف مع البوابة كامل. سعر إضافة البوابة = هذا ناقص سعر الزفاف، '
+                  'والحين $gateAddonText. نفس الإضافة تنضاف على البسيطة (مع 50 تذكرة).',
+                  style: const TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.mulberryDeep),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             const Text('السعر الرسمي', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),

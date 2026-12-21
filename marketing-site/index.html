@@ -547,7 +547,21 @@
   .guard-section .btn{ margin-top:30px; }
 
   /* ---------- الأسعار ---------- */
-  .pricing-grid{ margin-top:60px; display:grid; grid-template-columns:repeat(3, 1fr); gap:26px; align-items:stretch; }
+  .pricing-grid{ margin-top:60px; display:grid; grid-template-columns:repeat(2, 1fr); gap:26px; align-items:stretch; max-width:880px; margin-inline:auto; }
+  .gate-addon-band{
+    max-width:880px; margin:30px auto 0; display:grid; grid-template-columns:auto 1fr auto; gap:22px; align-items:center;
+    padding:26px 28px; border-radius:var(--radius-lg); background:linear-gradient(160deg,#FFF8E8,#fff);
+    border:1.5px dashed rgba(184,134,43,.55); box-shadow:0 18px 40px -30px rgba(74,18,56,.35);
+  }
+  .gate-addon-band .ga-icon{ width:58px; height:58px; border-radius:18px; background:var(--tint); display:grid; place-items:center; }
+  .gate-addon-band .ga-icon svg{ width:30px; height:30px; fill:none; stroke:var(--maroon-deep); stroke-width:1.8; stroke-linecap:round; }
+  .gate-addon-band h3{ font-family:var(--font-display); font-size:26px; color:var(--maroon-deep); margin:2px 0 6px; line-height:1.3; }
+  .gate-addon-band p{ font-family:var(--font-body); font-size:14.5px; color:var(--ink-soft); line-height:1.7; }
+  .gate-addon-band .ga-price{ display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center; font-family:var(--font-body); min-width:190px; }
+  .gate-addon-band .ga-price b{ font-size:34px; font-weight:700; color:var(--maroon-deep); line-height:1; }
+  .gate-addon-band .ga-price > span{ font-size:13px; color:var(--ink-soft); font-weight:600; }
+  .gate-addon-band .ga-price small{ font-size:14px; font-weight:700; color:var(--maroon-deep); margin-bottom:10px; }
+  .gate-addon-band .btn{ width:100%; }
   .price-card{
     position:relative; overflow:hidden;
     background:linear-gradient(180deg, #fff, #FFFCFD);
@@ -665,6 +679,7 @@
     .price-card{ scroll-snap-align:center; }
     .price-card.featured, .price-card.featured:hover, .price-card:hover{ transform:none; }
     .price-extras{ grid-template-columns:1fr; }
+    .gate-addon-band{ grid-template-columns:1fr; text-align:center; justify-items:center; padding:24px 20px; margin-top:10px; }
   }
   @media (prefers-reduced-motion: reduce){ .price-card{ transition:none; } }
 
@@ -1056,7 +1071,7 @@
     <div class="reveal">
       <div class="eyebrow">الأسعار</div>
       <h2 class="section-title">صمّم وعاين براحتك، وادفع وقت النشر</h2>
-      <p class="section-sub">لا حد على رابط دعوتك العام أبداً، بأي باقة. الحدود فقط على أدوات الإدارة داخل حسابك.</p>
+      <p class="section-sub">كل القوالب تشتغل مع الباقتين. اختر القالب اللي يعجبك، بعدها باقتك، وأضف بوابة الحارس لو تبيها.</p>
     </div>
 
     <div class="pricing-grid" id="pricing-grid">
@@ -1069,13 +1084,13 @@
         <div class="price-note">دعوة أنيقة بكل الأساسيات، لحد 50 ضيف.</div>
         <ul class="price-list">
           <li>حتى 50 رد تأكيد حضور</li>
-          <li>القوالب العادية</li>
+          <li>كل القوالب، بشكل البسيطة</li>
           <li>موسيقى، وعدّ تنازلي، ورابط الخريطة</li>
           <li>دفتر التهاني والهدايا، ورابط الردود لك</li>
           <li>قائمة ضيوف حتى 50 وتصديرها</li>
           <li class="off">فيديو الدعوة وعرض الصور</li>
           <li class="off">اختيار شكل أقسام الدعوة</li>
-          <li class="off">تذاكر الباركود والحارس</li>
+          <li class="off">تذاكر الباركود والحارس (إضافة)</li>
         </ul>
         <a href="/q/?plan=standard" class="btn btn-ghost">اختر البسيطة</a>
       </div>
@@ -1095,24 +1110,26 @@
           <li>ملف PDF وخلفيات الأقسام</li>
           <li>برنامج ومعرض وقواعد بدون حدود</li>
           <li>قائمة ضيوف حتى 300 وتصديرها</li>
+          <li class="off">تذاكر الباركود والحارس (إضافة)</li>
         </ul>
         <a href="/q/?plan=plus" class="btn btn-primary">اختر الزفاف</a>
       </div>
 
-      <div class="price-card reveal" data-tier="professional">
-        <div class="price-eyebrow">الزفاف + ضبط الباب</div>
-        <h3>البوابة</h3>
-        <div class="price-value"><b>15,000</b><span>ريال يمني قديم للدعوة</span></div>
-        <div class="price-sar">أو 110 ريال سعودي</div>
-        <div class="price-note">كل مزايا الزفاف، ومعها تذكرة لكل ضيف وحارس على الباب.</div>
-        <ul class="price-list">
-          <li>كل مزايا الزفاف</li>
-          <li>تذكرة باركود لكل ضيف، حتى 300</li>
-          <li>الحارس من أي عدد جوالات على الباب</li>
-          <li>يشتغل حتى بدون نت</li>
-          <li>تشوف مين دخل وكم باقي</li>
-        </ul>
-        <a href="/q/?plan=professional" class="btn btn-ghost">اختر البوابة</a>
+    </div>
+
+    <!-- بوابة الحارس إضافة على أي باقة، مو باقة ثالثة -->
+    <div class="gate-addon-band reveal" id="gate-addon">
+      <div class="ga-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M10 10v4M13 10v4M16 10v4"/></svg></div>
+      <div class="ga-body">
+        <div class="price-eyebrow">إضافة على البسيطة أو الزفاف</div>
+        <h3>أضف بوابة الحارس والتذاكر</h3>
+        <p>تذكرة باركود لكل ضيف (50 مع البسيطة، 300 مع الزفاف)، والحارس يمسحها على الباب من أي عدد جوالات، حتى بدون نت، وتشوف مين دخل وكم باقي.</p>
+      </div>
+      <div class="ga-price">
+        <b><span data-addon="yer" dir="ltr">+7,000</span></b>
+        <span>ريال يمني قديم</span>
+        <small>أو <span data-addon="sar" dir="ltr">+50</span> ريال سعودي</small>
+        <a href="/q/?plan=professional" class="btn btn-primary">الزفاف مع البوابة</a>
       </div>
     </div>
 
@@ -1308,6 +1325,19 @@
     .then(res => res.ok ? res.json() : [])
     .then(rows => {
       if (!Array.isArray(rows)) return;
+      // سعر إضافة البوابة = سعر الزفاف مع البوابة ناقص الزفاف (السعر الحالي بالعرض)
+      const cur = (r, yer) => {
+        if (!r || !num(r.price_sar) || !num(r.price_saudi)) return null;
+        const offer = r.offer_active === true && num(r.offer_price_yer) && num(r.offer_price_saudi) && r.offer_price_yer < r.price_sar;
+        return yer ? (offer ? r.offer_price_yer : r.price_sar) : (offer ? r.offer_price_saudi : r.price_saudi);
+      };
+      const pro = rows.find(r => r && r.tier === 'professional'), plus = rows.find(r => r && r.tier === 'plus');
+      const ay = cur(pro, true), py = cur(plus, true), as = cur(pro, false), ps = cur(plus, false);
+      if (ay != null && py != null && as != null && ps != null) {
+        const y = document.querySelector('[data-addon="yer"]'), sr = document.querySelector('[data-addon="sar"]');
+        if (y) y.textContent = '+' + fmt(Math.max(0, ay - py));
+        if (sr) sr.textContent = '+' + fmt(Math.max(0, as - ps));
+      }
       rows.forEach(r => {
         const card = r && document.querySelector(`.price-card[data-tier="${r.tier}"]`);
         if (!card || !num(r.price_sar) || !num(r.price_saudi)) return;

@@ -126,7 +126,7 @@ const Map<String, String> kPlanTierLabels = {
   'free': 'مجانية',
   'standard': 'البسيطة',
   'plus': 'الزفاف',
-  'professional': 'البوابة',
+  'professional': 'الزفاف + البوابة',
 };
 
 /// اسم الباقة بالعربي حسب [kPlanTierLabels]، مع رجوع آمن لمعرّف الباقة

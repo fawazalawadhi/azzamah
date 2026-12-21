@@ -1,5 +1,5 @@
 // تجربة كاملة لصفحة الدعوة السريعة (public/q) داخل jsdom، مع سيرفر وهمي:
-// الأسئلة ← الباقة ← القالب ← البيانات والمعاينة المختومة ← الدخول ←
+// «ساعدني أختار» بالأسئلة ← القالب ← الباقة وإضافة البوابة ← البيانات والمعاينة المختومة ← الدخول ←
 // الحفظ والرقم المرجعي (النشر من التطبيق) ← «دعواتي» وردود الضيوف.
 //
 // التشغيل من جذر المشروع (بعد tool/build_web_generator.sh):
@@ -83,7 +83,7 @@ function mockFetch(url, opts = {}) {
   if (url.includes('/rest/v1/plan_limits')) return res(200, [{ tier: 'plus', max_rsvp: 300, max_guests: 300, max_qr_tickets: 0, allow_video: true, allow_slideshow: true, allow_music: true, allow_live_countdown: true }]);
   if (url.includes('/storage/v1/object/invitations-html/')) return res(200, { Key: 'ok' });
   if (url.includes('/rest/v1/invitations?id=eq.inv-1') && method === 'PATCH' && failPatch) return res(403, failPatch);
-  if (url.includes('/rest/v1/invitations?id=eq.inv-1') && method === 'PATCH') { savedDraft = JSON.parse(opts.body).draft_json || savedDraft; return res(204, '', true); }
+  if (url.includes('/rest/v1/invitations?id=eq.inv-1') && method === 'PATCH') { calls.lastPatch = JSON.parse(opts.body); savedDraft = JSON.parse(opts.body).draft_json || savedDraft; return res(204, '', true); }
   return res(404, { message: 'unmocked ' + url });
 }
 
@@ -124,8 +124,10 @@ async function until(fn, ms = 8000) {
   check('starts on intro', onScreen() === 'intro');
   check('steps hidden on intro', !w.document.body.classList.contains('flow'));
 
-  click(w.document.querySelector('[data-go="q-occasion"]'));
-  check('question 1', onScreen() === 'q-occasion');
+  check('intro starts with templates', w.document.querySelector('[data-screen="intro"] .btn.gold').getAttribute('data-go') === 'templates');
+  check('steps: template, plan, details, pay', [...w.document.querySelectorAll('#steps li')].map((li) => li.getAttribute('data-step')).join() === 'templates,plan,details,pay');
+  click(w.document.querySelector('[data-screen="intro"] [data-go="q-occasion"]'));
+  check('help me choose: question 1', onScreen() === 'q-occasion');
   check('5 occasions', w.document.querySelectorAll('#deckOccasion .opt').length === 5);
   click(w.document.querySelector('#deckOccasion .opt[data-id="wedding"]'));
   check('wedding checked', w.document.querySelector('#deckOccasion .opt[data-id="wedding"]').getAttribute('aria-checked') === 'true');
@@ -144,27 +146,42 @@ async function until(fn, ms = 8000) {
   check('gate screen', onScreen() === 'q-gate');
   click(w.document.querySelector('[data-screen="q-gate"] [data-go="q-extras"]'));
   check('extras screen', onScreen() === 'q-extras');
-  click(w.document.querySelector('[data-screen="q-extras"] [data-go="plan"]'));
-  check('plan screen', onScreen() === 'plan');
-  check('suggests البسيطة for 50 + music', w.document.querySelector('.plan.sel').getAttribute('data-tier') === 'standard');
-  check('3 plans, plus featured', w.document.querySelectorAll('.plan').length === 3 && w.document.querySelector('.plan.feat').getAttribute('data-tier') === 'plus');
+  click($('qDone'));
+  check('questions end on templates', onScreen() === 'templates');
+  await until(() => w.document.querySelectorAll('.tcard[data-id]').length > 0);
+  check('suggestion shown: البسيطة for 50 + music', !$('tplHelped').hidden && $('tplHelped').textContent.includes('البسيطة'));
+  check('templates filtered to wedding, none hidden by plan', w.document.querySelectorAll('.tcard[data-id]').length === 2 && !!w.document.querySelector('.tcard[data-id="tpl-2"]'));
+
+  // نرجع ونختار فيديو: يقترح الزفاف
+  click(w.document.querySelector('[data-screen="templates"] .help-link'));
+  click(w.document.querySelector('[data-screen="q-occasion"] [data-go="q-guests"]'));
+  click(w.document.querySelector('[data-screen="q-guests"] [data-go="q-gate"]'));
+  click(w.document.querySelector('[data-screen="q-gate"] [data-go="q-extras"]'));
+  click(w.document.querySelector('#deckExtras .opt[data-id="video"]'));
+  click($('qDone'));
+  check('video -> suggests الزفاف', $('tplHelped').textContent.includes('الزفاف'));
+
+  click(w.document.querySelector('.tcard[data-id="' + TPL_ID + '"]'));
+  await until(() => onScreen() === 'plan');
+  check('template -> plan screen', onScreen() === 'plan');
+  check('two plans, plus featured', w.document.querySelectorAll('.plan').length === 2 && w.document.querySelector('.plan.feat').getAttribute('data-tier') === 'plus');
+  check('suggested plan selected', w.document.querySelector('.plan.sel').getAttribute('data-tier') === 'plus');
   check('prices', w.document.querySelector('.plan[data-tier="plus"] .price strong').textContent === '8,000');
   check('price names old Yemeni riyal', w.document.querySelector('.plan[data-tier="plus"] .price span').textContent === 'ريال يمني قديم للدعوة');
   check('price shows Saudi riyal', w.document.querySelector('.plan[data-tier="plus"] .price-sar').textContent === 'أو 60 ريال سعودي');
-
-  // نرجع ونختار فيديو: يقترح الزفاف
-  click(w.document.querySelector('[data-screen="plan"] [data-go="q-extras"]'));
-  click(w.document.querySelector('#deckExtras .opt[data-id="video"]'));
-  click(w.document.querySelector('[data-screen="q-extras"] [data-go="plan"]'));
-  check('video -> suggests الزفاف', w.document.querySelector('.plan.sel').getAttribute('data-tier') === 'plus');
-
-  click(w.document.querySelector('[data-screen="plan"] [data-go="templates"]'));
-  await until(() => w.document.querySelectorAll('.tcard[data-id]').length > 0);
-  check('templates filtered to wedding', w.document.querySelectorAll('.tcard[data-id]').length === 1);
-  check('above-plan template hidden, with change-plan link', !w.document.querySelector('.tcard[data-id="tpl-2"]') && !!w.document.querySelector('#tplGrid [data-go="plan"]'));
-  click(w.document.querySelector('.tcard[data-id="' + TPL_ID + '"]'));
+  check('3 key features + all features link', w.document.querySelectorAll('.plan[data-tier="plus"] > ul li').length === 3 && !!w.document.querySelector('.plan[data-tier="plus"] details.all-feats'));
+  check('gate add-on off, priced as the difference', !$('gateToggle').checked && $('gateAddon').textContent.includes('+7,000') && $('gateAddon').textContent.includes('50 ريال سعودي'));
+  check('total is wedding', $('planTotal').textContent.includes('الزفاف') && $('planTotal').textContent.includes('8,000'));
+  $('gateToggle').checked = true; $('gateToggle').dispatchEvent(new w.Event('change', { bubbles: true }));
+  check('gate on: total wedding + gate 15,000 / 110', $('planTotal').textContent.includes('الزفاف + البوابة') && $('planTotal').textContent.includes('15,000') && $('planTotal').textContent.includes('110'));
+  check('gate tickets 300 on wedding', $('gateAddon').textContent.includes('300'));
+  click(w.document.querySelector('.plan[data-tier="standard"]'));
+  check('simple + gate: 50 tickets, 3,500 + 7,000', $('gateAddon').textContent.includes('حتى 50') && $('planTotal').textContent.includes('البسيطة + البوابة') && $('planTotal').textContent.includes('10,500'));
+  click(w.document.querySelector('.plan[data-tier="plus"]'));
+  click($('planNext'));
   await until(() => onScreen() === 'details');
   check('details screen', onScreen() === 'details');
+  check('details shows the order', $('publishPlan').textContent.includes('الزفاف + البوابة'));
   const f = $('form');
   check('form prefilled from template', f.elements.hostIntroText.value === 'يتشرف آل القالب بدعوتكم');
 
@@ -208,11 +225,12 @@ async function until(fn, ms = 8000) {
   await until(() => onScreen() === 'pay', 8000);
   check('pay screen after sign-in + save', onScreen() === 'pay');
   check('reference shown', $('refCode').textContent === 'AZ-1234');
-  check('whatsapp link has ref + plan', decodeURIComponent($('waPay').href).includes('AZ-1234') && decodeURIComponent($('waPay').href).includes('الزفاف'));
+  check('whatsapp link has ref + order', decodeURIComponent($('waPay').href).includes('AZ-1234') && decodeURIComponent($('waPay').href).includes('الزفاف + البوابة'));
+  check('pay summary shows the order', $('paySum').textContent.includes('الزفاف + البوابة') && $('paySum').textContent.includes('15,000'));
   check('not an iPhone: app steps shown, no admin publish note', $('iosNext').hidden && !$('appNext').hidden && !decodeURIComponent($('waPay').href).includes('آيفون'));
   const ins = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations'));
   const insBody = JSON.parse(ins.body);
-  check('inserted pending with plan', insBody.payment_status === 'pending' && insBody.requested_plan_tier === 'plus' && insBody.owner_user_id === 'user-1');
+  check('inserted pending with wedding + gate', insBody.payment_status === 'pending' && insBody.requested_plan_tier === 'professional' && insBody.owner_user_id === 'user-1');
   check('saved draft uses uploaded cover', insBody.draft_json.coverImagePath === 'https://media.azzamah.com/covers/new.jpg');
   check('saved draft has date', insBody.draft_json.eventDate === '2027-02-12T21:30:00.000');
   check('nothing uploaded to guest pages yet', !calls.some((c) => c.url.includes('invitations-html')));
@@ -220,6 +238,21 @@ async function until(fn, ms = 8000) {
   check('web never publishes guest page', !calls.some(c=>c.url.includes('/storage/v1/object/invitations-html/')));
   check('plus keeps PDF setting', insBody.draft_json.showPdfButton !== false);
   // حفظ مرة ثانية: السيرفر يرفض -> سببه يظهر بدل الرسالة العامة
+  w.history.pushState({ s: 'details' }, '', '#details');
+  w.dispatchEvent(new w.PopStateEvent('popstate', { state: { s: 'details' } }));
+  await until(() => onScreen() === 'details', 3000);
+  // يغيّر للبسيطة مع البوابة قبل الدفع: ينحفظ على نفس الدعوة
+  click($('changePlan'));
+  check('change plan from details', onScreen() === 'plan');
+  click(w.document.querySelector('.plan[data-tier="standard"]'));
+  check('back to details after plan', $('planNext').textContent.includes('للبيانات'));
+  click($('planNext'));
+  await until(() => onScreen() === 'details', 3000);
+  click($('publishBtn'));
+  await until(() => onScreen() === 'pay', 4000);
+  check('simple + gate saved on the invitation', calls.lastPatch && calls.lastPatch.requested_plan_tier === 'standard' && calls.lastPatch.requested_gate === true, JSON.stringify(calls.lastPatch));
+  check('pay shows simple + gate', $('paySum').textContent.includes('البسيطة + البوابة'));
+  check('simple hides PDF in its page', calls.lastPatch.draft_json.showPdfButton === false);
   w.history.pushState({ s: 'details' }, '', '#details');
   w.dispatchEvent(new w.PopStateEvent('popstate', { state: { s: 'details' } }));
   await until(() => onScreen() === 'details', 3000);
@@ -272,10 +305,13 @@ async function until(fn, ms = 8000) {
   }
   const scr = (x) => { const e = x.document.querySelector('.screen.on'); return e && e.getAttribute('data-screen'); };
   const t = boot('https://azzamah.com/q/?template=tpl-2');
-  await until(() => scr(t) === 'details', 4000);
-  check('template link opens its template', scr(t) === 'details');
+  await until(() => scr(t) === 'plan', 4000);
+  check('template link opens its template, then the plan choice', scr(t) === 'plan');
   await until(() => t.localStorage.getItem('azz_q_v1'), 2000);
-  check('template link picks its plan', JSON.parse(t.localStorage.getItem('azz_q_v1') || '{}').plan === 'professional');
+  check('template does not decide the plan', JSON.parse(t.localStorage.getItem('azz_q_v1') || '{}').plan === 'plus' && JSON.parse(t.localStorage.getItem('azz_q_v1') || '{}').templateId === 'tpl-2');
+  const pp = boot('https://azzamah.com/q/?plan=professional');
+  await until(() => pp.localStorage.getItem('azz_q_v1'), 2000);
+  check('gate plan link: templates, wedding + gate', scr(pp) === 'templates' && JSON.parse(pp.localStorage.getItem('azz_q_v1') || '{}').plan === 'plus' && JSON.parse(pp.localStorage.getItem('azz_q_v1') || '{}').gate === 'yes');
   const m = boot('https://azzamah.com/q/#mine');
   await sleep(200);
   check('login link opens sign-in on my invitations', scr(m) === 'mine' && !m.document.getElementById('authModal').hidden);

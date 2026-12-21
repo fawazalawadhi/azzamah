@@ -136,7 +136,7 @@ const _kPlanBase = <PlanInfo>[
     tagline: 'دعوة أنيقة لمناسبة صغيرة',
     features: [
       PlanFeature('حتى 50 رد تأكيد حضور'),
-      PlanFeature('القوالب العادية'),
+      PlanFeature('كل القوالب، بشكل البسيطة'),
       PlanFeature('موسيقى وعدّ تنازلي ورابط الخريطة'),
       PlanFeature('دفتر التهاني والهدايا ورابط الردود لك'),
       PlanFeature('قائمة ضيوف حتى 50 وتصديرها'),

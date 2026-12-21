@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:intl/intl.dart';
 import '../../models/gallery_layout.dart';
 import '../../models/invitation_draft.dart';
@@ -718,13 +719,22 @@ ${_photoCoverCss(draft)}
       background: ${_accentRgba(draft.primaryColorValue, 0.10)};
       border-color: ${_accentRgba(draft.primaryColorValue, 0.35)};
     }
-    .rsvp-choice[data-value="no"] { color: #8A8190; }
+    /* أعتذر بنفس لون الدعوة، أهدى من سأحضر بس واضحة (مو رمادي ثابت). */
+    .rsvp-choice[data-value="no"] {
+      color: var(--accent);
+      background: ${_accentRgba(draft.primaryColorValue, 0.05)};
+      border-color: ${_accentRgba(draft.primaryColorValue, 0.28)};
+    }
     .rsvp-choice.active {
       background: var(--accent);
       border-color: var(--accent);
-      color: #fff;
+      color: ${_onColor(draft.primaryColorValue)};
     }
-    .rsvp-choice[data-value="no"].active { background: rgba(117,117,117,.12); color: #616161; border-color: #9e9e9e; }
+    .rsvp-choice[data-value="no"].active {
+      background: ${_accentRgba(draft.primaryColorValue, 0.16)};
+      color: var(--accent);
+      border-color: var(--accent);
+    }
     .rsvp-form { display: none; flex-direction: column; gap: 12px; width: 100%; text-align: right; }
     .rsvp-field {
       width: 100%;
@@ -1488,7 +1498,7 @@ String _renderSection(SectionType type, InvitationDraft draft, PlanLimits limits
       inner = _sectionCInner(draft, st);
       break;
     case SectionType.sectionD:
-      inner = _sectionDInner(draft, st);
+      inner = _sectionDInner(draft, st, limits);
       break;
     case SectionType.sectionE:
       inner = _sectionEInner(draft, limits);
@@ -1755,9 +1765,15 @@ String _socialPreviewTags(InvitationDraft draft, String title) {
 /// -------- قسم D: برنامج الحفل (خط زمني) + قواعد وتعليمات الحفل
 /// (مطابق لـ _SectionDContent، بدون حركة الدخول التدريجية / الخط
 /// "الحي" المتحرك - مؤجّلة، راجع التعليق بالدالة الرئيسية). --------
-String _sectionDInner(InvitationDraft draft, _Sty st) {
-  final items = draft.programItems.where((e) => e.time.trim().isNotEmpty || e.label.trim().isNotEmpty).toList();
-  final rules = draft.rulesList.where((r) => r.trim().isNotEmpty).toList();
+String _sectionDInner(InvitationDraft draft, _Sty st, [PlanLimits? limits]) {
+  var items = draft.programItems.where((e) => e.time.trim().isNotEmpty || e.label.trim().isNotEmpty).toList();
+  var rules = draft.rulesList.where((r) => r.trim().isNotEmpty).toList();
+  // حد الباقة (البسيطة: 4 فقرات و5 تعليمات). الباقي يبقى محفوظ بالتصميم
+  // ويرجع يطلع لو انرفعت الباقة، بدل ما ينحذف.
+  final maxItems = limits?.maxProgramItems;
+  if (maxItems != null && items.length > maxItems) items = items.take(maxItems).toList();
+  final maxRules = limits?.maxRulesLines;
+  if (maxRules != null && rules.length > maxRules) rules = rules.take(maxRules).toList();
   if (items.isEmpty && rules.isEmpty) return '';
 
   final headerLabel = items.isNotEmpty ? 'برنامج الحفل' : 'قواعد وتعليمات الحفل';
@@ -3202,6 +3218,38 @@ Future<String> _localFontFacesCss(InvitationDraft draft) async {
     }
   }
   return blocks.join('\n    ');
+}
+
+/// الإضاءة النسبية للون (WCAG)، من 0 (أسود) إلى 1 (أبيض).
+double _luminance(int colorValue) {
+  double ch(int v) {
+    final c = v / 255.0;
+    return c <= 0.03928 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  final rgb = colorValue & 0xFFFFFF;
+  return 0.2126 * ch((rgb >> 16) & 0xFF) + 0.7152 * ch((rgb >> 8) & 0xFF) + 0.0722 * ch(rgb & 0xFF);
+}
+
+/// نسبة التباين بين لونين (1 لين 21).
+double _contrast(int a, int b) {
+  final la = _luminance(a), lb = _luminance(b);
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
+
+const _kInkDark = 0xFF2B1B24;
+
+/// لون نص واضح فوق خلفية بلون [bg]: أبيض، أو غامق لو الخلفية فاتحة.
+String _onColor(int bg) => _contrast(bg, 0xFFFFFFFF) >= _contrast(bg, _kInkDark) ? '#fff' : _toHex(_kInkDark);
+
+/// لون أيقونة الزر الذهبي البارز بالشريط: لون الدعوة لو واضح على الذهبي،
+/// وإلا بني غامق (قالب لونه ذهبي كانت الكاميرا تختفي فيه).
+String _onGold(InvitationDraft d) {
+  const gold = 0xFFCFA34E;
+  for (final c in [d.primaryColorValue, d.textColorValue, d.accentDetailColorValue]) {
+    if (_contrast(c, gold) >= 3.2) return _toHex(c);
+  }
+  return '#3B2410';
 }
 
 String _toHex(int colorValue) {
