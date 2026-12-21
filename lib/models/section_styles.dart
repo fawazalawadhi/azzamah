@@ -123,4 +123,16 @@ class SectionStyles {
   ];
 
   static SectionStyleGroup group(String key) => groups.firstWhere((g) => g.key == key);
+
+  /// أشكال الأزرار الثابتة المسموحة للباقة: الشريط تحت للزفاف وأعلى
+  /// (اللي فيها اختيار الأشكال)، والبسيطة عمود جانبي أو زر واحد.
+  static List<String> buttonIdsFor({required bool barAllowed}) =>
+      barAllowed ? const ['bar', 'single', 'classic'] : const ['single', 'classic'];
+
+  /// شكل الأزرار الفعلي: اختيار صاحب الدعوة لو مسموح لباقته، وإلا الافتراضي
+  /// (الشريط للزفاف وأعلى، والعمود الجانبي للبسيطة).
+  static String buttonsFor(String? chosen, {required bool barAllowed}) {
+    final ids = buttonIdsFor(barAllowed: barAllowed);
+    return ids.contains(chosen) ? chosen! : (barAllowed ? 'bar' : 'classic');
+  }
 }

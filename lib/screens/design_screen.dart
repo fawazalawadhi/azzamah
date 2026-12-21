@@ -1393,7 +1393,7 @@ class _ControlsPanel extends StatelessWidget {
           ),
         ],
       ),
-      _SectionStylesCard(design: design, draft: draft),
+      SectionStylesCard(design: design, draft: draft),
       if (design.isAdmin)
         SettingsCard(
           icon: Icons.bolt_rounded,
@@ -1814,10 +1814,10 @@ void _pickColor(BuildContext context, String label, Color currentColor, void Fun
 /// اللي يرسمها مولّد الصفحة فعلاً (نفس القائمة بـ section_styles.dart).
 /// بالباقة البسيطة تبان الأشكال بقفل، والمختار يبان هو الافتراضي لأنه
 /// اللي يطلع للضيف فعلاً.
-class _SectionStylesCard extends StatelessWidget {
+class SectionStylesCard extends StatelessWidget {
   final DesignProvider design;
   final InvitationDraft draft;
-  const _SectionStylesCard({required this.design, required this.draft});
+  const SectionStylesCard({required this.design, required this.draft});
 
   bool _enabled(SectionType type) => draft.sections.any((s) => s.type == type && s.enabled);
 
@@ -1883,7 +1883,12 @@ class _SectionStylesCard extends StatelessWidget {
   }
 
   Widget _styleRow(BuildContext context, SectionStyleGroup group, bool allow) {
-    final selected = draft.styleOf(group.key, allowChoice: allow);
+    // الأزرار الثابتة: البسيطة تختار بين العمود الجانبي والزر الواحد، والشريط مقفول.
+    final isButtons = group.key == SectionStyles.buttons;
+    final open = isButtons ? SectionStyles.buttonIdsFor(barAllowed: allow) : (allow ? group.options.map((o) => o.id).toList() : [group.defaultId]);
+    final selected = isButtons
+        ? SectionStyles.buttonsFor(draft.sectionStyles[group.key], barAllowed: allow)
+        : draft.styleOf(group.key, allowChoice: allow);
     final option = group.options.firstWhere((o) => o.id == selected);
     final why = _whyHidden(group.key, selected);
     return Column(
@@ -1897,18 +1902,18 @@ class _SectionStylesCard extends StatelessWidget {
           children: [
             for (final o in group.options)
               ChoiceChip(
-                avatar: !allow && o.id != group.defaultId ? const Icon(Icons.lock_outline, size: 15, color: AppColors.textMuted) : null,
+                avatar: !open.contains(o.id) ? const Icon(Icons.lock_outline, size: 15, color: AppColors.textMuted) : null,
                 label: Text(o.label),
                 selected: o.id == selected,
                 onSelected: (_) {
-                  if (!allow) {
-                    if (o.id != group.defaultId) {
-                      _showPlanLockDialog(
-                        context,
-                        design,
-                        body: 'اختيار شكل الأقسام غير متاح بباقتك الحالية. قم بترقية باقتك لتختار شكل كل قسم.',
-                      );
-                    }
+                  if (!open.contains(o.id)) {
+                    _showPlanLockDialog(
+                      context,
+                      design,
+                      body: isButtons
+                          ? 'الشريط تحت متاح بباقة الزفاف وأعلى. باقتك فيها العمود الجانبي أو الزر الواحد.'
+                          : 'اختيار شكل الأقسام غير متاح بباقتك الحالية. قم بترقية باقتك لتختار شكل كل قسم.',
+                    );
                     return;
                   }
                   design.setSectionStyle(group.key, o.id);

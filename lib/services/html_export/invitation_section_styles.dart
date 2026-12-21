@@ -47,8 +47,8 @@ class _Sty {
       program: s(SectionStyles.program),
       rules: s(SectionStyles.rules),
       rsvp: s(SectionStyles.rsvp),
-      // البسيطة (بدون اختيار الأشكال) تاخذ الأزرار الدائرية الجانبية، مو الشريط.
-      buttons: allow ? s(SectionStyles.buttons) : 'classic',
+      // الشريط تحت للزفاف وأعلى بس؛ البسيطة عمود جانبي (افتراضيها) أو زر واحد.
+      buttons: SectionStyles.buttonsFor(draft.sectionStyles[SectionStyles.buttons], barAllowed: allow),
       // خيار الإيموجي انشال (شكلها ما كان أنيق): أي دعوة محفوظة عليه
       // تطلع بالأيقونات المرسومة بلون الدعوة.
       emoji: false,
