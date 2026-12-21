@@ -1194,7 +1194,7 @@ class _ControlsPanel extends StatelessWidget {
           else ...[
             TextField(
               controller: titleController,
-              decoration: const InputDecoration(labelText: 'الاسم / العنوان الرئيسي (يظهر على الغلاف)'),
+              decoration: const InputDecoration(labelText: 'الاسم / العنوان الرئيسي (اختياري، يظهر على الغلاف)'),
               onChanged: design.setTitleText,
             ),
             const SizedBox(height: 6),

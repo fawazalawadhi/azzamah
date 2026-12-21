@@ -925,11 +925,9 @@ class DesignProvider extends ChangeNotifier {
 
   // --- التحقق قبل النشر ---
   /// يرجع رسالة خطأ لو ناقص شي أساسي، أو null لو كل شي تمام
+  /// العنوان الرئيسي (الأسماء) اختياري: لو فاضي، الدعوة تنشر بدونه
+  /// والغلاف ما يعرض سطر الأسماء.
   String? validate() {
-    final hasTitleDesign = (_draft.titleDesignFontFamily ?? '').isNotEmpty && (_draft.titleDesignChar ?? '').isNotEmpty;
-    if (_draft.titleText.trim().isEmpty && !hasTitleDesign) {
-      return 'أدخل الاسم / العنوان الرئيسي أو اختر تصميم له قبل النشر';
-    }
     if (_draft.coverImagePath == null || _draft.coverImagePath!.isEmpty) {
       return 'أضف صورة الغلاف قبل النشر';
     }
