@@ -22,8 +22,13 @@
 --      تخفي اللي فوق الباقة (التطبيق والموقع يولّدونها بحدود الباقة).
 --      لو العميل رقّى للزفاف، يرجع كل شي مثل ما صممه.
 --
--- ما تغيّر: plan_limits والأسعار والقوالب. سعر إضافة البوابة = سعر
--- professional ناقص سعر plus (من لوحة الأسعار).
+--   5) سعر إضافة البوابة 5,000 ريال يمني قديم (+50 سعودي): سعر الإضافة
+--      = سعر professional ناقص سعر plus، فالزفاف مع البوابة يصير
+--      13,000 يمني (110 سعودي يبقى). البسيطة مع البوابة 3,500 + 5,000.
+--
+-- ما تغيّر: حدود الباقات والقوالب وأسعار البسيطة والزفاف والعروض.
+-- لو غيّرت سعر الزفاف بعدين من لوحة الأسعار، عدّل سعر professional
+-- معه عشان تبقى الإضافة 5,000.
 -- =====================================================================
 
 begin;
@@ -114,10 +119,19 @@ grant execute on function public.admin_activate_order(text, text, boolean) to au
 drop trigger if exists trg_d_section_styles on public.invitations;
 drop trigger if exists trg_e_pdf_by_plan on public.invitations;
 
+-- ---------------------------------------------------------------------
+-- 5) سعر إضافة البوابة: 5,000 يمني (الزفاف 8,000 + 5,000 = 13,000)
+-- ---------------------------------------------------------------------
+update public.plan_limits
+   set price_sar = 13000, price_saudi = 110
+ where tier = 'professional'
+   and (price_sar is distinct from 13000 or price_saudi is distinct from 110);
+
 commit;
 
 -- ---------------------------------------------------------------------
 -- للتأكد بعد التشغيل:
+-- select tier, price_sar, price_saudi from public.plan_limits order by price_sar;
 -- select column_name from information_schema.columns
 --  where table_name = 'invitations' and column_name in ('requested_gate', 'upgrade_requested_at');
 -- select proname from pg_proc where proname = 'admin_activate_order';

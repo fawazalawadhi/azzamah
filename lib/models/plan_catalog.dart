@@ -164,7 +164,7 @@ const _kPlanBase = <PlanInfo>[
   ),
   PlanInfo(
     tier: 'professional',
-    price: 15000,
+    price: 13000,
     priceSaudi: 110,
     tagline: 'الزفاف ومعه ضبط الباب',
     features: [

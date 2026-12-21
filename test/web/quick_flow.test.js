@@ -170,13 +170,13 @@ async function until(fn, ms = 8000) {
   check('price names old Yemeni riyal', w.document.querySelector('.plan[data-tier="plus"] .price span').textContent === 'ريال يمني قديم للدعوة');
   check('price shows Saudi riyal', w.document.querySelector('.plan[data-tier="plus"] .price-sar').textContent === 'أو 60 ريال سعودي');
   check('3 key features + all features link', w.document.querySelectorAll('.plan[data-tier="plus"] > ul li').length === 3 && !!w.document.querySelector('.plan[data-tier="plus"] details.all-feats'));
-  check('gate add-on off, priced as the difference', !$('gateToggle').checked && $('gateAddon').textContent.includes('+7,000') && $('gateAddon').textContent.includes('50 ريال سعودي'));
+  check('gate add-on off, priced as the difference', !$('gateToggle').checked && $('gateAddon').textContent.includes('+5,000') && $('gateAddon').textContent.includes('50 ريال سعودي'));
   check('total is wedding', $('planTotal').textContent.includes('الزفاف') && $('planTotal').textContent.includes('8,000'));
   $('gateToggle').checked = true; $('gateToggle').dispatchEvent(new w.Event('change', { bubbles: true }));
-  check('gate on: total wedding + gate 15,000 / 110', $('planTotal').textContent.includes('الزفاف + البوابة') && $('planTotal').textContent.includes('15,000') && $('planTotal').textContent.includes('110'));
+  check('gate on: total wedding + gate 13,000 / 110', $('planTotal').textContent.includes('الزفاف + البوابة') && $('planTotal').textContent.includes('13,000') && $('planTotal').textContent.includes('110'));
   check('gate tickets 300 on wedding', $('gateAddon').textContent.includes('300'));
   click(w.document.querySelector('.plan[data-tier="standard"]'));
-  check('simple + gate: 50 tickets, 3,500 + 7,000', $('gateAddon').textContent.includes('حتى 50') && $('planTotal').textContent.includes('البسيطة + البوابة') && $('planTotal').textContent.includes('10,500'));
+  check('simple + gate: 50 tickets, 3,500 + 5,000', $('gateAddon').textContent.includes('حتى 50') && $('planTotal').textContent.includes('البسيطة + البوابة') && $('planTotal').textContent.includes('8,500'));
   click(w.document.querySelector('.plan[data-tier="plus"]'));
   click($('planNext'));
   await until(() => onScreen() === 'details');
@@ -226,7 +226,7 @@ async function until(fn, ms = 8000) {
   check('pay screen after sign-in + save', onScreen() === 'pay');
   check('reference shown', $('refCode').textContent === 'AZ-1234');
   check('whatsapp link has ref + order', decodeURIComponent($('waPay').href).includes('AZ-1234') && decodeURIComponent($('waPay').href).includes('الزفاف + البوابة'));
-  check('pay summary shows the order', $('paySum').textContent.includes('الزفاف + البوابة') && $('paySum').textContent.includes('15,000'));
+  check('pay summary shows the order', $('paySum').textContent.includes('الزفاف + البوابة') && $('paySum').textContent.includes('13,000'));
   check('not an iPhone: app steps shown, no admin publish note', $('iosNext').hidden && !$('appNext').hidden && !decodeURIComponent($('waPay').href).includes('آيفون'));
   const ins = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations'));
   const insBody = JSON.parse(ins.body);
