@@ -1,11 +1,17 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
+
+import '../services/camera_permission.dart';
 
 /// نسخة الجوال: WebView يفتح الصفحة من ملف مؤقت بالجهاز - فالصور
 /// والفيديو اللي لسه ما انرفعت (ملفات محلية) تنقرأ منه مباشرة.
@@ -57,11 +63,18 @@ class _HtmlPreviewFrameState extends State<HtmlPreviewFrame> {
     if (!mounted) return;
 
     late final _Layer layer;
-    final controller = WebViewController()
+    // كاميرا الفلتر: الصفحة تطلب الكاميرا، فنشرح للمستخدم ونسأل أندرويد
+    // عن الإذن، وبعدها بس نعطيها للصفحة. الرفض يرجع للصفحة فتعرض بديلها
+    // (اختيار صورة).
+    final controller = WebViewController(onPermissionRequest: _onPermissionRequest)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.transparent)
       ..addJavaScriptChannel('AzPreview', onMessageReceived: (message) {
         final msg = message.message;
+        if (msg.startsWith('photo:')) {
+          _sharePhoto(msg.substring(6));
+          return;
+        }
         if (!msg.startsWith('scroll:')) return;
         final y = double.tryParse(msg.substring(7));
         if (y != null && _layers.isNotEmpty && identical(_layers.last, layer)) {
@@ -78,9 +91,72 @@ class _HtmlPreviewFrameState extends State<HtmlPreviewFrame> {
           return NavigationDecision.prevent;
         },
       ));
+    final platform = controller.platform;
+    if (platform is AndroidWebViewController) {
+      // زر "اختر صورة" بالصفحة (input type=file) ما يفتح شيء بأندرويد إلا
+      // لو التطبيق تعامل معه.
+      await platform.setOnShowFileSelector(_pickFile);
+      // بث الكاميرا الحي (video) يبدأ بعد نافذة الإذن، فما يكون فيه "لمسة"
+      // مباشرة قبله - وأندرويد افتراضياً يوقف أي تشغيل بدون لمسة.
+      await platform.setMediaPlaybackRequiresUserGesture(false);
+    }
     layer = _Layer(id, controller, file);
     setState(() => _layers.add(layer));
     await controller.loadFile(file.path);
+  }
+
+  bool _askingCamera = false;
+
+  Future<void> _onPermissionRequest(WebViewPermissionRequest request) async {
+    if (!request.types.contains(WebViewPermissionResourceType.camera) || _askingCamera || !mounted) {
+      await request.deny();
+      return;
+    }
+    _askingCamera = true;
+    try {
+      final ok = await CameraPermission.ensure(context);
+      if (ok) {
+        await request.grant();
+      } else {
+        await request.deny();
+      }
+    } finally {
+      _askingCamera = false;
+    }
+  }
+
+  /// صورة كاميرا الفلتر: تنحفظ بملف مؤقت بالجوال وتنفتح نافذة المشاركة
+  /// (حفظ بالاستوديو أو إرسال). ما تنرفع لأي مكان.
+  Future<void> _sharePhoto(String dataUrl) async {
+    final comma = dataUrl.indexOf(',');
+    if (comma < 0) return;
+    try {
+      final bytes = base64Decode(dataUrl.substring(comma + 1));
+      final dir = await getTemporaryDirectory();
+      final out = File('${dir.path}/azzamah-photo-${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await out.writeAsBytes(bytes, flush: true);
+      await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: 'image/jpeg')]));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('ما قدرنا نحفظ الصورة، جرّب مرة ثانية.')));
+      }
+    }
+  }
+
+  Future<List<String>> _pickFile(FileSelectorParams params) async {
+    final wantsImage = params.acceptTypes.isEmpty || params.acceptTypes.any((t) => t.isEmpty || t.startsWith('image'));
+    if (!wantsImage) return const [];
+    final useCamera = params.isCaptureEnabled && await CameraPermission.status() == 'granted';
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: useCamera ? ImageSource.camera : ImageSource.gallery,
+        preferredCameraDevice: CameraDevice.front,
+        maxWidth: 2560,
+      );
+      return picked == null ? const [] : [Uri.file(picked.path).toString()];
+    } catch (_) {
+      return const [];
+    }
   }
 
   void _onReady(_Layer layer) {

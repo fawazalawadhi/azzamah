@@ -481,8 +481,9 @@ String _sectionStylesCss(InvitationDraft draft) {
     @keyframes fbShine { 0%, 70% { left: -60%; } 100% { left: 130%; } }
     .fab-bar .fb-hero svg { width: 28px; height: 28px; position: relative; z-index: 1; }
     @media (prefers-reduced-motion: reduce) { .fb-item { transition: none; } .fab-bar .fb-hero .fb-ic::after { animation: none; } }
-    body.has-fab-bar .page, body.has-fab-single .page { padding-bottom: 104px; }
-    body.has-fab-col .page { padding-bottom: 72px; }
+    body.has-fab-bar .page-end { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
+    body.has-fab-single .page-end { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+    body.has-fab-col .page-end { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
 
     /* الأزرار الثابتة: زر واحد */
     .fab-container.fab-single { left: 16px; bottom: 18px; align-items: flex-start; gap: 10px; }
@@ -498,7 +499,7 @@ String _sectionStylesCss(InvitationDraft draft) {
     @media print {
       .fab-bar, .fab-single { display: none !important; }
       .pc-track { flex-wrap: wrap; overflow: visible; }
-      body.has-fab-bar .page, body.has-fab-single .page, body.has-fab-col .page { padding-bottom: 0; }
+      body.has-fab-bar .page-end, body.has-fab-single .page-end, body.has-fab-col .page-end { padding-bottom: 16px; }
     }
 ''';
 }
