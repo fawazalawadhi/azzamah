@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/plan_catalog.dart';
+import '../services/plan_prices.dart';
 import '../models/template_model.dart' show kPaidPlanTiers, planTierLabel;
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
@@ -36,12 +37,25 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
   late String _selectedTier =
       kPaidPlanTiers.contains(widget.initialTier) ? widget.initialTier! : 'plus';
   bool _checkingCode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // الأسعار (وعرض الإطلاق) من الجدول، والشاشة تتحدّث لما توصل.
+    planPricesRevision.addListener(_onPrices);
+    loadPlanPrices();
+  }
+
+  void _onPrices() {
+    if (mounted) setState(() {});
+  }
   String? _codeError;
   // نتيجة آخر تحقق ناجح - null يعني ما فيه كود مطبّق حالياً بالرسالة
   ({String code, String discountType, num discountValue, int finalPrice})? _appliedDiscount;
 
   @override
   void dispose() {
+    planPricesRevision.removeListener(_onPrices);
     _codeController.dispose();
     super.dispose();
   }
@@ -75,7 +89,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
         return;
       }
 
-      final basePrice = planInfo(_selectedTier).price;
+      final basePrice = planInfo(_selectedTier).effectivePrice;
       final discountType = row['discount_type'] as String;
       final discountValue = row['discount_value'] as num;
       final finalPrice = discountType == 'percent'
@@ -100,7 +114,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
   String _discountedPriceText() {
     final d = _appliedDiscount!;
     if (d.discountType == 'percent') {
-      final sar = (planInfo(_selectedTier).priceSaudi * (1 - d.discountValue / 100)).round();
+      final sar = (planInfo(_selectedTier).effectivePriceSaudi * (1 - d.discountValue / 100)).round();
       return formatDualPrice(d.finalPrice, sar);
     }
     return formatYer(d.finalPrice);
@@ -109,7 +123,7 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
   Future<void> _openWhatsApp(BuildContext context) async {
     final refPart = widget.referenceCode != null ? '\nرقمي المرجعي: ${widget.referenceCode}' : '';
     final plan = planInfo(_selectedTier);
-    final planPart = '\nالباقة: ${plan.name} (${plan.dualPriceText})';
+    final planPart = '\nالباقة: ${plan.name} (${plan.dualPriceText}${plan.hasOffer ? ' - $kOfferLabel' : ''})';
     final discountPart = _appliedDiscount != null
         ? '\nكود الخصم: ${_appliedDiscount!.code} - السعر بعد الخصم: ${_discountedPriceText()}'
         : '';

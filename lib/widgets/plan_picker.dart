@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/plan_catalog.dart';
+import '../services/plan_prices.dart';
 import '../theme/app_theme.dart';
 
 /// منتقي الباقات الفخم: بطاقات تنسحب أفقياً على الجوال (البطاقة بالوسط
@@ -32,6 +33,12 @@ class _PlanPickerState extends State<PlanPicker> {
     _page = _selectedIndex.toDouble();
     _controller = PageController(viewportFraction: 0.82, initialPage: _selectedIndex)
       ..addListener(() => setState(() => _page = _controller.page ?? _page));
+    planPricesRevision.addListener(_onPrices);
+    loadPlanPrices();
+  }
+
+  void _onPrices() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -47,6 +54,7 @@ class _PlanPickerState extends State<PlanPicker> {
 
   @override
   void dispose() {
+    planPricesRevision.removeListener(_onPrices);
     _controller.dispose();
     super.dispose();
   }
@@ -230,9 +238,28 @@ class _PlanCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'أو ${formatPrice(plan.priceSaudi)} $kSarLabel',
+                      'أو ${formatPrice(plan.effectivePriceSaudi)} $kSarLabel',
                       style: TextStyle(fontSize: 14, color: fg, fontWeight: FontWeight.w700),
                     ),
+                    if (plan.hasOffer) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(color: AppColors.goldAccent, borderRadius: BorderRadius.circular(999)),
+                            child: const Text(kOfferLabel, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF3B2A06))),
+                          ),
+                          Text(
+                            'بدل ${plan.officialDualPriceText}',
+                            style: TextStyle(fontSize: 12, color: soft, decoration: TextDecoration.lineThrough, decorationColor: soft),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     Container(height: 1, color: (dark ? Colors.white : AppColors.mulberry).withOpacity(0.10)),
                     const SizedBox(height: 14),

@@ -1,37 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/invitation_draft.dart';
+import '../models/gate_shapes.dart';
 import '../providers/design_provider.dart';
 import '../services/pending_upload_cache.dart';
 import '../theme/app_theme.dart';
 import 'smart_image.dart';
-
-/// أشكال غطاء الفتح بنفس ترتيب ظهورها بالمحرر. القيم نفسها اللي يقرأها
-/// مولّد صفحة الضيف (heart / circle / square).
-const kGateShapes = <String, String>{
-  'heart': 'قلب',
-  'circle': 'دائرة',
-  'square': 'مربع',
-};
-
-/// حروف الأسماء اللي تظهر داخل الشكل لو ما فيه صورة: "سالم وريم" -> "س & ر".
-/// نفس منطق المولّد عشان المعاينة بالمحرر تطابق صفحة الضيف.
-String gateInitials(InvitationDraft d) {
-  final raw = (d.closingNamesText.trim().isNotEmpty ? d.closingNamesText : d.titleText).trim();
-  final parts = raw
-      .split(RegExp(r'\s*&\s*|\s*،\s*|\s*,\s*|\s+و(?=\S)'))
-      .map((p) => p.trim())
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '';
-  String first(String p) {
-    final t = p.replaceFirst(RegExp(r'^ال'), '');
-    return t.isEmpty ? p.substring(0, 1) : t.substring(0, 1);
-  }
-
-  return parts.length >= 2 ? '${first(parts[0])} & ${first(parts[1])}' : first(parts[0]);
-}
 
 /// يقص أي ودجت على شكل الغطاء (نفس مسارات المولّد بمربع ١٠٠×١٠٠).
 class GateShapeClipper extends CustomClipper<Path> {
@@ -45,29 +19,64 @@ class GateShapeClipper extends CustomClipper<Path> {
   bool shouldReclip(GateShapeClipper oldClipper) => oldClipper.shape != shape;
 }
 
-Path gateShapePath(String shape, Size size) {
+Path gateShapePath(String shape, Size size) => svgPathToFlutter(gateShapeById(shape).svgPath, size);
+
+/// يحوّل مسار SVG مطلق (M L H V C A Z) بمربع ١٠٠×١٠٠ لـ Path بالحجم المطلوب.
+/// يكفي لأشكال kGateShapeList.
+Path svgPathToFlutter(String d, Size size) {
   final sx = size.width / 100, sy = size.height / 100;
+  final tokens = RegExp(r'[MLHVCAZ]|-?\d*\.?\d+').allMatches(d).map((m) => m.group(0)!).toList();
   final p = Path();
-  switch (shape) {
-    case 'circle':
-      p.addOval(Rect.fromLTWH(4 * sx, 4 * sy, 92 * sx, 92 * sy));
-      break;
-    case 'square':
-      p.addRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(5 * sx, 5 * sy, 90 * sx, 90 * sy),
-        Radius.circular(19 * sx),
-      ));
-      break;
-    default: // heart
-      p
-        ..moveTo(50 * sx, 90 * sy)
-        ..cubicTo(22 * sx, 70 * sy, 4 * sx, 54 * sy, 4 * sx, 33 * sy)
-        ..cubicTo(4 * sx, 18 * sy, 15 * sx, 8 * sy, 29 * sx, 8 * sy)
-        ..cubicTo(38 * sx, 8 * sy, 45 * sx, 13 * sy, 50 * sx, 21 * sy)
-        ..cubicTo(55 * sx, 13 * sy, 62 * sx, 8 * sy, 71 * sx, 8 * sy)
-        ..cubicTo(85 * sx, 8 * sy, 96 * sx, 18 * sy, 96 * sx, 33 * sy)
-        ..cubicTo(96 * sx, 54 * sy, 78 * sx, 70 * sy, 50 * sx, 90 * sy)
-        ..close();
+  var i = 0;
+  var cmd = '';
+  var cx = 0.0, cy = 0.0;
+  double n() => double.parse(tokens[i++]);
+  while (i < tokens.length) {
+    final t = tokens[i];
+    if (RegExp(r'^[MLHVCAZ]$').hasMatch(t)) {
+      cmd = t;
+      i++;
+      if (cmd == 'Z') {
+        p.close();
+        continue;
+      }
+    }
+    switch (cmd) {
+      case 'M':
+        cx = n();
+        cy = n();
+        p.moveTo(cx * sx, cy * sy);
+        cmd = 'L';
+        break;
+      case 'L':
+        cx = n();
+        cy = n();
+        p.lineTo(cx * sx, cy * sy);
+        break;
+      case 'H':
+        cx = n();
+        p.lineTo(cx * sx, cy * sy);
+        break;
+      case 'V':
+        cy = n();
+        p.lineTo(cx * sx, cy * sy);
+        break;
+      case 'C':
+        final x1 = n(), y1 = n(), x2 = n(), y2 = n();
+        cx = n();
+        cy = n();
+        p.cubicTo(x1 * sx, y1 * sy, x2 * sx, y2 * sy, cx * sx, cy * sy);
+        break;
+      case 'A':
+        final rx = n(), ry = n(), rot = n(), large = n(), sweep = n();
+        cx = n();
+        cy = n();
+        p.arcToPoint(Offset(cx * sx, cy * sy),
+            radius: Radius.elliptical(rx * sx, ry * sy), rotation: rot, largeArc: large != 0, clockwise: sweep != 0);
+        break;
+      default:
+        i++; // رمز غير معروف: نتخطاه
+    }
   }
   return p;
 }
@@ -77,7 +86,6 @@ Path gateShapePath(String shape, Size size) {
 class GateShapePreview extends StatelessWidget {
   final String shape;
   final String? imagePath;
-  final String initials;
   final Color color1;
   final Color color2;
   final double size;
@@ -86,7 +94,6 @@ class GateShapePreview extends StatelessWidget {
     super.key,
     required this.shape,
     required this.imagePath,
-    required this.initials,
     required this.color1,
     required this.color2,
     this.size = 64,
@@ -113,11 +120,8 @@ class GateShapePreview extends StatelessWidget {
                     ),
                   ),
                   child: Align(
-                    alignment: Alignment(0, shape == 'heart' ? -0.12 : 0),
-                    child: Text(
-                      initials,
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: size * 0.2),
-                    ),
+                    alignment: Alignment(0, shape == 'heart' ? -0.2 : (shape == 'arch' ? 0.16 : 0)),
+                    child: Icon(Icons.mail_outline_rounded, color: Colors.white.withValues(alpha: 0.92), size: size * 0.3),
                   ),
                 ),
         ),
@@ -156,7 +160,6 @@ class OpeningGateEditor extends StatelessWidget {
     final d = design.draft;
     final c1 = Color(d.primaryColorValue);
     final c2 = Color(d.accentDetailColorValue);
-    final initials = gateInitials(d);
     final hasImage = (d.gateImagePath ?? '').isNotEmpty;
 
     return Column(
@@ -168,7 +171,7 @@ class OpeningGateEditor extends StatelessWidget {
           onChanged: design.setOpeningGate,
           title: const Text('تفعيل غطاء الفتح', style: TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(
-            'الضيف يشوف الغلاف مغبّش وبالنص شكل، ويوم يضغط عليه تنفتح الدعوة ويشتغل الفيديو والموسيقى بالصوت',
+            'الضيف يشوف الدعوة ورا زجاج وبالنص شكل، ويوم يضغط ينفتح الزجاج مثل الستارة ويشتغل الفيديو والموسيقى بالصوت',
             style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
         ),
@@ -176,28 +179,33 @@ class OpeningGateEditor extends StatelessWidget {
           const SizedBox(height: 8),
           const Text('شكل الغطاء', style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final e in kGateShapes.entries) ...[
-                Expanded(
-                  child: _ShapeTile(
-                    key: ValueKey('gate-shape-${e.key}'),
-                    label: e.value,
-                    selected: d.gateShape == e.key,
-                    onTap: () => design.setGateShape(e.key),
-                    child: GateShapePreview(
-                      shape: e.key,
-                      imagePath: d.gateImagePath,
-                      initials: initials,
-                      color1: c1,
-                      color2: c2,
+          LayoutBuilder(builder: (context, box) {
+            // أربعة بالسطر، والباقي ينزل تحت.
+            final w = (box.maxWidth - 3 * 10) / 4;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final sh in kGateShapeList)
+                  SizedBox(
+                    width: w,
+                    child: _ShapeTile(
+                      key: ValueKey('gate-shape-${sh.id}'),
+                      label: sh.label,
+                      selected: d.gateShape == sh.id,
+                      onTap: () => design.setGateShape(sh.id),
+                      child: GateShapePreview(
+                        shape: sh.id,
+                        imagePath: d.gateImagePath,
+                        color1: c1,
+                        color2: c2,
+                        size: w < 72 ? w - 16 : 56,
+                      ),
                     ),
                   ),
-                ),
-                if (e.key != kGateShapes.keys.last) const SizedBox(width: 10),
               ],
-            ],
-          ),
+            );
+          }),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -226,7 +234,7 @@ class OpeningGateEditor extends StatelessWidget {
           Text(
             hasImage
                 ? 'الصورة تتقص على الشكل تلقائياً، وتنضغط مثل باقي صور الدعوة.'
-                : 'بدون صورة يظهر أول حرف من كل اسم داخل الشكل.',
+                : 'بدون صورة يظهر الشكل بلون الدعوة وبنصه أيقونة ظرف.',
             style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
         ],

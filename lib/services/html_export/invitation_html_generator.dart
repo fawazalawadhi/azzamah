@@ -5,6 +5,7 @@ import '../../models/invitation_draft.dart';
 import '../../models/invitation_section.dart';
 import '../../models/overlay_element.dart';
 import '../../models/plan_limits.dart';
+import '../../models/gate_shapes.dart';
 import '../../models/program_item.dart';
 import '../../models/program_rule_icons.dart';
 import '../../models/section_styles.dart';
@@ -108,7 +109,9 @@ Future<String> generateInvitationHtml(
       limits.allowMusic;
   // صورة الخلفية العامة ميزة مدفوعة (allowPdf) - نفس مبدأ hasFalling/hasBgAudio
   // أعلاه: محفوظة بالمسودة لا يكفي، لازم الباقة الحالية تسمح فيها فعلياً.
-  final hasGeneralBg = limits.allowPdf && (draft.backgroundImagePath ?? '').trim().isNotEmpty;
+  // صورة الخلفية العامة متاحة لكل الباقات (البسيطة كمان). خلفيات الأقسام بس
+  // تبقى ميزة مدفوعة (allowPdf).
+  final hasGeneralBg = (draft.backgroundImagePath ?? '').trim().isNotEmpty;
   // خطوط محلية (غير متوفرة على Google Fonts) مستخدمة فعلياً بهذي الدعوة
   // (الأسماء/العناوين/النصوص) - تُضمَّن كـ base64 مباشرة بالـ HTML، لأنها
   // غير مستضافة على أي CDN، تماماً متل ما فلاتر يشحنها مرفقة بالتطبيق.
@@ -201,13 +204,14 @@ Future<String> generateInvitationHtml(
     .overlay-el { position: absolute; opacity: 0; text-align: center; white-space: pre-line; }
 
     /* -------- قسم A (وأي قسم لاحق يستخدم نفس البطاقة الزجاجية) -------- */
+    /* ترتيب أهدأ: مسافة أكبر بين الأقسام وداخلها، وحدود أخف. */
     .section-shell {
       position: relative;
-      margin: 20px 16px;
-      padding: 24px;
-      border-radius: 24px;
-      background: rgba(255, 255, 255, 0.18);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      margin: 34px 18px;
+      padding: 34px 26px;
+      border-radius: 26px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       text-align: center;
@@ -221,7 +225,7 @@ Future<String> generateInvitationHtml(
       transition: opacity .9s ease-out, transform .9s ease-out;
     }
     .section-shell.revealed { opacity: 1; transform: translateY(0); }
-    .section-shell > * + * { margin-top: 18px; }
+    .section-shell > * + * { margin-top: 26px; }
 
     /* -------- صورة خلفية خاصة بقسم واحد -------- */
     .section-bg-wrapper {
@@ -362,7 +366,8 @@ Future<String> generateInvitationHtml(
       font-size: 13px;
       font-weight: 600;
       color: var(--accent2);
-      margin-bottom: 10px;
+      margin-bottom: 16px;
+      letter-spacing: .3px;
     }
     .section-shell > .section-header-label + * { margin-top: 0 !important; }
     .section-shell > .timeline + .rules-list { margin-top: 24px; }
@@ -437,11 +442,11 @@ Future<String> generateInvitationHtml(
       --tl-dir: 1;
       max-width: 220px;
       margin-bottom: 30px;
-      padding: 12px 14px;
+      padding: 14px 16px;
       border-radius: 18px;
-      background: rgba(255, 255, 255, 0.35);
-      border: 1px solid ${_accentRgba(draft.accentDetailColorValue, 0.25)};
-      box-shadow: 0 6px 16px ${_accentRgba(draft.accentDetailColorValue, 0.18)};
+      background: rgba(255, 255, 255, 0.30);
+      border: 1px solid ${_accentRgba(draft.accentDetailColorValue, 0.16)};
+      box-shadow: 0 4px 12px ${_accentRgba(draft.accentDetailColorValue, 0.10)};
       opacity: 0;
       transform: scale(.78) translateX(calc(var(--tl-dir) * 26px));
       transition: opacity .8s ease-out, transform .8s cubic-bezier(.22,.9,.32,1.18);
@@ -470,7 +475,7 @@ Future<String> generateInvitationHtml(
       color: var(--text);
     }
 
-    .rules-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+    .rules-list { display: flex; flex-direction: column; gap: 14px; width: 100%; }
     .rule-item {
       display: flex;
       align-items: center;
@@ -811,6 +816,7 @@ Future<String> generateInvitationHtml(
     .fab-whatsapp { background: #25D366; box-shadow: 0 4px 14px rgba(37, 211, 102, 0.45); }
     .fab-gifts { background: var(--accent); box-shadow: 0 4px 14px ${_accentRgba(draft.primaryColorValue, 0.45)}; }
     .fab-pdf { background: #6B6B6B; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+    .fab-camera { background: var(--accent2); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
 
     /* -------- نافذة الهدايا -------- */
     .gifts-overlay {
@@ -979,6 +985,7 @@ ${_gateCss(draft)}
   ${_buildFallingScript(draft, hasFalling: hasFalling)}
   ${_buildScrollAnimationsScript(draft)}
   ${_buildRsvpAndFabScript(draft, limits, preview: preview)}
+  ${_hasFilterCamera(draft, limits) ? _buildFilterCamera(draft) : ''}
   ${preview ? _previewBridgeScript(previewScrollY) : ''}
 </body>
 </html>
@@ -1014,41 +1021,20 @@ String _buildCover(InvitationDraft draft, {required bool hasVideo, required bool
 /// -------- غطاء الفتح: الغلاف مغبّش ورا زجاج بلون الدعوة، وبالنص زر كبير
 /// (قلب أو دائرة أو مربع) فيه صورة العميل أو حروف الأسماء. الضغطة تفتح
 /// الدعوة وتشغّل الفيديو والموسيقى بالصوت (المتصفح يسمح بالتشغيل بعد ضغطة).
-const _gateShapes = <String, String>{
-  'heart': 'M50 90 C22 70 4 54 4 33 C4 18 15 8 29 8 C38 8 45 13 50 21 C55 13 62 8 71 8 C85 8 96 18 96 33 C96 54 78 70 50 90 Z',
-  'circle': 'M50 4 A46 46 0 1 1 49.99 4 Z',
-  'square': 'M24 5 H76 A19 19 0 0 1 95 24 V76 A19 19 0 0 1 76 95 H24 A19 19 0 0 1 5 76 V24 A19 19 0 0 1 24 5 Z',
-};
-
-/// حروف الأسماء للزر لو ما فيه صورة: "سالم وريم" -> "س & ر".
-String _gateInitials(InvitationDraft d) {
-  final raw = (d.closingNamesText.trim().isNotEmpty ? d.closingNamesText : d.titleText).trim();
-  final parts = raw
-      .split(RegExp(r'\s*&\s*|\s*،\s*|\s*,\s*|\s+و(?=\S)'))
-      .map((p) => p.trim())
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '';
-  String first(String p) {
-    final t = p.replaceFirst(RegExp(r'^ال'), '');
-    return t.isEmpty ? p.substring(0, 1) : t.substring(0, 1);
-  }
-  return parts.length >= 2 ? '${first(parts[0])} & ${first(parts[1])}' : first(parts[0]);
-}
-
 /// الغطاء: لوحين زجاج (يسار ويمين) يغبّشون الدعوة اللي وراهم، بينهم خط
 /// خفيف بالنص، وفوقهم الشكل (صورة العميل أو حروف الأسماء). عند الضغط
 /// يختفي الشكل بسرعة، وبعدها ينسحب كل لوح لجهته مثل الستارة.
 String _buildGate(InvitationDraft d) {
-  final path = _gateShapes[d.gateShape] ?? _gateShapes['heart']!;
+  final path = gateShapeById(d.gateShape).svgPath;
   final img = (d.gateImagePath ?? '').trim();
-  final names = d.closingNamesText.trim().isNotEmpty ? d.closingNamesText.trim() : d.titleText.trim();
-  final initials = _gateInitials(d);
+  // بدون صورة: الشكل بلون الدعوة وبنصه أيقونة ظرف خفيفة (ما نكتب أي اسم).
+  final iconY = d.gateShape == 'heart' ? 40 : (d.gateShape == 'arch' ? 58 : 50);
   final fill = img.isNotEmpty
       ? '<image href="${_esc(img)}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" clip-path="url(#az-gate-clip)"/>'
       : '<path d="$path" fill="url(#az-gate-grad)"/>'
           '<path d="$path" fill="url(#az-gate-gloss)"/>'
-          '<text x="50" y="${d.gateShape == 'heart' ? 47 : 52}" text-anchor="middle" dominant-baseline="middle" class="az-gate-initials">${_esc(initials)}</text>';
+          '<g transform="translate(50 $iconY)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".92">'
+          '<rect x="-15" y="-10" width="30" height="21" rx="3"/><path d="M-14 -8 0 3 14 -8"/></g>';
   return '''
   <script>document.documentElement.classList.add('gate-on');</script>
   <div class="az-gate" id="az-gate">
@@ -1074,8 +1060,7 @@ String _buildGate(InvitationDraft d) {
           <path d="$path" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.6"/>
         </svg>
       </div>
-      ${names.isNotEmpty ? '<div class="az-gate-names">${_esc(names)}</div>' : ''}
-      <div class="az-gate-hint">اضغط لفتح الدعوة</div>
+      <div class="az-gate-hint"><span class="az-gate-line"></span><span>اضغط لفتح الدعوة</span><span class="az-gate-line"></span></div>
     </div>
     <button type="button" class="az-gate-hit" id="az-gate-btn" aria-label="اضغط لفتح الدعوة"></button>
   </div>
@@ -1129,41 +1114,185 @@ String _gateCss(InvitationDraft d) => '''
     }
     .az-gate.opening .az-gate-face { transform: scale(.82); opacity: 0; }
     .az-gate-shape {
-      width: min(64vw, 270px); height: min(64vw, 270px);
-      filter: drop-shadow(0 18px 38px rgba(0,0,0,.32));
-      animation: azGateBreath 2.6s ease-in-out infinite;
+      width: min(42vw, 180px); height: min(42vw, 180px);
+      filter: drop-shadow(0 14px 30px rgba(0,0,0,.30));
     }
     .az-gate-shape svg { width: 100%; height: 100%; display: block; overflow: visible; }
     .az-gs1 { stop-color: var(--accent); }
     .az-gs2 { stop-color: var(--accent2); }
-    .az-gate-initials { font-family: ${_cssFontStack(d.namesFontFamily)}; font-size: 17px; font-weight: 700; fill: #fff; }
-    .az-gate-sweep { animation: azGateSweep 3.2s ease-in-out infinite; }
-    .az-gate-names {
-      max-width: 86vw; text-align: center; color: #fff;
-      font-family: ${_cssFontStack(d.namesFontFamily)}; font-size: 26px; line-height: 1.35;
-      text-shadow: 0 2px 14px rgba(0,0,0,.45);
-    }
+    .az-gate-sweep { animation: azGateSweep 4.5s ease-in-out infinite; }
     .az-gate-hint {
-      padding: 9px 20px; border-radius: 999px;
-      background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.55); color: #fff;
-      font-family: ${_cssFontStack(d.bodyFontFamily)}; font-size: 15px; font-weight: 700;
-      text-shadow: 0 1px 6px rgba(0,0,0,.3);
-      animation: azGateHint 1.6s ease-in-out infinite alternate;
+      display: flex; align-items: center; gap: 12px; color: #fff;
+      font-family: ${_cssFontStack(d.bodyFontFamily)}; font-size: 15px; font-weight: 600; letter-spacing: .3px;
+      text-shadow: 0 1px 10px rgba(0,0,0,.45);
     }
+    .az-gate-line { width: 30px; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.85), rgba(255,255,255,0)); }
     .az-gate-hit {
       position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; border: 0; padding: 0; margin: 0;
       background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;
     }
     .az-gate.opening .az-gate-hit { pointer-events: none; }
-    .az-gate.opening .az-gate-shape, .az-gate.opening .az-gate-sweep, .az-gate.opening .az-gate-hint { animation: none; }
-    @keyframes azGateBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
-    @keyframes azGateSweep { 0% { transform: translateX(0) skewX(-18deg); } 60%, 100% { transform: translateX(200px) skewX(-18deg); } }
-    @keyframes azGateHint { from { opacity: .78; } to { opacity: 1; } }
+    .az-gate.opening .az-gate-sweep { animation: none; }
+    @keyframes azGateSweep { 0%, 55% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(200px) skewX(-18deg); } }
     @media (prefers-reduced-motion: reduce) {
-      .az-gate-shape, .az-gate-sweep, .az-gate-hint { animation: none; }
+      .az-gate-sweep { animation: none; }
       .az-gate-half { transition-duration: .5s; }
     }
 ''';
+
+/// -------- كاميرا الفلتر للضيف (الباقات الكبيرة): يفتح كاميرا الجوال
+/// وفوق الصورة إطار أنيق بلون الدعوة واسم صاحب المناسبة والتاريخ والمكان.
+/// الصورة تنحفظ بجوال الضيف أو يشاركها، وما تنرفع ولا تنحفظ عندنا أبداً.
+bool _hasFilterCamera(InvitationDraft d, PlanLimits limits) => d.filterCamera && limits.allowPdf;
+
+String _buildFilterCamera(InvitationDraft d) {
+  final names = d.closingNamesText.trim().isNotEmpty ? d.closingNamesText.trim() : d.titleText.trim();
+  final date = d.eventDate == null ? '' : DateFormat('EEEE d MMMM yyyy', 'ar').format(d.eventDate!);
+  final venue = (d.locationText ?? '').trim();
+  final cfg = jsonEncode({
+    'names': names,
+    'date': date,
+    'venue': venue,
+    'accent': _toHex(d.primaryColorValue),
+    'accent2': _toHex(d.accentDetailColorValue),
+    'namesFont': _cssFontStack(d.namesFontFamily),
+    'bodyFont': _cssFontStack(d.bodyFontFamily),
+  });
+  return '''
+  <div class="fc" id="fc" hidden>
+    <canvas class="fc-canvas" id="fc-canvas" width="1080" height="1440"></canvas>
+    <img class="fc-shot" id="fc-shot" alt="" hidden>
+    <button type="button" class="fc-x" id="fc-x" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="fc-bar" id="fc-live">
+      <button type="button" class="fc-sm" id="fc-flip" aria-label="قلب الكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg></button>
+      <button type="button" class="fc-shutter" id="fc-snap" aria-label="التقط الصورة"></button>
+      <span class="fc-sm fc-ghost"></span>
+    </div>
+    <div class="fc-bar fc-after" id="fc-after" hidden>
+      <button type="button" class="fc-btn" id="fc-again">صورة ثانية</button>
+      <button type="button" class="fc-btn fc-main" id="fc-save">حفظ الصورة</button>
+    </div>
+    <div class="fc-note" id="fc-note">الصورة تنحفظ بجوالك بس</div>
+    <input type="file" accept="image/*" capture="user" id="fc-file" hidden>
+  </div>
+  <style>
+    .fc { position: fixed; inset: 0; z-index: 9500; background: #0d0a0c; display: flex; align-items: center; justify-content: center; }
+    .fc[hidden] { display: none; }
+    .fc-canvas, .fc-shot { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .fc-canvas[hidden], .fc-shot[hidden] { display: none; }
+    .fc-x { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 14px; width: 42px; height: 42px; border-radius: 999px; border: 0; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; }
+    .fc svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .fc-bar { position: absolute; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: center; gap: 34px; }
+    .fc-bar[hidden] { display: none; }
+    .fc-sm { width: 46px; height: 46px; border-radius: 999px; border: 0; background: rgba(255,255,255,.16); color: #fff; display: flex; align-items: center; justify-content: center; }
+    .fc-ghost { background: transparent; }
+    .fc-shutter { width: 74px; height: 74px; border-radius: 999px; background: #fff; border: 5px solid rgba(255,255,255,.4); background-clip: padding-box; box-shadow: 0 0 0 2px #fff; }
+    .fc-shutter:active { transform: scale(.94); }
+    .fc-after { gap: 12px; }
+    .fc-btn { min-height: 46px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(255,255,255,.6); background: rgba(0,0,0,.35); color: #fff; font: 600 15px ${_cssFontStack(d.bodyFontFamily)}; }
+    .fc-main { background: #fff; color: #222; border-color: #fff; }
+    .fc-note { position: absolute; top: calc(24px + env(safe-area-inset-top, 0px)); right: 16px; color: rgba(255,255,255,.75); font: 500 12px ${_cssFontStack(d.bodyFontFamily)}; }
+    @media print { .fc { display: none !important; } }
+  </style>
+  <script>
+    (function () {
+      var C = $cfg;
+      var box = document.getElementById('fc'), cv = document.getElementById('fc-canvas'), ctx = cv.getContext('2d');
+      var shot = document.getElementById('fc-shot'), file = document.getElementById('fc-file');
+      var live = document.getElementById('fc-live'), after = document.getElementById('fc-after');
+      var W = cv.width, H = cv.height, video = null, stream = null, facing = 'user', raf = 0, blob = null;
+
+      function cover(src, sw, sh, mirror) {
+        var s = Math.max(W / sw, H / sh), dw = sw * s, dh = sh * s;
+        ctx.save();
+        if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        ctx.restore();
+      }
+      // الإطار: خط أبيض رفيع وتحته خط بلون الدعوة، وتدرّج غامق تحت عليه
+      // الأسماء والتاريخ والمكان، وعلامة عزّامة صغيرة.
+      function frame() {
+        var g = ctx.createLinearGradient(0, H * 0.58, 0, H);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.62)');
+        ctx.fillStyle = g; ctx.fillRect(0, H * 0.58, W, H * 0.42);
+        ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 3; ctx.strokeRect(34, 34, W - 68, H - 68);
+        ctx.strokeStyle = C.accent2; ctx.globalAlpha = .9; ctx.lineWidth = 2; ctx.strokeRect(48, 48, W - 96, H - 96); ctx.globalAlpha = 1;
+        ctx.textAlign = 'center'; ctx.direction = 'rtl'; ctx.fillStyle = '#fff';
+        ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 12;
+        if (C.names) { ctx.font = '600 86px ' + C.namesFont; ctx.fillText(C.names, W / 2, H - 260, W - 160); }
+        ctx.shadowBlur = 0;
+        if (C.date) { ctx.font = '500 38px ' + C.bodyFont; ctx.fillText(C.date, W / 2, H - 186, W - 160); }
+        if (C.venue) { ctx.globalAlpha = .85; ctx.font = '400 32px ' + C.bodyFont; ctx.fillText(C.venue, W / 2, H - 134, W - 160); ctx.globalAlpha = 1; }
+        ctx.globalAlpha = .7; ctx.font = '600 24px ' + C.bodyFont; ctx.fillText('عزّامة', W / 2, H - 82); ctx.globalAlpha = 1;
+      }
+      function loop() {
+        if (video && video.readyState >= 2) { cover(video, video.videoWidth, video.videoHeight, facing === 'user'); frame(); }
+        raf = requestAnimationFrame(loop);
+      }
+      function stop() {
+        cancelAnimationFrame(raf);
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        stream = null;
+      }
+      function showLive() {
+        shot.hidden = true; cv.hidden = false; live.hidden = false; after.hidden = true;
+      }
+      function start() {
+        showLive();
+        ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H); frame();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { file.click(); return; }
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1920 } }, audio: false })
+          .then(function (s) {
+            stream = s;
+            video = document.createElement('video');
+            video.setAttribute('playsinline', ''); video.muted = true; video.srcObject = s;
+            video.play().catch(function () {});
+            cancelAnimationFrame(raf); loop();
+          })
+          .catch(function () { file.click(); });
+      }
+      function done() {
+        cv.toBlob(function (b) {
+          blob = b;
+          if (!b) return;
+          if (shot.src) URL.revokeObjectURL(shot.src);
+          shot.src = URL.createObjectURL(b);
+          shot.hidden = false; cv.hidden = true; live.hidden = true; after.hidden = false;
+        }, 'image/jpeg', 0.92);
+      }
+      window.__openCamera = function () {
+        box.hidden = false;
+        document.documentElement.style.overflow = 'hidden';
+        (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(start);
+      };
+      document.getElementById('fc-x').onclick = function () {
+        stop(); box.hidden = true; document.documentElement.style.overflow = '';
+      };
+      document.getElementById('fc-flip').onclick = function () { stop(); facing = facing === 'user' ? 'environment' : 'user'; start(); };
+      document.getElementById('fc-snap').onclick = function () { cancelAnimationFrame(raf); stop(); done(); };
+      document.getElementById('fc-again').onclick = start;
+      // لو الكاميرا المباشرة ما اشتغلت (متصفح داخل تطبيق مثلاً)، نصوّر بكاميرا الجوال ونحط الإطار.
+      file.onchange = function () {
+        var f = file.files && file.files[0];
+        if (!f) return;
+        var img = new Image();
+        img.onload = function () { cover(img, img.naturalWidth, img.naturalHeight, false); frame(); URL.revokeObjectURL(img.src); done(); };
+        img.src = URL.createObjectURL(f);
+        file.value = '';
+      };
+      document.getElementById('fc-save').onclick = function () {
+        if (!blob) return;
+        var name = 'azzamah-photo.jpg';
+        try {
+          var f = new File([blob], name, { type: 'image/jpeg' });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(function () {}); return; }
+        } catch (e) {}
+        var a = document.createElement('a');
+        a.href = shot.src; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      };
+    })();
+  </script>''';
+}
 
 /// -------- يبني كل الأقسام المفعّلة بترتيب المستخدم الفعلي (نفس
 /// draft.enabledSectionsInOrder المستخدم بفلاتر بالضبط) - بدل ترتيب
@@ -1701,12 +1830,13 @@ String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits, _Sty st) 
   // allowPdf هنا لنفس سبب allowGifts: زر محفوظ بدعوة انخفضت باقتها ما
   // يظهر للضيف (نفس شرط المعاينة بفلاتر).
   final hasPdf = draft.showPdfButton && limits.allowPdf;
-  if (!hasWhatsapp && !hasGifts && !hasPdf) return '';
+  final hasCamera = _hasFilterCamera(draft, limits);
+  if (!hasWhatsapp && !hasGifts && !hasPdf && !hasCamera) return '';
 
   if (st.buttons != 'classic') {
     final rsvpConfig = draft.sections.where((s) => s.type == SectionType.rsvp);
     final hasRsvp = rsvpConfig.isEmpty || rsvpConfig.first.enabled;
-    return _floatingBar(draft, st, hasWhatsapp: hasWhatsapp, hasGifts: hasGifts, hasPdf: hasPdf, hasRsvp: hasRsvp);
+    return _floatingBar(draft, st, hasWhatsapp: hasWhatsapp, hasGifts: hasGifts, hasPdf: hasPdf, hasRsvp: hasRsvp, hasCamera: hasCamera);
   }
 
   final buttons = <String>[];
@@ -1722,6 +1852,10 @@ String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits, _Sty st) 
   if (hasPdf) {
     buttons.add('<button type="button" class="fab fab-pdf" onclick="__printPdf()" '
         'title="حفظ كـ PDF">${_ico(st, _iconPdf, '📄')}</button>');
+  }
+  if (hasCamera) {
+    buttons.add('<button type="button" class="fab fab-camera" onclick="__openCamera()" '
+        'title="صورة بإطار الدعوة">$_iconCamera</button>');
   }
   return '<div class="fab-container">${buttons.join()}</div>';
 }

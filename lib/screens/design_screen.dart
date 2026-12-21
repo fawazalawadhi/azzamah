@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -186,7 +187,7 @@ class _DesignScreenState extends State<DesignScreen> {
     try {
       final bytes = await file.readAsBytes();
       // نتأكد من نوع الملف وحجمه الآن بدل ما نكتشف المشكلة لحظة النشر.
-      final problem = StorageService.checkFile(bucket: bucket, fileName: file.name, sizeBytes: bytes.length);
+      final problem = StorageService.checkFile(bucket: bucket, fileName: file.name, sizeBytes: bytes.length, bytes: bytes);
       if (problem != null) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
         return null;
@@ -271,7 +272,7 @@ class _DesignScreenState extends State<DesignScreen> {
   }
 
   Future<void> _addImageOverlay(DesignProvider design) async {
-    if (design.draft.overlayElements.isNotEmpty) return; // فيه عنصر متحرك مضاف مسبقاً
+    if (!design.canAddImageOverlay) return; // فيه صورة أو أحرف مضافة مسبقاً
     final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 90);
     if (file == null) return;
     final url = await _registerLocalFile(file, bucket: 'covers');
@@ -1411,10 +1412,9 @@ class _ControlsPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: design.planLimits.allowPdf
-                      ? onPickBackgroundImage
-                      : () => _showPlanLockDialog(context, design, body: 'صورة الخلفية المخصصة غير متاحة بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
-                  icon: Icon(design.planLimits.allowPdf ? Icons.wallpaper_outlined : Icons.lock_outline),
+                  // صورة الخلفية العامة متاحة لكل الباقات (البسيطة كمان).
+                  onPressed: onPickBackgroundImage,
+                  icon: const Icon(Icons.wallpaper_outlined),
                   label: Text(draft.backgroundImagePath == null ? 'صورة خلفية عامة للدعوة' : 'تغيير صورة الخلفية'),
                 ),
               ),
@@ -1426,10 +1426,6 @@ class _ControlsPanel extends StatelessWidget {
                 ),
             ],
           ),
-          if (!design.planLimits.allowPdf) ...[
-            const SizedBox(height: 6),
-            const Text('غير متاحة بباقتك الحالية', style: TextStyle(fontSize: 11, color: AppColors.pinkDeep)),
-          ],
         ],
       ),
       SettingsCard(
@@ -1606,7 +1602,7 @@ class _ControlsPanel extends StatelessWidget {
       SettingsCard(
         icon: Icons.photo_library_outlined,
         title: 'الصور',
-        subtitle: 'معرض حتى ٤ صور، وصور تتقلب حتى ٨',
+        subtitle: 'معرض حتى ٤ صور، وصور تتقلب حتى ٤',
         children: [
           _GalleryEditor(onPickImage: onPickGalleryImage),
           const Divider(height: 32),
@@ -1693,6 +1689,28 @@ class _ControlsPanel extends StatelessWidget {
             title: const Text('إظهار زر "PDF" بشريط الأزرار تحت الدعوة'),
             subtitle: Text(
               design.planLimits.allowPdf ? 'الضيف يحفظ الدعوة PDF من متصفح جواله (Chrome أو Safari)' : 'غير متاح بباقتك الحالية - اضغط لمعرفة التفاصيل',
+              style: TextStyle(fontSize: 12, color: design.planLimits.allowPdf ? null : AppColors.pinkDeep),
+            ),
+          ),
+        ],
+      ),
+      SettingsCard(
+        icon: Icons.photo_camera_outlined,
+        title: 'كاميرا الفلتر',
+        subtitle: 'الضيف يتصوّر بإطار الدعوة',
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            // نفس شرط صفحة الضيف: الباقات الكبيرة بس (allowPdf).
+            value: draft.filterCamera && design.planLimits.allowPdf,
+            onChanged: design.planLimits.allowPdf
+                ? design.setFilterCamera
+                : (_) => _showPlanLockDialog(context, design, body: 'كاميرا الفلتر متاحة من باقة الزفاف وفوق.'),
+            title: const Text('إظهار زر «صورة» بأزرار الدعوة'),
+            subtitle: Text(
+              design.planLimits.allowPdf
+                  ? 'الضيف يصوّر نفسه وفوق الصورة إطار بأسماء المناسبة والتاريخ والمكان. الصورة تنحفظ بجواله بس، وما تنرفع لأي مكان.'
+                  : 'متاحة من باقة الزفاف وفوق',
               style: TextStyle(fontSize: 12, color: design.planLimits.allowPdf ? null : AppColors.pinkDeep),
             ),
           ),
@@ -2646,7 +2664,7 @@ class _SlideshowEditor extends StatelessWidget {
     final design = context.read<DesignProvider>();
     final draft = context.watch<DesignProvider>().draft;
     final locked = !design.planLimits.allowSlideshow;
-    final atCap = draft.slideshowImagePaths.length >= 8;
+    final atCap = draft.slideshowImagePaths.length >= kMaxSlideshowImages;
     const lockMessage = 'عرض الشرائح غير متاح بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.';
 
     return Column(
@@ -2654,7 +2672,7 @@ class _SlideshowEditor extends StatelessWidget {
       children: [
         const Text('عرض شرائح صور متحركة (اختياري - قسم مستقل)', style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
-        Text('صور مستقلة عن معرض الصور، تتقلب تلقائياً بالدعوة (حتى 8 صور)', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
+        Text('صور مستقلة عن معرض الصور، تتقلب تلقائياً بالدعوة (حتى $kMaxSlideshowImages صور)', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
         const SizedBox(height: 10),
         if (locked) ...[
           PlanLockNotice(compact: true, referenceCode: design.referenceCode, message: lockMessage),
@@ -2706,7 +2724,7 @@ class _SlideshowEditor extends StatelessWidget {
             else if (locked || atCap)
               _LockedAddTile(
                 design: design,
-                message: locked ? lockMessage : 'وصلت لحد عرض الشرائح (8 صور) بباقتك الحالية. قم بترقية باقتك لإضافة المزيد.',
+                message: locked ? lockMessage : 'وصلت للحد: $kMaxSlideshowImages صور لعرض الشرائح. احذف صورة عشان تضيف غيرها.',
               ),
           ],
         ),
@@ -2723,11 +2741,13 @@ class _GalleryEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = context.read<DesignProvider>();
     final draft = context.watch<DesignProvider>().draft;
-    final max = design.planLimits.maxGalleryImages;
-    final locked = max != null && max == 0;
-    final atCap = max != null && draft.galleryImagePaths.length >= max;
+    final planMax = design.planLimits.maxGalleryImages;
+    final locked = planMax != null && planMax == 0;
+    // حد الباقة، وبكل الأحوال ما يزيد عن kMaxGalleryImages.
+    final max = planMax == null ? kMaxGalleryImages : (planMax < kMaxGalleryImages ? planMax : kMaxGalleryImages);
+    final atCap = draft.galleryImagePaths.length >= max;
 
-    final titleSuffix = locked ? '(غير متاحة بباقتك الحالية)' : (max == null ? '(غير محدود)' : '(حتى $max صورة)');
+    final titleSuffix = locked ? '(غير متاحة بباقتك الحالية)' : '(حتى $max صور)';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2775,19 +2795,21 @@ class _GalleryEditor extends StatelessWidget {
                 design: design,
                 message: locked
                     ? 'معرض الصور غير متاح بباقتك الحالية. قم بترقية باقتك لإضافة صور لدعوتك.'
-                    : 'وصلت لحد معرض الصور ($max) بباقتك الحالية. قم بترقية باقتك لإضافة المزيد.',
+                    : 'وصلت للحد: $max صور للمعرض. احذف صورة عشان تضيف غيرها.',
               ),
           ],
         ),
-        if (atCap) ...[
+        if (atCap && locked) ...[
           const SizedBox(height: 10),
           PlanLockNotice(
             compact: true,
             referenceCode: design.referenceCode,
-            message: locked
-                ? 'معرض الصور غير متاح بباقتك الحالية'
-                : 'وصلت لحد معرض الصور ($max صورة) بباقتك الحالية',
+            message: 'معرض الصور غير متاح بباقتك الحالية',
           ),
+        ] else if (atCap) ...[
+          const SizedBox(height: 8),
+          Text('وصلت للحد: $max صور للمعرض. احذف صورة عشان تضيف غيرها.',
+              style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
         ],
         const SizedBox(height: 10),
         Wrap(
@@ -2838,7 +2860,9 @@ class _OverlayElementsEditor extends StatelessWidget {
     // مسموح بعنصر متحرك واحد بس فوق الفيديو (نص أو صورة)، عدا نوع "أحرف"
     // اللي يسمح باثنين مستقلّين (مونوغرام حرفين) - شوف
     // DesignProvider.canAddMoreLettersOverlay.
-    final hasElement = elements.isNotEmpty;
+    final canAddText = design.canAddTextOverlay;
+    final canAddImage = design.canAddImageOverlay;
+    final textCount = elements.where((e) => e.type == OverlayElementType.text).length;
     final canAddLetters = design.canAddMoreLettersOverlay;
     final lettersCount = elements.where((e) => e.type == OverlayElementType.letters).length;
 
@@ -2879,7 +2903,7 @@ class _OverlayElementsEditor extends StatelessWidget {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: hasElement ? null : onAddImage,
+                onPressed: canAddImage ? onAddImage : null,
                 icon: const Icon(Icons.image_outlined),
                 label: const Text('إضافة صورة PNG'),
               ),
@@ -2887,9 +2911,9 @@ class _OverlayElementsEditor extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: hasElement ? null : onAddText,
+                onPressed: canAddText ? onAddText : null,
                 icon: const Icon(Icons.text_fields),
-                label: const Text('إضافة نص متحرك'),
+                label: Text('إضافة نص متحرك ($textCount/${DesignProvider.kMaxTextOverlays})'),
               ),
             ),
           ],
@@ -2908,7 +2932,7 @@ class _OverlayElementsEditor extends StatelessWidget {
           child: Text(
             lettersCount > 0
                 ? 'عنصرا الأحرف مستقلّان تماماً - كل حرف له موقعه وحركته وتوقيته وقلبه وظله الخاص، وتقدر تحذف أو تعدّل كل وحد لحاله'
-                : 'يسمح بعنصر متحرك واحد بس (نص أو صورة) - أو بعنصري أحرف مستقلّين (مونوغرام)',
+                : 'تقدر تضيف حتى ${DesignProvider.kMaxTextOverlays} نصوص متحركة وصورة PNG وحدة، كل وحد بموقعه وحركته وتوقيته - أو عنصري أحرف (مونوغرام) لحالهم',
             style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
           ),
         ),
@@ -3271,7 +3295,8 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
   // أثناء السحب وتختفي بعده، عشان ما تشوش على المعاينة وقت السكون.
   bool _snapGuideX = false;
   bool _snapGuideY = false;
-  static const double _snapThreshold = 0.035;
+  // لصق خفيف عند المنتصف بس (أصغر من قبل عشان ما يمسك العنصر ويمنع التحريك الدقيق).
+  static const double _snapThreshold = 0.015;
 
   // خلفية حقيقية (فيديو مؤقّت عند ثانية بداية العنصر، أو صورة الغلاف).
   VideoPlayerController? _videoController;
@@ -3396,8 +3421,9 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
     final dy = details.localFocalPoint.dy - _gestureStartFocal!.dy;
     // تحويل الفرق بالبكسل لفرق بمقياس -1..1 بالنسبة لأبعاد اللوحة (كل محور
     // طوله 2 وحدة) - نفس مقياس positionX/Y المخزّن.
-    var newX = (_startPositionX + (dx / _canvasSize.width) * 2).clamp(-1.0, 1.0);
-    var newY = (_startPositionY + (dy / _canvasSize.height) * 2).clamp(-1.0, 1.0);
+    // نسمح يطلع العنصر شوي برا الحواف (لحد 1.2) عشان يقدر يلصق بالحافة تماماً.
+    var newX = (_startPositionX + (dx / _canvasSize.width) * 2).clamp(-1.2, 1.2);
+    var newY = (_startPositionY + (dy / _canvasSize.height) * 2).clamp(-1.2, 1.2);
     // لصق تلقائي لمنتصف كل محور لو اقترب العنصر منه لمسافة صغيرة - يسهّل
     // توسيط العنصر بدقة بدل محاولة إيقافه يدوياً بالضبط عند 0.
     final snapX = newX.abs() < _snapThreshold;
@@ -3418,8 +3444,8 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
     // الخط، بس يحدد أقصى عرض للف السطر (وحرف واحد ما يلف أصلاً). فلو قصرنا
     // التكبير/التصغير هنا على widthFraction بس، إصبعين المستخدم يقرصان بس
     // الحرف ما يتغيّر حجمه بصرياً إطلاقاً.
-    final newFontSize = isTextLike ? (_startFontSize * details.scale).clamp(10.0, 120.0) : _startFontSize;
-    final newWidth = isTextLike ? _startWidthFraction : (_startWidthFraction * details.scale).clamp(0.08, 1.0);
+    final newFontSize = isTextLike ? (_startFontSize * details.scale).clamp(8.0, 200.0) : _startFontSize;
+    final newWidth = isTextLike ? _startWidthFraction : (_startWidthFraction * details.scale).clamp(0.05, 1.5);
     setState(() {
       _snapGuideX = snapX;
       _snapGuideY = snapY;
@@ -3614,14 +3640,24 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
                     // العنصر نفسه) عشان السحب يشتغل بسهولة حتى لو العنصر
                     // صغير أو بزاوية اللوحة - النافذة أصلاً تعرض عنصر واحد
                     // فقط فما فيه لبس بمين يتحرك.
-                    GestureDetector(
+                    _buildPositionedElement(el, fontScale, ghost: false),
+                    // طبقة اللمس فوق العنصر نفسه (مو تحته) عشان اللمس على
+                    // العنصر يحرّكه بعد. ومعرّف اللمس هنا "يستعجل" ويفوز على
+                    // سكرول النافذة، فالسحب لفوق وتحت بإصبع وحدة يحرّك العنصر
+                    // بدل ما يسكرول النافذة.
+                    RawGestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onScaleStart: _onScaleStart,
-                      onScaleUpdate: _onScaleUpdate,
-                      onScaleEnd: _onScaleEnd,
+                      gestures: {
+                        _EagerScaleGestureRecognizer: GestureRecognizerFactoryWithHandlers<_EagerScaleGestureRecognizer>(
+                          () => _EagerScaleGestureRecognizer(),
+                          (r) => r
+                            ..onStart = _onScaleStart
+                            ..onUpdate = _onScaleUpdate
+                            ..onEnd = _onScaleEnd,
+                        ),
+                      },
                       child: const SizedBox.expand(),
                     ),
-                    _buildPositionedElement(el, fontScale, ghost: false),
                     Positioned(
                       right: 8,
                       top: 8,
@@ -4005,5 +4041,15 @@ class _FullColorPickerDialogState extends State<_FullColorPickerDialog> {
         ),
       ],
     );
+  }
+}
+
+/// معرّف قرص/سحب يفوز فوراً أول ما يلمس الإصبع لوحة العنصر المتحرك، عشان
+/// سكرول النافذة ما يسرق السحب العمودي.
+class _EagerScaleGestureRecognizer extends ScaleGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
   }
 }

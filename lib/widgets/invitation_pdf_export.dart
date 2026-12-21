@@ -41,7 +41,7 @@ class PrintableInvitation extends StatelessWidget {
     final hasCover = (draft.coverImagePath ?? '').trim().isNotEmpty;
     // صورة الخلفية العامة ميزة مدفوعة (allowPdf) - لا تُصدَّر بملف PDF
     // للباقة المجانية حتى لو كانت محفوظة أصلاً بالمسودة.
-    final hasBg = limits.allowPdf && (draft.backgroundImagePath ?? '').trim().isNotEmpty;
+    final hasBg = (draft.backgroundImagePath ?? '').trim().isNotEmpty;
     final sections = draft.enabledSectionsInOrder;
 
     return Directionality(

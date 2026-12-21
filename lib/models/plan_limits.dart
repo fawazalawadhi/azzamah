@@ -3,6 +3,10 @@ import 'template_model.dart' show planTierLabel;
 /// يمثّل حدود باقة واحدة (كما تُقرأ من جدول public.plan_limits) - انظر
 /// الجدول المرجعي بخطة تنفيذ نظام الباقات. أي قيمة null بحدود العدد
 /// (max...) تعني "غير محدود" لهذه الباقة.
+/// أقصى عدد صور لمعرض الصور ولعرض الشرائح، بكل الباقات.
+const kMaxGalleryImages = 4;
+const kMaxSlideshowImages = 4;
+
 class PlanLimits {
   final String tier;
   final int? maxRsvp;

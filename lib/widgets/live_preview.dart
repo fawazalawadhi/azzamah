@@ -187,7 +187,7 @@ class _LivePreviewState extends State<LivePreview> with TickerProviderStateMixin
                           // صورة الخلفية العامة ميزة مدفوعة (allowPdf - نفس مجموعة
                           // "الإضافات" بالجدول المرجعي) - لا تُعرض للباقة المجانية
                           // حتى لو كانت محفوظة أصلاً بالمسودة (مثلاً بعد تخفيض باقة).
-                          if (design.planLimits.allowPdf && draft.backgroundImagePath != null && draft.backgroundImagePath!.isNotEmpty)
+                          if (draft.backgroundImagePath != null && draft.backgroundImagePath!.isNotEmpty)
                             Positioned.fill(child: _CoverImage(path: draft.backgroundImagePath)),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,

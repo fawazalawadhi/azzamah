@@ -247,8 +247,14 @@ class StorageService {
   /// يفحص نوع الملف وحجمه لحظة اختياره (قبل الرفع الفعلي وقت النشر)، ويرجع
   /// رسالة عربية لو فيه مشكلة أو null لو الملف مقبول. الصور ما نفحص حجمها
   /// هنا لأنها تتصغّر تلقائياً قبل الرفع.
-  static String? checkFile({required String bucket, required String fileName, required int sizeBytes}) {
-    final ext = (fileName.contains('.') ? fileName.split('.').last : '').toLowerCase();
+  static String? checkFile({required String bucket, required String fileName, required int sizeBytes, Uint8List? bytes}) {
+    var ext = (fileName.contains('.') ? fileName.split('.').last : '').toLowerCase();
+    // الصور: نعتمد على محتوى الملف مو اسمه (بعض الجوالات تعطي PNG باسم
+    // ‎.jpg أو العكس، أو بدون امتداد)، والرفع يصلّح الامتداد تلقائياً.
+    if (bucket == 'covers' && bytes != null) {
+      final sniffed = sniffImageExt(bytes) ?? (_canDecodeImage(bytes) ? 'jpg' : null);
+      if (sniffed != null) ext = sniffed;
+    }
     final label = _bucketNamesAr[bucket] ?? 'الملف';
     final allowed = _allowedExtensions[bucket];
     if (allowed != null && !allowed.contains(ext)) {
@@ -309,12 +315,49 @@ class StorageService {
     }
   }
 
+  /// نوع الصورة الحقيقي من أول بايتات الملف (jpg/png/gif/webp)، أو null.
+  /// نفس الفحص اللي يسويه media-worker (looksLike)، فالامتداد اللي نرسله
+  /// يطابق المحتوى دايماً وما يرجع خطأ 400.
+  static String? sniffImageExt(Uint8List b) {
+    bool at(int i, List<int> v) => b.length >= i + v.length && List.generate(v.length, (j) => b[i + j] == v[j]).every((x) => x);
+    if (at(0, [0xff, 0xd8, 0xff])) return 'jpg';
+    if (at(0, [0x89, 0x50, 0x4e, 0x47])) return 'png';
+    if (at(0, 'GIF8'.codeUnits)) return 'gif';
+    if (at(0, 'RIFF'.codeUnits) && at(8, 'WEBP'.codeUnits)) return 'webp';
+    return null;
+  }
+
+  static bool _canDecodeImage(Uint8List bytes) {
+    try {
+      return img.decodeImage(bytes) != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<String> _upload({
     required String bucket,
     required Uint8List bytes,
     required String originalName,
   }) async {
     var ext = (originalName.contains('.') ? originalName.split('.').last : 'bin').toLowerCase();
+
+    // الصور: الامتداد من المحتوى نفسه. صورة بصيغة ثانية يقدر يقراها (مثل BMP
+    // أو TIFF) نحوّلها JPG بدل ما ننرفض.
+    if (bucket == 'covers') {
+      final sniffed = sniffImageExt(bytes);
+      if (sniffed != null) {
+        ext = sniffed;
+      } else {
+        try {
+          final decoded = img.decodeImage(bytes);
+          if (decoded != null) {
+            bytes = Uint8List.fromList(img.encodeJpg(img.bakeOrientation(decoded), quality: 85));
+            ext = 'jpg';
+          }
+        } catch (_) {}
+      }
+    }
 
     final allowed = _allowedExtensions[bucket];
     if (allowed != null && !allowed.contains(ext)) {

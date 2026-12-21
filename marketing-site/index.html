@@ -417,7 +417,7 @@
     padding:6px 14px; border-radius:100px;
   }
   .template-card:first-child .template-tag::before{
-    content:"⭐ الأكثر طلباً — ";
+    content:"الأكثر طلباً · ";
   }
   .template-body{ padding:22px 8px 0; }
   .template-body h3{ font-size:19px; margin-bottom:6px; color:var(--maroon); }
@@ -458,13 +458,14 @@
     padding:30px 26px;
     box-shadow:0 10px 30px -22px rgba(42,27,36,.25);
   }
+  .feature-icon svg{ width:24px; height:24px; }
   .feature-icon{
     width:52px; height:52px;
     border-radius:50%;
     background:linear-gradient(135deg, var(--gold), var(--gold-deep));
     display:flex; align-items:center; justify-content:center;
     margin-bottom:18px;
-    font-size:22px;
+    font-size:22px; color:#fff;
   }
   .feature-card h3{ font-size:17.5px; margin-bottom:8px; color:var(--maroon); }
   .feature-card p{ font-family:var(--font-body); font-size:14.5px; color:var(--ink-soft); }
@@ -523,6 +524,7 @@
     text-align:center;
   }
   .guard-visual .scan-icon{ font-size:52px; margin-bottom:14px; }
+  .guard-visual .scan-icon svg{ width:52px; height:52px; }
   .guard-visual .ticket-id{
     font-family:var(--font-mono);
     background:rgba(0,0,0,.28);
@@ -596,6 +598,11 @@
   .price-value span{ font-family:var(--font-body); font-size:14px; color:var(--ink-soft); font-weight:600; }
   .price-card.featured .price-value span{ color:rgba(255,255,255,.7); }
   .price-sar{ font-family:var(--font-body); font-size:16px; font-weight:700; color:var(--maroon-deep); margin:0 0 8px; }
+  .price-offer{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin:0 0 10px; font-size:12.5px; }
+  .price-offer[hidden]{ display:none; }
+  .price-offer .offer-tag{ padding:3px 10px; border-radius:999px; background:#FFD37A; color:#3B2A06; font-weight:800; font-size:11.5px; }
+  .price-offer s{ color:var(--ink-soft, #6B6474); }
+  .price-card.featured .price-offer s{ color:#E7D3DF; }
   .price-card.featured .price-sar{ color:var(--accent-gold-soft); }
   .price-note{ font-family:var(--font-body); font-size:14px; color:var(--ink-soft); padding-bottom:22px; margin-bottom:22px; border-bottom:1px solid rgba(142,42,107,.1); }
   .price-card.featured .price-note{ color:rgba(255,255,255,.75); border-bottom-color:rgba(255,255,255,.12); }
@@ -627,6 +634,7 @@
     background:var(--tint); font-family:var(--font-body); font-size:14px; color:var(--ink);
   }
   .extra-pill b{ font-weight:700; color:var(--maroon); white-space:nowrap; }
+  .extra-pill .pill-contact{ color:inherit; text-decoration:underline; text-underline-offset:3px; }
   .big-event{ background:linear-gradient(135deg, var(--maroon-deep), var(--maroon)); color:#fff; border-color:rgba(242,195,91,.45); display:flex; flex-direction:column; justify-content:space-between; gap:14px; }
   .big-event h4{ color:var(--accent-gold-soft); margin-bottom:6px; }
   .big-event p{ font-family:var(--font-body); font-size:14.5px; color:rgba(255,255,255,.85); }
@@ -845,7 +853,7 @@
         <span>حمّل تطبيق عزّامة للأندرويد</span>
       </a>
       <div class="hero-trustline">
-        <span>✦ بدون تسجيل دخول للتجربة</span>
+        <span>بدون تسجيل دخول للتجربة</span>
       </div>
     </div>
 
@@ -863,7 +871,7 @@
       <div class="trust-label">تصمّم دعوتك بنفسك</div>
     </div>
     <div class="reveal">
-      <div class="trust-num">15+</div>
+      <div class="trust-num" id="tpl-count">10+</div>
       <div class="trust-label">قالب احترافي</div>
     </div>
     <div class="reveal">
@@ -904,9 +912,9 @@
           <img src="assets/images/placeholder_wedding.jpg" alt="قالب دعوة زفاف">
         </div>
         <div class="template-body">
-          <h3 data-code="W-014">ليالي الوصال</h3>
+          <h3>قوالب زفاف</h3>
           <p>تصميم كلاسيكي بتدرجات ذهبية، مناسب لحفلات الزفاف الكبيرة.</p>
-          <a href="/q/?template=wedding-classic" class="btn btn-ghost">جرّب هذا القالب</a>
+          <a href="/q/#templates" class="btn btn-ghost">شوف القوالب</a>
         </div>
       </div>
 
@@ -916,9 +924,9 @@
           <img src="assets/images/placeholder_engagement.jpg" alt="قالب دعوة خطوبة">
         </div>
         <div class="template-body">
-          <h3 data-code="E-007">عهد وياسمين</h3>
+          <h3>قوالب خطوبة</h3>
           <p>ألوان وردية هادئة وخط عصري، مثالي لحفلات الخطوبة والملكة.</p>
-          <a href="/q/?template=engagement-rose" class="btn btn-ghost">جرّب هذا القالب</a>
+          <a href="/q/#templates" class="btn btn-ghost">شوف القوالب</a>
         </div>
       </div>
 
@@ -928,9 +936,9 @@
           <img src="assets/images/placeholder_newborn.jpg" alt="قالب دعوة مولود">
         </div>
         <div class="template-body">
-          <h3 data-code="B-002">بشرى المولود</h3>
+          <h3>قوالب مولود</h3>
           <p>تصميم لطيف بألوان ناعمة للاحتفال بقدوم مولود جديد.</p>
-          <a href="/q/?template=newborn-soft" class="btn btn-ghost">جرّب هذا القالب</a>
+          <a href="/q/#templates" class="btn btn-ghost">شوف القوالب</a>
         </div>
       </div>
     </div>
@@ -947,32 +955,32 @@
 
     <div class="features-grid">
       <div class="feature-card reveal">
-        <div class="feature-icon">🎨</div>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4Z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="15.5" cy="8" r="1"/></svg></div>
         <h3>تخصيص كامل</h3>
         <p>ألوان، خطوط عربية أصيلة، وترتيب أقسام الدعوة حسب ذوقك تماماً.</p>
       </div>
       <div class="feature-card reveal">
-        <div class="feature-icon">⚡</div>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
         <h3>معاينة حية فورية</h3>
         <p>شاهد كل تعديل لحظة حدوثه، بنفس الشكل اللي بيوصل لضيوفك بالضبط.</p>
       </div>
       <div class="feature-card reveal">
-        <div class="feature-icon">🔗</div>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div>
         <h3>رابط يفتح فوراً</h3>
         <p>دعوتك تفتح خلال ثوانٍ حتى على إنترنت ضعيف — لا تطبيق، لا انتظار.</p>
       </div>
       <div class="feature-card reveal">
-        <div class="feature-icon">✅</div>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9"/></svg></div>
         <h3>تأكيد حضور ذكي</h3>
         <p>يردّ عليك ضيوفك مباشرة من الدعوة، وتتابع الأعداد من لوحة واحدة.</p>
       </div>
       <div class="feature-card reveal">
-        <div class="feature-icon">🛡️</div>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
         <h3>بوابة الحارس</h3>
         <p>تذاكر QR فردية لكل ضيف، ومسح فوري عند الباب يتأكد من هويته.</p>
       </div>
       <div class="feature-card reveal">
-        <div class="feature-icon">📄</div>
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg></div>
         <h3>تصدير PDF</h3>
         <p>نسخة قابلة للطباعة من دعوتك، لمن يفضّل التوزيع الورقي أيضاً.</p>
       </div>
@@ -1033,10 +1041,10 @@
       </div>
 
       <div class="guard-visual">
-        <div class="scan-icon ticket-pulse">📷</div>
+        <div class="scan-icon ticket-pulse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></div>
         <div style="font-weight:700; font-size:17px; font-family:var(--font-body);">جاري التحقق من التذكرة...</div>
         <div class="ticket-id">TKT-2847-XQ19</div>
-        <div class="status-ok">✓ ضيف مؤكد — تفضّل بالدخول</div>
+        <div class="status-ok">ضيف مؤكد، تفضّل بالدخول</div>
       </div>
     </div>
   </div>
@@ -1052,11 +1060,12 @@
     </div>
 
     <div class="pricing-grid" id="pricing-grid">
-      <div class="price-card reveal">
+      <div class="price-card reveal" data-tier="standard">
         <div class="price-eyebrow">لمناسبة صغيرة</div>
         <h3>البسيطة</h3>
-        <div class="price-value"><b>3,000</b><span>ريال يمني قديم للدعوة</span></div>
+        <div class="price-value"><b>3,500</b><span>ريال يمني قديم للدعوة</span></div>
         <div class="price-sar">أو 25 ريال سعودي</div>
+        <div class="price-offer"><span class="offer-tag">عرض الإطلاق</span><s>بدل 5,000 ريال يمني قديم · 40 ريال سعودي</s></div>
         <div class="price-note">دعوة أنيقة بكل الأساسيات، لحد 50 ضيف.</div>
         <ul class="price-list">
           <li>حتى 50 رد تأكيد حضور</li>
@@ -1071,7 +1080,7 @@
         <a href="/q/?plan=standard" class="btn btn-ghost">اختر البسيطة</a>
       </div>
 
-      <div class="price-card featured reveal">
+      <div class="price-card featured reveal" data-tier="plus">
         <span class="price-badge">الأكثر طلباً</span>
         <div class="price-eyebrow">الباقة الرئيسية</div>
         <h3>الزفاف</h3>
@@ -1090,7 +1099,7 @@
         <a href="/q/?plan=plus" class="btn btn-primary">اختر الزفاف</a>
       </div>
 
-      <div class="price-card reveal">
+      <div class="price-card reveal" data-tier="professional">
         <div class="price-eyebrow">الزفاف + ضبط الباب</div>
         <h3>البوابة</h3>
         <div class="price-value"><b>15,000</b><span>ريال يمني قديم للدعوة</span></div>
@@ -1111,7 +1120,7 @@
       <div class="extras-card">
         <h4>خدمات إضافية مع أي باقة</h4>
         <div class="extras-list">
-          <div class="extra-pill">نجهّزها لك بالكامل <b>+5,000 ريال يمني قديم</b></div>
+          <div class="extra-pill">نجهّزها لك بالكامل <b>+5,000 ريال يمني قديم · بالسعودي <a class="pill-contact" target="_blank" rel="noopener noreferrer" href="https://wa.me/967783092182?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%A8%D8%BA%D9%89%20%D8%AE%D8%AF%D9%85%D8%A9%20%C2%AB%D9%86%D8%AC%D9%87%D9%91%D8%B2%D9%87%D8%A7%20%D9%84%D9%83%20%D8%A8%D8%A7%D9%84%D9%83%D8%A7%D9%85%D9%84%C2%BB%20%D9%88%D8%A3%D8%AF%D9%81%D8%B9%20%D8%A8%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D9%84%20%D8%A7%D9%84%D8%B3%D8%B9%D9%88%D8%AF%D9%8A">تواصل معنا</a></b></div>
           <div class="extra-pill">التسليم المستعجل في نفس اليوم <b>+3,000 ريال يمني قديم · 25 ريال سعودي</b></div>
         </div>
         <a class="btn-wa" target="_blank" rel="noopener noreferrer"
@@ -1267,7 +1276,7 @@
     </div>
     <div class="footer-bottom">
       <span>© 2026 عزّامة. جميع الحقوق محفوظة.</span>
-      <span>صُنعت بحب لأفراح اليمن 🤍</span>
+      <span>صُنعت بحب لأفراح اليمن</span>
     </div>
   </div>
 </footer>
@@ -1284,6 +1293,48 @@
     });
   }, { threshold: 0.15 });
   revealEls.forEach(el => io.observe(el));
+
+  // ---- الأسعار وعرض الإطلاق (من لوحة الأدمن، phase23) ----
+  // الصفحة مكتوب فيها الأسعار الحالية، وهنا نحدّثها من الجدول عشان أي تعديل
+  // من الأدمن (أو إيقاف العرض) يطلع على طول بدون نشر جديد.
+  (function loadPrices(){
+    const SUPABASE_URL = 'https://sayhaiiirpecqioxhcke.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const num = (v) => typeof v === 'number' && v > 0;
+    fetch(`${SUPABASE_URL}/rest/v1/plan_limits?select=*`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+    })
+    .then(res => res.ok ? res.json() : [])
+    .then(rows => {
+      if (!Array.isArray(rows)) return;
+      rows.forEach(r => {
+        const card = r && document.querySelector(`.price-card[data-tier="${r.tier}"]`);
+        if (!card || !num(r.price_sar) || !num(r.price_saudi)) return;
+        const offer = r.offer_active === true && num(r.offer_price_yer) && num(r.offer_price_saudi) && r.offer_price_yer < r.price_sar;
+        const yer = offer ? r.offer_price_yer : r.price_sar;
+        const sar = offer ? r.offer_price_saudi : r.price_saudi;
+        const b = card.querySelector('.price-value b');
+        const sarEl = card.querySelector('.price-sar');
+        if (b) b.textContent = fmt(yer);
+        if (sarEl) sarEl.textContent = `أو ${fmt(sar)} ريال سعودي`;
+        let off = card.querySelector('.price-offer');
+        if (offer) {
+          if (!off) {
+            off = document.createElement('div');
+            off.className = 'price-offer';
+            off.innerHTML = '<span class="offer-tag">عرض الإطلاق</span><s></s>';
+            sarEl && sarEl.after(off);
+          }
+          off.hidden = false;
+          off.querySelector('s').textContent = `بدل ${fmt(r.price_sar)} ريال يمني قديم · ${fmt(r.price_saudi)} ريال سعودي`;
+        } else if (off) {
+          off.hidden = true;
+        }
+      });
+    })
+    .catch(() => {});
+  })();
 
   // ---- روابط السوشيل ميديا بالفوتر (من لوحة الأدمن، phase22) ----
   (function loadSocialLinks(){
@@ -1389,6 +1440,17 @@
       graduation: 'تخرج',
       general: 'مناسبة عامة'
     };
+
+    // عدد القوالب الحقيقي بخانة «قالب احترافي» (بدل رقم ثابت).
+    fetch(`${SUPABASE_URL}/rest/v1/templates?select=id&is_system_template=eq.true`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+    })
+    .then(res => res.ok ? res.json() : null)
+    .then(rows => {
+      const el = document.getElementById('tpl-count');
+      if (el && Array.isArray(rows) && rows.length > 0) el.textContent = String(rows.length);
+    })
+    .catch(() => {});
 
     fetch(`${SUPABASE_URL}/rest/v1/templates?select=id,name,category,thumbnail_image_path,created_at&is_system_template=eq.true&order=created_at.desc&limit=6`, {
       headers: {

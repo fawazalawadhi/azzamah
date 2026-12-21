@@ -47,7 +47,8 @@ class _Sty {
       program: s(SectionStyles.program),
       rules: s(SectionStyles.rules),
       rsvp: s(SectionStyles.rsvp),
-      buttons: s(SectionStyles.buttons),
+      // البسيطة (بدون اختيار الأشكال) تاخذ الأزرار الدائرية الجانبية، مو الشريط.
+      buttons: allow ? s(SectionStyles.buttons) : 'classic',
       // خيار الإيموجي انشال (شكلها ما كان أنيق): أي دعوة محفوظة عليه
       // تطلع بالأيقونات المرسومة بلون الدعوة.
       emoji: false,
@@ -249,25 +250,34 @@ String _floatingBar(
   required bool hasGifts,
   required bool hasPdf,
   required bool hasRsvp,
+  bool hasCamera = false,
 }) {
   final items = <String>[];
-  if (hasRsvp) {
-    items.add('<button type="button" class="fb-item fb-rsvp" '
-        'onclick="var r=document.getElementById(\'rsvp\');if(r)r.scrollIntoView({behavior:\'smooth\',block:\'start\'});">'
-        '${_ico(st, _iconCheckCircle, '✅')}<span>الحضور</span></button>');
-  }
+  final rsvpItem = hasRsvp
+      ? '<button type="button" class="fb-item fb-rsvp" '
+          'onclick="var r=document.getElementById(\'rsvp\');if(r)r.scrollIntoView({behavior:\'smooth\',block:\'start\'});">'
+          '<span class="fb-ic">${_ico(st, _iconCheckCircle, '✅')}</span><span>الحضور</span></button>'
+      : null;
   if (hasWhatsapp) {
     final digits = draft.whatsappNumber!.replaceAll(RegExp(r'[^0-9]'), '');
     items.add('<a class="fb-item fb-whatsapp" href="https://wa.me/$digits" target="_blank" rel="noopener">'
-        '${_ico(st, _iconChat, '💬')}<span>واتساب</span></a>');
+        '<span class="fb-ic">${_ico(st, _iconChat, '💬')}</span><span>واتساب</span></a>');
   }
   if (hasGifts) {
     items.add('<button type="button" class="fb-item fb-gifts" onclick="__openGifts()">'
-        '${_ico(st, _iconGift, '🎁')}<span>الهدايا</span></button>');
+        '<span class="fb-ic">${_ico(st, _iconGift, '🎁')}</span><span>الهدايا</span></button>');
   }
   if (hasPdf) {
     items.add('<button type="button" class="fb-item fb-pdf" onclick="__printPdf()">'
-        '${_ico(st, _iconPdf, '📄')}<span>PDF</span></button>');
+        '<span class="fb-ic">${_ico(st, _iconPdf, '📄')}</span><span>PDF</span></button>');
+  }
+  if (hasCamera) {
+    items.add('<button type="button" class="fb-item fb-camera" onclick="__openCamera()">'
+        '<span class="fb-ic">$_iconCamera</span><span>صورة</span></button>');
+  }
+  // زر الحضور بالنص (مرفوع ومميّز) بالشريط، وأول وحد بقائمة الزر الواحد.
+  if (rsvpItem != null) {
+    items.insert(st.buttons == 'single' ? 0 : (items.length + 1) ~/ 2, rsvpItem);
   }
 
   if (st.buttons == 'single') {
@@ -435,26 +445,37 @@ String _sectionStylesCss(InvitationDraft draft) {
 
     .rsvp-s-cards .rsvp-submit, .rsvp-s-wide .rsvp-submit, .rsvp-s-question .rsvp-submit { min-height: 52px; border-radius: 999px; font-size: 16px; }
 
-    /* الأزرار الثابتة: شريط تحت */
+    /* الأزرار الثابتة: شريط تحت (زجاج، وزر الحضور مرفوع بالنص) */
     .fab-container.fab-bar {
-      left: 50%; right: auto; bottom: 14px; transform: translateX(-50%);
-      flex-direction: row; gap: 4px; padding: 6px;
-      border-radius: 999px; background: rgba(255,255,255,.78);
-      border: 1px solid rgba(255,255,255,.9);
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 8px 28px rgba(0,0,0,.18);
+      left: 50%; right: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+      flex-direction: row; align-items: flex-end; gap: 2px; padding: 6px 8px;
+      border-radius: 24px; background: rgba(255,255,255,.74);
+      border: 1px solid rgba(255,255,255,.85);
+      backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+      box-shadow: 0 12px 32px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.9);
       max-width: calc(100% - 24px);
     }
     .fb-item {
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-      min-width: 64px; min-height: 52px; padding: 4px 10px; border-radius: 999px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      min-width: 62px; min-height: 52px; padding: 4px 8px; border-radius: 16px;
       border: none; background: transparent; color: var(--accent);
-      font-family: $body; font-size: 11.5px; font-weight: 700; text-decoration: none; cursor: pointer;
+      font-family: $body; font-size: 11px; font-weight: 600; letter-spacing: .2px; text-decoration: none; cursor: pointer;
+      -webkit-tap-highlight-color: transparent; transition: transform .15s ease, background .2s ease;
     }
-    .fb-item svg { width: 22px; height: 22px; }
+    .fb-item:active { transform: scale(.94); }
+    .fb-item .fb-ic { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 10px; background: $a10; }
+    .fb-item svg { width: 19px; height: 19px; }
     .fb-item .emo { font-size: 20px; }
-    .fb-whatsapp { color: #1DA851; }
-    .fb-rsvp { background: var(--accent); color: #fff; }
+    .fb-whatsapp .fb-ic { background: rgba(37,211,102,.14); color: #1DA851; }
+    .fab-bar .fb-rsvp {
+      min-width: 70px; margin: -22px 4px 0; padding: 0 0 2px; background: transparent; color: var(--accent); font-weight: 700;
+    }
+    .fab-bar .fb-rsvp .fb-ic {
+      width: 56px; height: 56px; border-radius: 20px; color: #fff;
+      background: linear-gradient(145deg, var(--accent), var(--accent2));
+      border: 3px solid rgba(255,255,255,.95); box-shadow: 0 8px 20px $a35;
+    }
+    .fab-bar .fb-rsvp svg { width: 24px; height: 24px; }
     body.has-fab-bar .page, body.has-fab-single .page { padding-bottom: 92px; }
     body.has-fab-col .page { padding-bottom: 72px; }
 
@@ -467,6 +488,7 @@ String _sectionStylesCss(InvitationDraft draft) {
     .fab-single.open .fs-menu { display: flex; }
     .fs-menu .fb-item { flex-direction: row; gap: 8px; min-height: 44px; padding: 6px 16px 6px 12px; background: rgba(255,255,255,.92); box-shadow: 0 4px 14px rgba(0,0,0,.15); font-size: 13px; }
     .fs-menu .fb-rsvp { background: var(--accent); color: #fff; }
+    .fs-menu .fb-item .fb-ic { width: 26px; height: 26px; background: transparent; }
 
     @media print {
       .fab-bar, .fab-single { display: none !important; }

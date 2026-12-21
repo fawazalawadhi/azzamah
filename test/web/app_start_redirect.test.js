@@ -1,5 +1,5 @@
-// الرابط القديم azzamah.com/app/?start=1 ورابط /app العادي يتحوّلون للدعوة
-// السريعة /q/، والرجوع بعد الدخول والأدمن وباقي روابط /app تبقى على التطبيق.
+// الرابط القديم azzamah.com/app/?start=1 بس يتحوّل للدعوة السريعة /q/.
+// /app نفسه يفتح تطبيق الويب (بدون تحويل)، وكل روابط /app الثانية تبقى عليه.
 // التشغيل من جذر المشروع: node test/web/app_start_redirect.test.js
 const fs = require('fs');
 const path = require('path');
@@ -26,15 +26,14 @@ function run(code, search, opts = {}) {
 
 for (const file of ['web/index.html', 'public/app/index.html']) {
   const code = firstScript(file);
-  check(file + ': has the redirect script', code.includes("p.get('start') === '1'"));
+  check(file + ': has the redirect script', code.includes("p.get('start') !== '1'"));
   check(file + ': ?start=1 goes to /q/', run(code, '?start=1') === '/q/');
   check(file + ': keeps utm params', run(code, '?start=1&utm_source=ig&x=2&utm_campaign=eid') === '/q/?utm_source=ig&utm_campaign=eid');
-  check(file + ': bare /app/ goes to /q/', run(code, '') === '/q/');
-  check(file + ': bare /app goes to /q/', run(code, '', { path: '/app' }) === '/q/');
-  check(file + ': /app/index.html goes to /q/', run(code, '', { path: '/app/index.html' }) === '/q/');
-  check(file + ': bare /app keeps utm params', run(code, '?utm_source=ig', { path: '/app' }) === '/q/?utm_source=ig');
+  check(file + ': bare /app/ opens the web app', run(code, '') === null);
+  check(file + ': bare /app opens the web app', run(code, '', { path: '/app' }) === null);
+  check(file + ': /app/index.html opens the web app', run(code, '', { path: '/app/index.html' }) === null);
+  check(file + ': bare /app with utm opens the web app', run(code, '?utm_source=ig', { path: '/app' }) === null);
   check(file + ': signed-in web app user stays', run(code, '', { keys: ['flutter.x', 'sb-sayhaiiirpecqioxhcke-auth-token'] }) === null);
-  check(file + ': /q session alone still redirects', run(code, '', { keys: ['azz_q_session'] }) === '/q/');
   check(file + ': OAuth return ?code= stays', run(code, '?code=abc') === null);
   check(file + ': OAuth return #access_token stays', run(code, '', { hash: '#access_token=x&refresh_token=y' }) === null);
   check(file + ': OAuth error hash stays', run(code, '', { hash: '#error=access_denied' }) === null);
