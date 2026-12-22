@@ -7,8 +7,8 @@
 //   البسيطة + البوابة   = standard + تخصيص تذاكر (max_qr_tickets_override = 50)
 //   الزفاف             = plus
 //   الزفاف + البوابة    = professional
-// سعر الإضافة = سعر professional ناقص سعر plus (الأدمن يتحكم فيهم من لوحة
-// الأسعار)، فما فيه سعر ثالث يتخزّن بمكان ثاني.
+// سعر الإضافة يختلف حسب الباقة، وينحفظ على صف الباقة نفسها في plan_limits
+// (gate_addon_yer / gate_addon_saudi، phase26). الأدمن يعدّله من لوحة الأسعار.
 
 import 'plan_catalog.dart';
 
@@ -39,8 +39,8 @@ class OrderChoice {
   PlanInfo get basePlan => planInfo(base);
 
   /// السعر الحالي (مع عرض الإطلاق لو شغّال).
-  int get priceYer => basePlan.effectivePrice + (gate ? gateAddonYer : 0);
-  int get priceSar => basePlan.effectivePriceSaudi + (gate ? gateAddonSar : 0);
+  int get priceYer => basePlan.effectivePrice + (gate ? gateAddonYerFor(base) : 0);
+  int get priceSar => basePlan.effectivePriceSaudi + (gate ? gateAddonSarFor(base) : 0);
 
   String get dualPriceText => formatDualPrice(priceYer, priceSar);
 
@@ -96,19 +96,12 @@ String orderLabel(String base, {bool gate = false}) {
 String orderLabelForTier(String? tier, {bool gate = false}) =>
     OrderChoice.fromTier(tier, requestedGate: gate).label;
 
-/// سعر إضافة البوابة = الفرق بين باقة البوابة القديمة (professional) والزفاف.
-int get gateAddonYer {
-  final v = planInfo('professional').effectivePrice - planInfo('plus').effectivePrice;
-  return v < 0 ? 0 : v;
-}
+/// سعر إضافة البوابة على [base] (البسيطة 3,000 / 25، الزفاف 5,000 / 40).
+int gateAddonYerFor(String base) => planInfo(base == 'plus' ? 'plus' : 'standard').gateAddon ?? 0;
+int gateAddonSarFor(String base) => planInfo(base == 'plus' ? 'plus' : 'standard').gateAddonSaudi ?? 0;
 
-int get gateAddonSar {
-  final v = planInfo('professional').effectivePriceSaudi - planInfo('plus').effectivePriceSaudi;
-  return v < 0 ? 0 : v;
-}
-
-/// "+5,000 ريال يمني قديم · 50 ريال سعودي"
-String get gateAddonText => '+${formatDualPrice(gateAddonYer, gateAddonSar)}';
+/// "+3,000 ريال يمني قديم · 25 ريال سعودي"
+String gateAddonTextFor(String base) => '+${formatDualPrice(gateAddonYerFor(base), gateAddonSarFor(base))}';
 
 /// الفرق اللي يدفعه العميل لما يرقّي من [from] إلى [to] (حسب أسعار اليوم).
 ({int yer, int sar}) upgradeDifference(OrderChoice from, OrderChoice to) {

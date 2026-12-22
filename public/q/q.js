@@ -59,14 +59,14 @@
   var TIER_RANK = { free: 0, standard: 1, plus: 2, professional: 3 };
   var PLANS = [
     // price/priceSar = السعر الرسمي. offer = عرض السعر (يتحدّث من plan_limits).
-    { tier: 'standard', name: 'البسيطة', price: 5000, priceSar: 40, offer: { active: true, price: 3500, priceSar: 25 }, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
+    { tier: 'standard', name: 'البسيطة', price: 5000, priceSar: 40, offer: { active: true, price: 3500, priceSar: 25 }, gate: { price: 3000, priceSar: 25 }, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
       ['حتى 50 رد تأكيد حضور'], ['كل القوالب، بشكل البسيطة'], ['موسيقى وعدّ تنازلي ورابط الخريطة'],
       ['دفتر التهاني والهدايا ورابط الردود لك'], ['قائمة ضيوف حتى 50 وتصديرها'],
       ['فيديو الدعوة وعرض الصور', false], ['تذاكر الباركود والحارس', false]] },
-    { tier: 'plus', name: 'الزفاف', price: 8000, priceSar: 60, featured: true, tagline: 'كل شي لزفاف كامل', features: [
+    { tier: 'plus', name: 'الزفاف', price: 8000, priceSar: 60, gate: { price: 5000, priceSar: 40 }, featured: true, tagline: 'كل شي لزفاف كامل', features: [
       ['حتى 300 رد تأكيد حضور'], ['كل القوالب'], ['فيديو الدعوة وعرض الصور'], ['PDF وخلفيات الأقسام'],
       ['برنامج ومعرض وقواعد بدون حدود'], ['قائمة ضيوف حتى 300 وتصديرها'], ['تذاكر الباركود والحارس', false]] },
-    { tier: 'professional', name: 'الزفاف + البوابة', price: 13000, priceSar: 110, tagline: 'الزفاف ومعه ضبط الباب', features: [
+    { tier: 'professional', name: 'الزفاف + البوابة', price: 13000, priceSar: 100, tagline: 'الزفاف ومعه ضبط الباب', features: [
       ['كل مزايا الزفاف'], ['تذكرة باركود لكل ضيف (حتى 300)'], ['الحارس من أي عدد جوالات على الباب'],
       ['يشتغل حتى بدون نت'], ['تشوف مين دخل وكم باقي']] }
   ];
@@ -128,6 +128,8 @@
         p.price = r.price_sar;
         if (typeof r.price_saudi === 'number') p.priceSar = r.price_saudi;
         if ('offer_active' in r) p.offer = { active: !!r.offer_active, price: r.offer_price_yer, priceSar: r.offer_price_saudi };
+        // سعر إضافة البوابة على هذي الباقة (phase26)
+        if (p.gate && typeof r.gate_addon_yer === 'number' && typeof r.gate_addon_saudi === 'number') p.gate = { price: r.gate_addon_yer, priceSar: r.gate_addon_saudi };
         if (LIMITS[r.tier] && 'max_gallery_images' in r) LIMITS[r.tier].max_gallery_images = r.max_gallery_images;
       });
       if (state.screen === 'plan') renderPlans();
@@ -144,11 +146,12 @@
   function wantsGate() { return state.gate === 'yes'; }
   function orderTier() { return state.plan === 'plus' && wantsGate() ? 'professional' : (state.plan || 'plus'); }
   function orderName(base, gate) { return (base === 'plus' ? 'الزفاف' : 'البسيطة') + (gate ? ' + البوابة' : ''); }
-  function addonYer() { return Math.max(0, curPrice(plan('professional')) - curPrice(plan('plus'))); }
-  function addonSar() { return Math.max(0, curSar(plan('professional')) - curSar(plan('plus'))); }
-  function addonText() { return '+' + fmt(addonYer()) + ' ' + YER + ' · ' + fmt(addonSar()) + ' ' + SAR; }
-  function orderYer(base, gate) { return curPrice(plan(base)) + (gate ? addonYer() : 0); }
-  function orderSar(base, gate) { return curSar(plan(base)) + (gate ? addonSar() : 0); }
+  // سعر إضافة البوابة يختلف حسب الباقة (البسيطة 3,000 / 25، الزفاف 5,000 / 40)
+  function addonYer(base) { var g = plan(baseOf(base)).gate; return g ? g.price : 0; }
+  function addonSar(base) { var g = plan(baseOf(base)).gate; return g ? g.priceSar : 0; }
+  function addonText(base) { return '+' + fmt(addonYer(base)) + ' ' + YER + ' · ' + fmt(addonSar(base)) + ' ' + SAR; }
+  function orderYer(base, gate) { return curPrice(plan(base)) + (gate ? addonYer(base) : 0); }
+  function orderSar(base, gate) { return curSar(plan(base)) + (gate ? addonSar(base) : 0); }
   function orderPrice(base, gate) { return fmt(orderYer(base, gate)) + ' ' + YER + ' · ' + fmt(orderSar(base, gate)) + ' ' + SAR; }
   // من باقة مخزّنة (دعوة قديمة أو رابط ?plan=professional).
   function setOrderFromTier(tier, gate) {
@@ -526,7 +529,7 @@
     $('gateAddon').className = 'gate-addon' + (g ? ' on' : '');
     $('gateAddon').innerHTML =
       '<label class="ga-row"><span class="ga-ic" aria-hidden="true">' + svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M10 10v4M13 10v4M16 10v4"/>') + '</span>' +
-      '<span class="ga-txt"><b>أضف بوابة الحارس والتذاكر</b><em>' + addonText() + '</em></span>' +
+      '<span class="ga-txt"><b>أضف بوابة الحارس والتذاكر</b><em>' + addonText(state.plan) + '</em></span>' +
       '<input type="checkbox" id="gateToggle" role="switch"' + (g ? ' checked' : '') + ' aria-label="أضف بوابة الحارس والتذاكر"><span class="ga-sw" aria-hidden="true"></span></label>' +
       '<ul><li>تذكرة باركود لكل ضيف (حتى ' + GATE_TICKETS[state.plan] + ')</li><li>الحارس يمسحها على الباب من أي جوال</li><li>يشتغل حتى بدون نت، وتشوف مين دخل</li></ul>';
     $('gateToggle').onchange = function () { pickGate(this.checked); };

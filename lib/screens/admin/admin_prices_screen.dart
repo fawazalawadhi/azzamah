@@ -50,10 +50,11 @@ class _AdminPricesScreenState extends State<AdminPricesScreen> {
                     style: TextStyle(fontSize: 13, color: AppColors.textSoft, height: 1.5),
                   ),
                   const SizedBox(height: 14),
-                  for (final plan in kPlanCatalog) ...[
+                  for (final plan in kPlanCatalog.where((p) => p.tier != 'professional')) ...[
                     _PlanPriceCard(key: ValueKey('price-${plan.tier}-${planPricesRevision.value}'), plan: plan, onSaved: _load),
                     const SizedBox(height: 12),
                   ],
+                  _GateAddonCard(key: ValueKey('gate-${planPricesRevision.value}'), onSaved: _load),
                 ],
               ),
             ),
@@ -173,18 +174,6 @@ class _PlanPriceCardState extends State<_PlanPriceCard> {
             ),
             const SizedBox(height: 4),
             Text('يطلع للعميل الحين: ${p.dualPriceText}', style: const TextStyle(fontSize: 12.5, color: AppColors.textSoft)),
-            if (p.tier == 'professional') ...[
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: AppColors.mulberryTint, borderRadius: BorderRadius.circular(12)),
-                child: Text(
-                  'هذا سعر الزفاف مع البوابة كامل. سعر إضافة البوابة = هذا ناقص سعر الزفاف، '
-                  'والحين $gateAddonText. نفس الإضافة تنضاف على البسيطة (مع 50 تذكرة).',
-                  style: const TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.mulberryDeep),
-                ),
-              ),
-            ],
             const SizedBox(height: 14),
             const Text('السعر الرسمي', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
@@ -212,6 +201,124 @@ class _PlanPriceCardState extends State<_PlanPriceCard> {
               child: _saving
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : Text('حفظ أسعار ${p.name}'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// سعر إضافة البوابة لكل باقة (phase26). الزفاف مع البوابة = الزفاف + إضافته،
+/// والسيرفر يحدّث صف professional لحاله.
+class _GateAddonCard extends StatefulWidget {
+  final Future<void> Function() onSaved;
+  const _GateAddonCard({super.key, required this.onSaved});
+
+  @override
+  State<_GateAddonCard> createState() => _GateAddonCardState();
+}
+
+class _GateAddonCardState extends State<_GateAddonCard> {
+  late final _c = {
+    for (final b in kOrderBases) ...{
+      '$b-yer': TextEditingController(text: '${gateAddonYerFor(b)}'),
+      '$b-sar': TextEditingController(text: '${gateAddonSarFor(b)}'),
+    },
+  };
+  bool _saving = false;
+  String? _status;
+  bool _ok = false;
+
+  @override
+  void dispose() {
+    for (final c in _c.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  int? _n(String k) => int.tryParse(_c[k]!.text.trim().replaceAll(',', ''));
+
+  Future<void> _save() async {
+    for (final b in kOrderBases) {
+      final y = _n('$b-yer'), s = _n('$b-sar');
+      if (y == null || y < 1 || s == null || s < 1) {
+        setState(() {
+          _status = 'اكتب سعر الإضافة بالعملتين للبسيطة والزفاف';
+          _ok = false;
+        });
+        return;
+      }
+    }
+    setState(() {
+      _saving = true;
+      _status = null;
+    });
+    try {
+      for (final b in kOrderBases) {
+        await supabase.rpc('admin_set_gate_addon', params: {'p_base': b, 'p_yer': _n('$b-yer'), 'p_saudi': _n('$b-sar')});
+      }
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _ok = true;
+        _status = 'انحفظ. سعر البوابة الجديد يطلع الحين في كل مكان.';
+      });
+      await widget.onSaved();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _ok = false;
+        _status = e.toString().contains('admin_set_gate_addon')
+            ? 'ما انحفظ: شغّل ملف phase26_gate_addon_by_plan.sql في Supabase أول.'
+            : 'ما انحفظ. ${ServerError.reason(e)}';
+      });
+    }
+  }
+
+  Widget _field(String k, String label) => Expanded(
+        child: TextField(
+          controller: _c[k],
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(labelText: label, isDense: true),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('إضافة بوابة الحارس والتذاكر', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(
+              'تنضاف على سعر الباقة وما يتأثر بعرض السعر. الحين: البسيطة + البوابة '
+              '${const OrderChoice('standard', gate: true).dualPriceText}، '
+              'والزفاف + البوابة ${const OrderChoice('plus', gate: true).dualPriceText}.',
+              style: const TextStyle(fontSize: 12.5, color: AppColors.textSoft, height: 1.5),
+            ),
+            for (final b in kOrderBases) ...[
+              const SizedBox(height: 14),
+              Text('مع ${orderLabel(b)} (${kGateTicketsByBase[b]} تذكرة)', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Row(children: [_field('$b-yer', 'ريال يمني قديم'), const SizedBox(width: 10), _field('$b-sar', 'ريال سعودي')]),
+            ],
+            const SizedBox(height: 12),
+            if (_status != null) ...[
+              Text(_status!, style: TextStyle(fontSize: 12.5, color: _ok ? AppColors.success : AppColors.danger)),
+              const SizedBox(height: 8),
+            ],
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('حفظ أسعار البوابة'),
             ),
           ],
         ),
