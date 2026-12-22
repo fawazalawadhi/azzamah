@@ -189,6 +189,76 @@ class TemplateProvider extends ChangeNotifier {
     return template;
   }
 
+  /// يحدّث قالب موجود بنفس معرّفه (بدل ما ينشئ قالب جديد): يكتب التصميم
+  /// الحالي فوق draft_json، ويجدد الصورة المصغّرة لو تغيّر الغلاف، وللقالب
+  /// العام يجدد صفحة المعاينة وباقته لو تغيّرت. الاسم والتصنيف يبقون مثل
+  /// ما هم. يرمي خطأ لو ما انحفظ (مثلاً القالب مو لك أو انحذف).
+  Future<TemplateModel> updateTemplateDraft({
+    required TemplateModel template,
+    required InvitationDraft draft,
+    String? requiredPlan,
+  }) async {
+    final snapshot = draft.copy()
+      ..category = template.category
+      ..baseTemplateId = template.draftSnapshot?.baseTemplateId
+      ..isPublished = false
+      ..slug = null;
+
+    final coverUrl = snapshot.coverImagePath ?? '';
+    final oldCover = template.draftSnapshot?.coverImagePath ?? '';
+    var thumbnailPath = template.thumbnailImagePath;
+    if (coverUrl.isNotEmpty && (coverUrl != oldCover || thumbnailPath.isEmpty)) {
+      try {
+        thumbnailPath = await StorageService.generateAndUploadThumbnail(coverUrl);
+      } catch (_) {
+        thumbnailPath = coverUrl;
+      }
+    }
+
+    final planChanged = template.isSystemTemplate &&
+        requiredPlan != null &&
+        requiredPlan != template.requiredPlan;
+
+    final rows = await supabase
+        .from('templates')
+        .update({
+          'draft_json': snapshot.toJson(),
+          if (thumbnailPath != template.thumbnailImagePath) 'thumbnail_image_path': thumbnailPath,
+          if (planChanged) 'required_plan': requiredPlan,
+        })
+        .eq('id', template.id)
+        .select('id');
+    // سياسة الأمان ترجع صفر صفوف بصمت لو القالب مو لك أو انحذف: نبلّغ
+    // بدل ما نقول "تم التحديث" والقالب ما تغيّر.
+    if ((rows as List).isEmpty) {
+      throw Exception('ما قدرنا نحدّث القالب: يمكن انحذف أو ما عندك صلاحية عليه.');
+    }
+
+    final updated = template.copyWith(
+      draftSnapshot: snapshot,
+      thumbnailImagePath: thumbnailPath,
+      requiredPlan: planChanged ? requiredPlan : null,
+    );
+    final index = _templates.indexWhere((t) => t.id == template.id);
+    if (index != -1) {
+      _templates[index] = updated;
+    } else {
+      _templates.add(updated);
+    }
+    notifyListeners();
+
+    // القالب العام: صفحة المعاينة لازم تبين التعديل الجديد. فشلها ما يلغي
+    // التحديث نفسه (القالب انحفظ).
+    if (template.isSystemTemplate) {
+      try {
+        final html = await generateInvitationHtml(snapshot, limits: PlanLimits.professional());
+        final bytes = Uint8List.fromList(utf8.encode(html));
+        await StorageService.uploadHtmlBySlug(bytes, _previewSlugFor(template.id));
+      } catch (_) {}
+    }
+    return updated;
+  }
+
   Future<void> renameTemplate(String id, String newName) async {
     final index = _templates.indexWhere((t) => t.id == id);
     if (index == -1) return;

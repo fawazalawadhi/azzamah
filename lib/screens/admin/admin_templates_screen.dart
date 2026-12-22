@@ -237,7 +237,7 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
                                         final navigator = Navigator.of(context);
                                         try {
                                           final draft = await templatesProvider.fetchDraftFor(t.id);
-                                          design.loadFromTemplate(t.copyWith(draftSnapshot: draft));
+                                          design.loadTemplateForEditing(t.copyWith(draftSnapshot: draft));
                                           // يفتح بحدود باقة القالب نفسه، ويقدر يغيّرها من الشريط
                                           design.setAdminTemplatePlan(paidTierAtLeast(t.requiredPlan));
                                           navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));

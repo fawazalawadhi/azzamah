@@ -540,6 +540,7 @@ class _MyTemplatesTab extends StatelessWidget {
           thumbnailImagePath: t.thumbnailImagePath,
           categoryLabel: t.category.arabicLabel,
           onTap: () => _openInDesigner(context, t),
+          onEdit: () => _openTemplateForEditing(context, t),
           // لا يوجد زر معاينة هنا: صفحة المعاينة HTML تُولَّد فقط للقوالب
           // العامة (isSystemTemplate) وقت الحفظ - القوالب الخاصة بلا رابط.
           onDelete: () async {
@@ -637,6 +638,32 @@ Future<void> _openInDesigner(BuildContext context, TemplateModel template) async
   }
 }
 
+/// يفتح قالب خاص للتعديل هو نفسه: زر النشر يصير "تحديث القالب" والحفظ
+/// يكتب فوقه بدل ما ينشئ دعوة أو قالب جديد.
+Future<void> _openTemplateForEditing(BuildContext context, TemplateModel template) async {
+  final templates = context.read<TemplateProvider>();
+  final design = context.read<DesignProvider>();
+  final navigator = Navigator.of(context);
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(child: CircularProgressIndicator(color: AppColors.gold)),
+  );
+  try {
+    final draft = await templates.fetchDraftFor(template.id);
+    navigator.pop();
+    design.loadTemplateForEditing(template.copyWith(draftSnapshot: draft));
+    navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
+  } catch (_) {
+    navigator.pop();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر فتح القالب، تأكد من الاتصال وحاول مرة أخرى.')),
+      );
+    }
+  }
+}
+
 /// يفتح رابط معاينة القالب الثابت والحقيقي (نفس الرابط المستخدم بالموقع
 /// التسويقي أيضاً) - `https://invite.azzamah.com/preview-<template.id>`.
 /// هذا الرابط يُولَّد ويُرفَع تلقائياً مرة واحدة وقت حفظ القالب كـ"قالب
@@ -679,6 +706,8 @@ class _TemplateCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onPreview;
   final VoidCallback? onDelete;
+  /// يفتح القالب نفسه للتعديل (قوالبي الخاصة)، والحفظ يحدّثه بزر "تحديث القالب".
+  final VoidCallback? onEdit;
   const _TemplateCard({
     required this.name,
     required this.categoryLabel,
@@ -686,6 +715,7 @@ class _TemplateCard extends StatelessWidget {
     this.thumbnailImagePath,
     this.onPreview,
     this.onDelete,
+    this.onEdit,
   });
 
   @override
@@ -729,6 +759,12 @@ class _TemplateCard extends StatelessWidget {
                         top: 8,
                         left: 8,
                         child: _RoundIconButton(icon: Icons.delete_outline, tooltip: 'حذف', onPressed: onDelete!, danger: true),
+                      ),
+                    if (onEdit != null)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: _RoundIconButton(icon: Icons.edit_outlined, tooltip: 'تعديل القالب', onPressed: onEdit!),
                       ),
                   ],
                 ),
