@@ -176,7 +176,7 @@ async function until(fn, ms = 8000) {
   check('gate on: total wedding + gate 13,000 / 100', $('planTotal').textContent.includes('الزفاف + البوابة') && $('planTotal').textContent.includes('13,000') && $('planTotal').textContent.includes('100'));
   check('gate tickets 300 on wedding', $('gateAddon').textContent.includes('300'));
   click(w.document.querySelector('.plan[data-tier="standard"]'));
-  check('simple + gate: 50 tickets, 3,500 + 3,000 / 25 + 25', $('gateAddon').textContent.includes('حتى 50') && $('gateAddon').textContent.includes('+3,000') && $('planTotal').textContent.includes('البسيطة + البوابة') && $('planTotal').textContent.includes('6,500') && $('planTotal').textContent.includes('50'));
+  check('simple + gate: 50 tickets, 3,500 + 2,500 / 25 + 20', $('gateAddon').textContent.includes('حتى 50') && $('gateAddon').textContent.includes('+2,500') && $('planTotal').textContent.includes('البسيطة + البوابة') && $('planTotal').textContent.includes('6,000') && $('planTotal').textContent.includes('45'));
   click(w.document.querySelector('.plan[data-tier="plus"]'));
   click($('planNext'));
   await until(() => onScreen() === 'details');

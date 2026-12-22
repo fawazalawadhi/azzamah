@@ -151,8 +151,8 @@ const _kPlanBase = <PlanInfo>[
     offerActive: true,
     offerPrice: 3500,
     offerPriceSaudi: 25,
-    gateAddon: 3000,
-    gateAddonSaudi: 25,
+    gateAddon: 2500,
+    gateAddonSaudi: 20,
     tagline: 'دعوة أنيقة لمناسبة صغيرة',
     features: [
       PlanFeature('حتى 50 رد تأكيد حضور'),

@@ -59,7 +59,7 @@
   var TIER_RANK = { free: 0, standard: 1, plus: 2, professional: 3 };
   var PLANS = [
     // price/priceSar = السعر الرسمي. offer = عرض السعر (يتحدّث من plan_limits).
-    { tier: 'standard', name: 'البسيطة', price: 5000, priceSar: 40, offer: { active: true, price: 3500, priceSar: 25 }, gate: { price: 3000, priceSar: 25 }, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
+    { tier: 'standard', name: 'البسيطة', price: 5000, priceSar: 40, offer: { active: true, price: 3500, priceSar: 25 }, gate: { price: 2500, priceSar: 20 }, tagline: 'دعوة أنيقة لمناسبة صغيرة', features: [
       ['حتى 50 رد تأكيد حضور'], ['كل القوالب، بشكل البسيطة'], ['موسيقى وعدّ تنازلي ورابط الخريطة'],
       ['دفتر التهاني والهدايا ورابط الردود لك'], ['قائمة ضيوف حتى 50 وتصديرها'],
       ['فيديو الدعوة وعرض الصور', false], ['تذاكر الباركود والحارس', false]] },
@@ -146,7 +146,7 @@
   function wantsGate() { return state.gate === 'yes'; }
   function orderTier() { return state.plan === 'plus' && wantsGate() ? 'professional' : (state.plan || 'plus'); }
   function orderName(base, gate) { return (base === 'plus' ? 'الزفاف' : 'البسيطة') + (gate ? ' + البوابة' : ''); }
-  // سعر إضافة البوابة يختلف حسب الباقة (البسيطة 3,000 / 25، الزفاف 5,000 / 40)
+  // سعر إضافة البوابة يختلف حسب الباقة (البسيطة 2,500 / 20، الزفاف 5,000 / 40)
   function addonYer(base) { var g = plan(baseOf(base)).gate; return g ? g.price : 0; }
   function addonSar(base) { var g = plan(baseOf(base)).gate; return g ? g.priceSar : 0; }
   function addonText(base) { return '+' + fmt(addonYer(base)) + ' ' + YER + ' · ' + fmt(addonSar(base)) + ' ' + SAR; }

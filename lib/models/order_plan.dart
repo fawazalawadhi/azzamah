@@ -96,11 +96,11 @@ String orderLabel(String base, {bool gate = false}) {
 String orderLabelForTier(String? tier, {bool gate = false}) =>
     OrderChoice.fromTier(tier, requestedGate: gate).label;
 
-/// سعر إضافة البوابة على [base] (البسيطة 3,000 / 25، الزفاف 5,000 / 40).
+/// سعر إضافة البوابة على [base] (البسيطة 2,500 / 20، الزفاف 5,000 / 40).
 int gateAddonYerFor(String base) => planInfo(base == 'plus' ? 'plus' : 'standard').gateAddon ?? 0;
 int gateAddonSarFor(String base) => planInfo(base == 'plus' ? 'plus' : 'standard').gateAddonSaudi ?? 0;
 
-/// "+3,000 ريال يمني قديم · 25 ريال سعودي"
+/// "+2,500 ريال يمني قديم · 20 ريال سعودي"
 String gateAddonTextFor(String base) => '+${formatDualPrice(gateAddonYerFor(base), gateAddonSarFor(base))}';
 
 /// الفرق اللي يدفعه العميل لما يرقّي من [from] إلى [to] (حسب أسعار اليوم).

@@ -8,7 +8,7 @@
 --   1) عمودين جديدين في plan_limits على صف الباقة الأساسية:
 --        gate_addon_yer   : سعر إضافة البوابة بالريال اليمني القديم
 --        gate_addon_saudi : سعر إضافة البوابة بالريال السعودي
---      البسيطة (standard): +3,000 يمني · +25 سعودي (مع 50 تذكرة)
+--      البسيطة (standard): +2,500 يمني · +20 سعودي (مع 50 تذكرة)
 --      الزفاف  (plus)    : +5,000 يمني · +40 سعودي (مع 300 تذكرة)
 --      الموقع والتطبيق يقرونها من plan_limits مثل باقي الأسعار.
 --   2) صف professional (الزفاف + البوابة) يبقى مطابق تلقائياً:
@@ -43,8 +43,8 @@ alter table public.plan_limits add column if not exists gate_addon_saudi int;
 comment on column public.plan_limits.gate_addon_yer is 'سعر إضافة البوابة على هذي الباقة (ريال يمني قديم)';
 comment on column public.plan_limits.gate_addon_saudi is 'سعر إضافة البوابة على هذي الباقة (ريال سعودي)';
 
-update public.plan_limits set gate_addon_yer = 3000, gate_addon_saudi = 25
- where tier = 'standard' and (gate_addon_yer is distinct from 3000 or gate_addon_saudi is distinct from 25);
+update public.plan_limits set gate_addon_yer = 2500, gate_addon_saudi = 20
+ where tier = 'standard' and (gate_addon_yer is distinct from 2500 or gate_addon_saudi is distinct from 20);
 update public.plan_limits set gate_addon_yer = 5000, gate_addon_saudi = 40
  where tier = 'plus' and (gate_addon_yer is distinct from 5000 or gate_addon_saudi is distinct from 40);
 
@@ -119,7 +119,7 @@ grant execute on function public.admin_set_gate_addon(text, int, int) to authent
 commit;
 
 -- ---------------------------------------------------------------------
--- للتأكد بعد التشغيل (لازم: standard 3000/25، plus 5000/40، professional 13000/100):
+-- للتأكد بعد التشغيل (لازم: standard 2500/20، plus 5000/40، professional 13000/100):
 -- select tier, price_sar, price_saudi, gate_addon_yer, gate_addon_saudi
 --   from public.plan_limits order by price_sar;
 -- ---------------------------------------------------------------------
