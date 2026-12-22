@@ -170,7 +170,7 @@ async function until(fn, ms = 8000) {
   check('price names old Yemeni riyal', w.document.querySelector('.plan[data-tier="plus"] .price span').textContent === 'ريال يمني قديم للدعوة');
   check('price shows Saudi riyal', w.document.querySelector('.plan[data-tier="plus"] .price-sar').textContent === 'أو 60 ريال سعودي');
   check('3 key features + all features link', w.document.querySelectorAll('.plan[data-tier="plus"] > ul li').length === 3 && !!w.document.querySelector('.plan[data-tier="plus"] details.all-feats'));
-  check('gate add-on off, priced as the difference', !$('gateToggle').checked && $('gateAddon').textContent.includes('+5,000') && $('gateAddon').textContent.includes('50 ريال سعودي'));
+  check('gate add-on off, priced as the difference', !$('gateToggle').checked && $('gateAddon').textContent.includes('+5,000') && $('gateAddon').textContent.includes('40 ريال سعودي'));
   check('total is wedding', $('planTotal').textContent.includes('الزفاف') && $('planTotal').textContent.includes('8,000'));
   $('gateToggle').checked = true; $('gateToggle').dispatchEvent(new w.Event('change', { bubbles: true }));
   check('gate on: total wedding + gate 13,000 / 110', $('planTotal').textContent.includes('الزفاف + البوابة') && $('planTotal').textContent.includes('13,000') && $('planTotal').textContent.includes('110'));

@@ -107,7 +107,7 @@ int get gateAddonSar {
   return v < 0 ? 0 : v;
 }
 
-/// "+5,000 ريال يمني قديم · 50 ريال سعودي"
+/// "+5,000 ريال يمني قديم · 40 ريال سعودي"
 String get gateAddonText => '+${formatDualPrice(gateAddonYer, gateAddonSar)}';
 
 /// الفرق اللي يدفعه العميل لما يرقّي من [from] إلى [to] (حسب أسعار اليوم).

@@ -132,13 +132,16 @@
   }
 
   *{box-sizing:border-box; margin:0; padding:0;}
-  html{scroll-behavior:smooth;}
+  /* clip (مو hidden) على html و body: أي عنصر أعرض من الشاشة ما يوسّع الصفحة
+     على كروم الجوال (كان يصغّر الصفحة ويطلع فراغ يسار والهيدر مقصوص) */
+  html{scroll-behavior:smooth; overflow-x:clip;}
   body{
     font-family:var(--font-body);
     background:var(--cream);
     color:var(--ink);
     line-height:1.7;
     overflow-x:hidden;
+    overflow-x:clip;
   }
   img{max-width:100%; display:block;}
   a{color:inherit; text-decoration:none;}
@@ -678,7 +681,7 @@
     .pricing-grid::-webkit-scrollbar{ display:none; }
     .price-card{ scroll-snap-align:center; }
     .price-card.featured, .price-card.featured:hover, .price-card:hover{ transform:none; }
-    .price-extras{ grid-template-columns:1fr; }
+    .price-extras{ grid-template-columns:minmax(0,1fr); }
     .gate-addon-band{ grid-template-columns:1fr; text-align:center; justify-items:center; padding:24px 20px; margin-top:10px; }
   }
   @media (prefers-reduced-motion: reduce){ .price-card{ transition:none; } }
@@ -807,6 +810,10 @@
     .guard-visual{ padding:26px 18px; }
     .price-extras{ margin-top:30px; }
     .extras-card, .big-event{ padding:22px 20px; }
+    /* السعر الطويل كان ما ينكسر (nowrap) ويوسّع الصفحة كلها على الجوال */
+    .extras-card, .big-event{ min-width:0; }
+    .extra-pill{ flex-wrap:wrap; border-radius:18px; }
+    .extra-pill b{ white-space:normal; }
     .final-cta{ padding:72px 0 96px; }
     .final-cta .btn{ width:100%; max-width:340px; }
     .footer-grid{ gap:28px 20px; padding:48px 0 32px; }
@@ -1128,7 +1135,7 @@
       <div class="ga-price">
         <b><span data-addon="yer" dir="ltr">+5,000</span></b>
         <span>ريال يمني قديم</span>
-        <small>أو <span data-addon="sar" dir="ltr">+50</span> ريال سعودي</small>
+        <small>أو <span data-addon="sar" dir="ltr">+40</span> ريال سعودي</small>
         <a href="/q/?plan=professional" class="btn btn-primary">الزفاف مع البوابة</a>
       </div>
     </div>
