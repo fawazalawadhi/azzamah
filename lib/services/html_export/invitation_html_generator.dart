@@ -123,6 +123,8 @@ Future<String> generateInvitationHtml(
   // أشكال الأقسام المختارة (بعد حدود الباقة) - invitation_section_styles.dart.
   final st = _Sty.of(draft, limits);
   final floatingButtons = _buildFloatingButtons(draft, limits, st);
+  // بطاقة الطباعة: نفس شرط زر PDF (hasPdf).
+  final hasPrintCard = draft.showPdfButton && limits.allowPdf;
   // غطاء الفتح: بالمعاينة وقت الكتابة (instant) ما نعرضه عشان ما يغطي
   // اللي يعدّله صاحب الدعوة مع كل حرف.
   final showGate = draft.openingGate && !(preview && previewInstant);
@@ -999,10 +1001,10 @@ ${_gateCss(draft)}
     @media print {
       .az-gate { display: none !important; }
       html.gate-on, html.gate-on body { overflow: visible !important; }
-      /* الشارة الإجبارية (azzamah-footer) عمداً غير مذكورة هنا بأي قاعدة
-         إخفاء - يجب أن تبقى ظاهرة بالمطبوع/PDF بالضبط متل الشاشة (نفس
-         سبب الثغرة المُصلَحة سابقاً بالمرحلة 6: أي طباعة متصفح مباشرة
-         يجب ما تسمح بتحايل على علامة الباقة المجانية). */
+      /* لما زر PDF مفعّل، الطباعة تطلع بطاقة الطباعة (#print-card) بس،
+         وشارة «صنع بواسطة عزّامة» موجودة داخل البطاقة نفسها (إلا مع
+         hideWatermark)، فما فيه تحايل على العلامة بالطباعة. بدون البطاقة
+         الشارة (azzamah-footer) غير مذكورة بأي قاعدة إخفاء هنا. */
       .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer,
       .cover-tap-area, .rsvp-submit { animation: none !important; }
       .fab-container, .gifts-overlay, .tap-hint, .scroll-hint, .falling-layer, #pdf-help, .pc-hint { display: none !important; }
@@ -1020,6 +1022,19 @@ ${_gateCss(draft)}
       .rsvp-form { display: none !important; }
       body, html { background: #fff !important; }
     }
+${hasPrintCard ? _printCardCss() : ''}
+${hasPrintCard ? '''
+    /* -------- بطاقة الطباعة: الطباعة تطلع بطاقة وحدة بصفحة A4 وحدة بدل
+       الصفحة الطويلة. شارة «صنع بواسطة عزّامة» موجودة داخل البطاقة نفسها
+       (إلا لو الأدمن شالها: hideWatermark)، فما فيه تحايل على العلامة
+       بالطباعة. -------- */
+    @media print {
+      @page { size: A4; margin: 0; }
+      html, body { margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
+      body > *:not(#print-card) { display: none !important; }
+      #print-card { display: block; position: fixed; inset: 0; overflow: hidden;
+        print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }''' : ''}
   </style>
   ${preview ? _previewHeadExtras(instant: previewInstant) : ''}
 </head>
@@ -1030,6 +1045,7 @@ ${_gateCss(draft)}
     ${_buildCover(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay)}
     ${_buildSections(draft, limits, st, tail: _pageEnd(limits))}
   </div>
+  ${hasPrintCard ? _buildPrintCard(draft, limits, st) : ''}
   ${hasFalling ? '<div class="falling-layer" id="falling-layer"></div>' : ''}
   $floatingButtons
   ${_buildGiftsModal(draft, limits)}
@@ -3334,3 +3350,141 @@ String _previewBridgeScript(double scrollY) {
     })();
   </script>""";
 }
+
+/// -------- بطاقة الطباعة (زر PDF): بطاقة وحدة بصفحة A4 وحدة بخلفية القالب،
+/// بدل طباعة الصفحة الطويلة كلها. مخفية على الشاشة تماماً، وتظهر بس داخل
+/// @media print. ما فيها عداد ولا حضور ولا خريطة ولا هدايا ولا QR. --------
+String _buildPrintCard(InvitationDraft draft, PlanLimits limits, _Sty st) {
+  final names = _cssFontStack(draft.namesFontFamily);
+  final body = _cssFontStack(draft.bodyFontFamily);
+  final titles = _cssFontStack(draft.titlesFontFamily);
+  // البطاقة بيضاء: لو لون نص الدعوة فاتح (قالب داكن) نستخدم حبر غامق.
+  final ink = _contrast(draft.textColorValue, 0xFFFFFFFF) >= 3 ? 'var(--text)' : _toHex(_kInkDark);
+  final parts = <String>[];
+
+  final hasTitleDesign =
+      (draft.titleDesignFontFamily ?? '').isNotEmpty && (draft.titleDesignChar ?? '').isNotEmpty;
+  if (hasTitleDesign) {
+    parts.add('<div class="prc-title-d" style="font-family: \'${_esc(draft.titleDesignFontFamily!)}\';">'
+        '${_esc(draft.titleDesignChar!)}</div>');
+  } else if (draft.titleText.trim().isNotEmpty) {
+    parts.add('<div class="prc-title" style="font-family: $titles;">${_esc(draft.titleText)}</div>');
+  }
+  if (draft.welcomeNoteText.trim().isNotEmpty) {
+    parts.add('<div class="prc-welcome" style="font-family: $body;">${_esc(draft.welcomeNoteText.trim())}</div>');
+  }
+  if (draft.hostIntroText.trim().isNotEmpty) {
+    parts.add('<div class="prc-intro">${_esc(draft.hostIntroText)}</div>');
+  }
+  final f1 = draft.hostFamilyLine1.trim(), f2 = draft.hostFamilyLine2.trim();
+  if (f1.isNotEmpty || f2.isNotEmpty) {
+    final lines = <String>[
+      if (f1.isNotEmpty) '<div>${_esc(f1)}</div>',
+      if (f1.isNotEmpty && f2.isNotEmpty) '<div>&amp;</div>',
+      if (f2.isNotEmpty) '<div>${_esc(f2)}</div>',
+    ];
+    parts.add('<div class="prc-family" style="font-family: $names;">${lines.join()}</div>');
+  }
+  if (draft.attendanceNoteText.trim().isNotEmpty) {
+    parts.add('<div class="prc-attend">${_esc(draft.attendanceNoteText)}</div>');
+  }
+  if (draft.closingNamesText.trim().isNotEmpty) {
+    parts.add('<div class="prc-closing" style="font-family: $names;">${_esc(draft.closingNamesText)}</div>');
+    if (draft.extraNoteText.trim().isNotEmpty) {
+      parts.add('<div class="prc-extra">${_esc(draft.extraNoteText)}</div>');
+    }
+  }
+  final venueNote = (draft.venueSectionNoteText ?? '').trim();
+  if (venueNote.isNotEmpty) parts.add('<div class="prc-vnote">${_esc(venueNote)}</div>');
+
+  // صف المعلومات: اليوم والتاريخ، الساعة، القاعة.
+  final cells = <String>[];
+  String cell(String icon, String label, String value) =>
+      '<td><div class="prc-ic">$icon</div><div class="prc-lbl">${_esc(label)}</div><div class="prc-val">$value</div></td>';
+  final date = draft.eventDate;
+  if (date != null) {
+    cells.add(cell(_iconCalendar, 'اليوم والتاريخ',
+        '${_esc(DateFormat('EEEE', 'ar').format(date))}<br>${_esc(DateFormat('d MMMM yyyy', 'ar').format(date))}'));
+    cells.add(cell(_iconClock, 'الساعة', _esc(DateFormat('h:mm a', 'ar').format(date))));
+  }
+  final venue = (draft.locationText ?? '').trim();
+  if (venue.isNotEmpty) cells.add(cell(_iconLocation, 'القاعة', _esc(venue)));
+  if (cells.isNotEmpty) {
+    parts.add('<table class="prc-info"><tr>${cells.join('<td class="prc-gap"></td>')}</tr></table>');
+  }
+
+  // البرنامج والتعليمات بنفس حدود الباقة حق _sectionDInner.
+  var items = draft.programItems.where((e) => e.time.trim().isNotEmpty || e.label.trim().isNotEmpty).toList();
+  var rules = draft.rulesList.where((r) => r.trim().isNotEmpty).toList();
+  final maxItems = limits.maxProgramItems;
+  if (maxItems != null && items.length > maxItems) items = items.take(maxItems).toList();
+  final maxRules = limits.maxRulesLines;
+  if (maxRules != null && rules.length > maxRules) rules = rules.take(maxRules).toList();
+  final cols = <String>[];
+  if (items.isNotEmpty) {
+    final rows = items.map((e) => '<div class="prc-prog-row">'
+        '<span class="prc-prog-l">${_esc(e.label)}</span>'
+        '${e.time.trim().isEmpty ? '' : '<span class="prc-prog-t">${_esc(e.time)}</span>'}</div>').join();
+    cols.add('<td class="prc-col"><div class="prc-h">برنامج الحفل</div><div class="prc-program">$rows</div></td>');
+  }
+  if (rules.isNotEmpty) {
+    final rows = rules.map((r) {
+      final ic = _ruleIcon(r);
+      return '<div class="prc-rule"><span class="prc-rule-ic">${ic.no ? _noIcon(ic.svg) : ic.svg}</span>'
+          '<span>${_esc(r)}</span></div>';
+    }).join();
+    cols.add('<td class="prc-col"><div class="prc-h">التعليمات</div><div class="prc-rules">$rows</div></td>');
+  }
+  if (cols.isNotEmpty) {
+    parts.add('<table class="prc-cols${cols.length == 1 ? ' prc-one' : ''}"><tr>${cols.join()}</tr></table>');
+  }
+
+  if (!limits.hideWatermark) parts.add('<div class="prc-mark">صنع بواسطة عزّامة</div>');
+
+  var bg = (draft.sectionBackgroundImage['sectionA'] ?? '').trim();
+  if (bg.isEmpty) bg = (draft.backgroundImagePath ?? '').trim();
+  final bgImg = bg.isEmpty ? '' : '<img class="prc-bg" src="${_esc(bg)}" alt="">';
+
+  return '''
+  <div id="print-card" aria-hidden="true" style="--prc-ink: $ink; font-family: $body;">
+    $bgImg
+    <div class="prc-card">${parts.join()}</div>
+  </div>''';
+}
+
+/// CSS بطاقة الطباعة: مخفية على الشاشة، وتظهر لوحدها بالطباعة.
+String _printCardCss() => '''
+    #print-card { display: none; }
+    #print-card { background: var(--bg); color: var(--prc-ink); direction: rtl; }
+    #print-card .prc-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+    #print-card .prc-card { position: absolute; left: 22mm; right: 22mm; top: 38mm; background: rgba(255,255,255,.94);
+      border-radius: 9mm; padding: 9mm 12mm 7mm; text-align: center; direction: rtl; box-sizing: border-box; }
+    #print-card .prc-card > * { margin: 0; }
+    #print-card .prc-title-d { font-size: 86pt; line-height: 1.05; color: var(--accent); }
+    #print-card .prc-title { font-size: 30pt; font-weight: 700; line-height: 1.3; color: var(--accent); }
+    #print-card .prc-welcome { font-size: 19.5pt; font-weight: 700; line-height: 1.6; white-space: pre-line; margin-top: 2mm; }
+    #print-card .prc-intro { font-size: 13.5pt; line-height: 1.6; margin-top: 2mm; }
+    #print-card .prc-family { font-size: 33pt; line-height: 1.7; color: var(--accent); }
+    #print-card .prc-attend { font-size: 14pt; line-height: 1.6; }
+    #print-card .prc-closing { font-size: 52pt; line-height: 1.6; color: var(--accent); }
+    #print-card .prc-extra { font-size: 12pt; line-height: 1.5; }
+    #print-card .prc-vnote { font-size: 13.5pt; line-height: 1.6; color: #77707a; margin-top: 2mm; }
+    #print-card table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
+    #print-card .prc-info { margin-top: 4mm; }
+    #print-card .prc-info td { border: .3mm solid var(--accent); border-radius: 4mm; padding: 2.5mm 1.5mm; vertical-align: top; }
+    #print-card .prc-info td.prc-gap { border: 0; width: 3mm; padding: 0; }
+    #print-card .prc-ic { width: 6mm; height: 6mm; margin: 0 auto 1mm; color: var(--accent); }
+    #print-card .prc-ic svg, #print-card .prc-rule-ic svg { width: 100%; height: 100%; display: block; }
+    #print-card .prc-lbl { font-size: 8.5pt; color: #77707a; }
+    #print-card .prc-val { font-size: 12.5pt; font-weight: 700; line-height: 1.45; }
+    #print-card .prc-cols { margin-top: 5mm; }
+    #print-card .prc-col { vertical-align: top; padding: 0 4mm; }
+    #print-card .prc-cols td.prc-col:first-child { border-left: .3mm solid var(--accent); }
+    #print-card .prc-cols.prc-one td.prc-col { border-left: 0; }
+    #print-card .prc-h { font-size: 12.5pt; font-weight: 700; color: var(--accent); margin-bottom: 2mm; }
+    #print-card .prc-prog-row { font-size: 11.5pt; line-height: 1.7; }
+    #print-card .prc-prog-t { color: var(--accent); font-weight: 700; margin-right: 2mm; }
+    #print-card .prc-rule { font-size: 11.5pt; line-height: 1.6; display: flex; align-items: center; justify-content: center; gap: 2mm; }
+    #print-card .prc-rule-ic { flex: none; width: 5mm; height: 5mm; color: var(--accent); }
+    #print-card .prc-mark { font-size: 7.5pt; color: #8a838d; margin-top: 5mm; }
+''';
