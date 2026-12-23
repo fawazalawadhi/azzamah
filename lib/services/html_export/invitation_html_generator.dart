@@ -868,6 +868,12 @@ ${_photoCoverCss(draft)}
     .fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     .fab svg { width: 23px; height: 23px; color: currentColor; }
     .fab-container { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+    /* الجوال: الأزرار أصغر شوي عشان ما تغطي المحتوى */
+    @media (max-width: 480px) {
+      .fab-container:not(.fab-bar):not(.fab-single) { left: 12px; gap: 10px; }
+      .fab { width: 46px; height: 46px; }
+      .fab svg { width: 21px; height: 21px; }
+    }
 
     /* -------- نافذة الهدايا -------- */
     .gifts-overlay {
@@ -1081,7 +1087,10 @@ String _photoCover(InvitationDraft d) {
   };
   final lines = d.photoCoverLines.where((l) => (l['text'] ?? '').trim().isNotEmpty).take(3).toList();
   final buf = StringBuffer('<div class="pcv" aria-hidden="false"><div class="pcv-in">');
-  if (names.isNotEmpty) buf.write('<h1 class="pcv-names">${_esc(names)}</h1>');
+  // لو الأسماء نفسها طالعة كنص متحرك فوق الفيديو، ما نكررها تحت.
+  final namesInOverlay = d.overlayElements
+      .any((e) => e.type == OverlayElementType.text && e.text.trim() == names);
+  if (names.isNotEmpty && !namesInOverlay) buf.write('<h1 class="pcv-names">${_esc(names)}</h1>');
   if (date.isNotEmpty) buf.write('<div class="pcv-date">${_esc(date)}</div>');
   if (lines.isNotEmpty) {
     buf.write('<div class="pcv-lines">');
@@ -1119,6 +1128,8 @@ String _photoCoverCss(InvitationDraft d) {
     .pcv-line svg { flex: none; width: 19px; height: 19px; opacity: .9; }
     @keyframes pcvUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
     html.gate-on .pcv-names, html.gate-on .pcv-date, html.gate-on .pcv-line { animation-play-state: paused; }
+    /* أزرار العمود على اليسار: الأسطر الزجاجية تبعد عنها على الجوال بدل ما تنغطى */
+    @media (max-width: 480px) { body.has-fab-col .pcv-lines { padding-inline: 42px; } }
     @media (prefers-reduced-motion: reduce) { .pcv-names, .pcv-date, .pcv-line { animation: none; } }
 ''';
 }
