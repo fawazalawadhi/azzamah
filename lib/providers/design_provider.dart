@@ -38,6 +38,13 @@ class DesignProvider extends ChangeNotifier {
   String? editingInvitationId;
   bool get isEditing => editingInvitationId != null;
 
+  /// القالب اللي فاتحه الحين للتعديل (من "فتح للتعديل" بشاشة القوالب، أو
+  /// زر التعديل على قوالبي الخاصة). وقتها زر النشر يصير "تحديث القالب"
+  /// والحفظ يكتب فوق نفس القالب بدل ما ينشئ قالب أو دعوة جديدة.
+  /// null = تصميم دعوة عادي.
+  TemplateModel? editingTemplate;
+  bool get isEditingTemplate => editingTemplate != null;
+
   // ============================================================
   // نظام الباقات (باقة لكل دعوة) - انظر خطة تنفيذ نظام الباقات
   // ============================================================
@@ -275,6 +282,7 @@ class DesignProvider extends ChangeNotifier {
     this.planTier = planTier ?? 'free';
     referenceCode = null; // وضع عرض للزوار - لا علاقة له بترقية أي أحد
     adminTemplatePlan = null;
+    editingTemplate = null;
     _invitationOverrides = null;
     loadPlanLimits();
     notifyListeners();
@@ -297,6 +305,7 @@ class DesignProvider extends ChangeNotifier {
     // دعوة جديدة من قالب: لازم ننسى أي دعوة كنا نعدّلها قبل، وإلا النشر
     // يكتب فوق تلك الدعوة القديمة بدل ما ينشئ دعوة جديدة.
     editingInvitationId = null;
+    editingTemplate = null;
     adminTemplatePlan = null;
     viewingInvitationId = null;
     // دعوة جديدة: الباقة اللي اختارها العميل (الشريك ياخذ باقته المتفق عليها)
@@ -312,12 +321,35 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// يفتح قالب موجود عشان يتعدّل هو نفسه (مو دعوة جديدة منه). التصميم
+  /// يبقى مثل ما هو بالقالب بالضبط (ما نفرض غطاء الفتح أو الكاميرا)،
+  /// والحفظ يصير عبر TemplateProvider.updateTemplateDraft بنفس المعرّف.
+  /// **لازم يكون [template] معبّى باللقطة الكاملة** (draftSnapshot != null).
+  void loadTemplateForEditing(TemplateModel template) {
+    loadFromTemplate(template);
+    _draft = template.draftSnapshot!.copy()
+      ..baseTemplateId = template.id
+      ..isPublished = false
+      ..slug = null;
+    editingTemplate = template.copyWith();
+    notifyListeners();
+  }
+
+  /// بعد ما ينحفظ القالب: نحدّث نسختنا (الاسم/الباقة) عشان الشريط يبين
+  /// القيم الجديدة، ونكمّل بنفس وضع التعديل.
+  void markTemplateUpdated(TemplateModel updated) {
+    if (editingTemplate?.id != updated.id) return;
+    editingTemplate = updated;
+    notifyListeners();
+  }
+
   void loadInvitationForEditing({
     required String invitationId,
     required InvitationDraft draft,
   }) {
     _draft = draft;
     editingInvitationId = invitationId;
+    editingTemplate = null;
     viewingInvitationId = null;
     notifyListeners();
   }
@@ -330,6 +362,7 @@ class DesignProvider extends ChangeNotifier {
     );
 
     editingInvitationId = null;
+    editingTemplate = null;
     viewingInvitationId = null;
     adminTemplatePlan = null;
     requestedPlanTier = 'plus';
@@ -993,6 +1026,7 @@ class DesignProvider extends ChangeNotifier {
     adminTemplatePlan = null;
 
     editingInvitationId = invitation['id'];
+    editingTemplate = null;
 
     _draft.slug = invitation['slug'];
     _draft.isPublished = true;

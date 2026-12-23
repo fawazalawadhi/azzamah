@@ -20,7 +20,7 @@ import '../models/overlay_element.dart';
 import '../models/plan_limits.dart';
 import '../models/program_item.dart';
 import '../models/section_styles.dart';
-import '../models/template_model.dart' show kPaidPlanTiers, planTierLabel;
+import '../models/template_model.dart' show TemplateModel, kPaidPlanTiers, planTierLabel;
 import '../models/theme_preset.dart';
 import '../providers/auth_provider.dart';
 import '../services/pending_upload_cache.dart';
@@ -503,6 +503,65 @@ class _DesignScreenState extends State<DesignScreen> {
     }
   }
 
+  /// تعديل قالب موجود: يحفظ التصميم فوق نفس القالب (نفس الاسم والمعرّف)
+  /// ويقول "تم تحديث القالب"، بدل ما ينشئ دعوة أو قالب ثاني.
+  Future<void> _updateTemplate(BuildContext context) async {
+    final design = context.read<DesignProvider>();
+    final templates = context.read<TemplateProvider>();
+    final template = design.editingTemplate;
+    if (template == null) return;
+    final userId = await _requireLogin(context);
+    if (userId == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('جاري تحديث القالب...'), duration: Duration(seconds: 60)));
+    try {
+      await design.resolvePendingUploads();
+      final updated = await templates.updateTemplateDraft(
+        template: template,
+        draft: design.exportSnapshot(),
+        // القالب العام: لو الأدمن غيّر باقة القالب من الشريط، تنحفظ معه.
+        requiredPlan: design.isAdmin ? design.adminTemplatePlan : null,
+      );
+      design.markTemplateUpdated(updated);
+      messenger.hideCurrentSnackBar();
+      if (!context.mounted) return;
+      final planNote = updated.requiredPlan != template.requiredPlan
+          ? '\nوباقته صارت ${planTierLabel(updated.requiredPlan)}.'
+          : '';
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 44),
+          title: const Text('تم تحديث القالب'),
+          content: Text(
+            'تعديلاتك انحفظت على قالب «${updated.name}» نفسه، وما انضاف قالب ولا دعوة جديدة.$planNote',
+            textAlign: TextAlign.center,
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('كمّل التعديل')),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).maybePop();
+              },
+              child: const Text('رجوع للقوالب'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      messenger.hideCurrentSnackBar();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(StorageService.userMessage(e) ?? 'تعذّر تحديث القالب. ${ServerError.reason(e)}'),
+            duration: const Duration(seconds: 8),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _publish(BuildContext context) async {
     final design = context.read<DesignProvider>();
     final error = design.validate();
@@ -701,6 +760,7 @@ class _DesignScreenState extends State<DesignScreen> {
       onPickDateTime: () => _pickEventDateTime(design),
       onSaveTemplate: () => _saveAsTemplate(context),
       onPublish: () => _publish(context),
+      onUpdateTemplate: () => _updateTemplate(context),
     );
 
     final showLoginNotice = !isLoggedIn && !design.draft.isPublished;
@@ -737,10 +797,10 @@ class _DesignScreenState extends State<DesignScreen> {
                       onPressed: () => Navigator.maybePop(context),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'تصميم الدعوة',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.mulberryDeep),
+                        design.isEditingTemplate ? 'تعديل القالب' : 'تصميم الدعوة',
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.mulberryDeep),
                       ),
                     ),
                   ],
@@ -1056,6 +1116,7 @@ class _ControlsPanel extends StatelessWidget {
   final VoidCallback onPickDateTime;
   final VoidCallback onSaveTemplate;
   final VoidCallback onPublish;
+  final VoidCallback onUpdateTemplate;
 
   const _ControlsPanel({
     required this.titleController,
@@ -1087,6 +1148,7 @@ class _ControlsPanel extends StatelessWidget {
     required this.onPickDateTime,
     required this.onSaveTemplate,
     required this.onPublish,
+    required this.onUpdateTemplate,
   });
 
   static const _tabLabels = ['المحتوى', 'المظهر', 'الوسائط', 'الضيوف', 'الأقسام', 'النشر'];
@@ -1803,6 +1865,8 @@ class _ControlsPanel extends StatelessWidget {
   /// تبويب "النشر": نشر الدعوة، حفظ كقالب، ولمن التصميم (للأدمن فقط).
   /// زر "عرض ردود الحضور" انشال من هنا: الردود ورابط العميل في "دعواتي".
   List<Widget> _publishTab(BuildContext context, InvitationDraft draft) {
+    final editingTemplate = context.watch<DesignProvider>().editingTemplate;
+    if (editingTemplate != null) return _updateTemplateTab(context, editingTemplate);
     return [
       const SizedBox(height: 4),
       ShimmerGoldButton(label: 'نشر الدعوة', icon: Icons.send_rounded, onPressed: onPublish, expand: true),
@@ -1838,6 +1902,29 @@ class _ControlsPanel extends StatelessWidget {
       ],
       const SizedBox(height: 16),
       const _InfoLine('الردود ورابط العميل تلقاها في «دعواتي» على بطاقة الدعوة.'),
+    ];
+  }
+
+  /// تبويب "النشر" وقت تعديل قالب موجود: زر "تحديث القالب" يحفظ فوق نفس
+  /// القالب، و"حفظ كقالب جديد" لو يبي نسخة ثانية. ما فيه نشر دعوة هنا.
+  List<Widget> _updateTemplateTab(BuildContext context, TemplateModel template) {
+    return [
+      const SizedBox(height: 4),
+      _InfoLine('تعدّل قالب «${template.name}». زر التحديث يحفظ تعديلاتك عليه هو نفسه.'),
+      const SizedBox(height: 12),
+      ShimmerGoldButton(label: 'تحديث القالب', icon: Icons.sync_rounded, onPressed: onUpdateTemplate, expand: true),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: onSaveTemplate,
+        icon: const Icon(Icons.bookmark_add_outlined),
+        label: const Text('حفظ كقالب جديد'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          shape: const StadiumBorder(),
+          side: const BorderSide(color: AppColors.mulberry, width: 1.5),
+          foregroundColor: AppColors.mulberry,
+        ),
+      ),
     ];
   }
 

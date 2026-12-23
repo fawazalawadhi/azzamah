@@ -112,6 +112,14 @@ class _AdminTemplatePlanBarState extends State<AdminTemplatePlanBar> {
               ),
             ],
           ),
+          if (design.editingTemplate != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                'تعدّل قالب «${design.editingTemplate!.name}» نفسه',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.mulberry),
+              ),
+            ),
           Text(planLimitsSummary(limits), style: const TextStyle(fontSize: 12, color: AppColors.textSoft)),
           if (locked.isNotEmpty)
             InkWell(
