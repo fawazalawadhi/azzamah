@@ -23,7 +23,7 @@ class SmartImage extends StatelessWidget {
   final double? width;
   final double? height;
   final BoxFit fit;
-  final AlignmentGeometry alignment;
+  final Alignment alignment;
   final ImageRepeat repeat;
 
   /// يُستدعى عند فشل تحميل الصورة (رابط ميت، ملف غير موجود...). لو لم يُمرَّر

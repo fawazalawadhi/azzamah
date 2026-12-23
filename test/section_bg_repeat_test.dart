@@ -12,6 +12,9 @@ InvitationDraft _draft(Map<String, dynamic> extra) => InvitationDraft.fromJson({
       'eventDate': '2027-12-20T20:00:00.000',
       'whatsappNumber': '967783092182',
       'locationText': 'قاعة الأفراح',
+      'primaryColorValue': 0xFF8E5BA8,
+      'secondaryColorValue': 0xFFE45AA8,
+      'backgroundColorValue': 0xFFF3F2F2,
       'sections': [
         {'type': 'sectionA', 'enabled': true, 'order': 0},
         {'type': 'sectionB', 'enabled': true, 'order': 1},
