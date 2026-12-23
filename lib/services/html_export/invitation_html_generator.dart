@@ -3424,9 +3424,13 @@ String _buildPrintCard(InvitationDraft draft, PlanLimits limits, _Sty st) {
     parts.add('<table class="prc-info"><tr>${cells.join('<td class="prc-gap"></td>')}</tr></table>');
   }
 
-  // البرنامج والتعليمات بنفس حدود الباقة حق _sectionDInner.
-  var items = draft.programItems.where((e) => e.time.trim().isNotEmpty || e.label.trim().isNotEmpty).toList();
-  var rules = draft.rulesList.where((r) => r.trim().isNotEmpty).toList();
+  // البرنامج والتعليمات بنفس حدود الباقة حق _sectionDInner، وبس لو قسمهم
+  // (D) ظاهر بالدعوة: صاحب الدعوة اللي مخفيهم ما يبيهم ينطبعون.
+  final showProgram = draft.enabledSectionsInOrder.any((s) => s.type == SectionType.sectionD);
+  var items = !showProgram
+      ? <ProgramItem>[]
+      : draft.programItems.where((e) => e.time.trim().isNotEmpty || e.label.trim().isNotEmpty).toList();
+  var rules = !showProgram ? <String>[] : draft.rulesList.where((r) => r.trim().isNotEmpty).toList();
   final maxItems = limits.maxProgramItems;
   if (maxItems != null && items.length > maxItems) items = items.take(maxItems).toList();
   final maxRules = limits.maxRulesLines;
