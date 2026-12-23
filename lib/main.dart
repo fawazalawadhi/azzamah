@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +19,13 @@ import 'widgets/password_recovery_listener.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // شجرة قارئ الشاشة على الويب: تشتغل بس لو الرابط فيه ?a11y=1 (لأدوات
+  // التصفح الآلي والاختبار). تشغيلها للكل بطّأ التمرير بجوال ضعيف (قياس
+  // 23 ديسمبر 2026: متوسط الإطار من 68 إلى 107 ملي ثانية). قارئ الشاشة
+  // نفسه يقدر يفعّلها بدونها من زر "Enable accessibility" المخفي بفلاتر.
+  if (kIsWeb && wantsWebSemantics(Uri.base)) {
+    SemanticsBinding.instance.ensureSemantics();
+  }
   // تهيئة الاتصال بقاعدة بيانات Supabase (المصادقة + الجداول) + تنسيق
   // التاريخ العربي، ملفوفتين بـtry/catch: بدونه، أي فشل هنا (شبكة، CORS،
   // مفتاح غير صالح على نطاق الاستضافة الفعلي...) يرمي استثناء من main()
@@ -269,4 +278,11 @@ class _StartupErrorApp extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// هل الرابط يطلب تشغيل شجرة قارئ الشاشة دايماً؟ (?a11y=1 أو ?a11y=true)
+bool wantsWebSemantics(Uri uri) {
+  final v = uri.queryParameters['a11y'];
+  return v == '1' || v == 'true';
 }
