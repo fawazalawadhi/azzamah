@@ -778,15 +778,66 @@
     });
   }
 
+  // عرض جوال حقيقي للمعاينة، والإطار يصغّرها على قده.
+  var PV_PHONE_W = 390;
+  function fitPreview() {
+    var box = $('previewBox');
+    if (!box || !box.clientWidth) return;
+    var k = Math.min(1, box.clientWidth / PV_PHONE_W);
+    box.style.setProperty('--pvk', String(k));
+    box.style.setProperty('--pvw', k < 1 ? PV_PHONE_W + 'px' : '100%');
+  }
+  window.addEventListener('resize', fitPreview);
+
   function refreshPreview(now) {
+    fitPreview();
     clearTimeout(pvTimer);
     pvTimer = setTimeout(renderPreview, now ? 0 : 450);
   }
 
   function previewDraft() {
-    var d = JSON.parse(JSON.stringify(state.draft));
+    var d = withCustomerText(JSON.parse(JSON.stringify(state.draft)));
     d.slug = null;
     d.isPublished = false;
+    return d;
+  }
+
+  // بعض القوالب فيها نصوص تجريبية ما لها حقل بالموقع: أسماء متحركة فوق
+  // الفيديو (مثل «مريم & يوسف») وأسطر غلاف الصورة (العائلة والموعد والقاعة).
+  // نبنيها من بيانات العميل، عشان ما تطلع أسماء ومواعيد القالب في دعوته.
+  var AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  var AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function whenLine(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (!m) return '';
+    var dt = new Date(+m[1], +m[2] - 1, +m[3]);
+    var h = +m[4], ampm = h < 12 ? 'ص' : 'م';
+    h = h % 12 || 12;
+    return AR_DAYS[dt.getDay()] + ' ' + (+m[3]) + ' ' + AR_MONTHS[+m[2] - 1] + ' ' + m[1] + ' · الساعة ' + h + ':' + m[5] + ' ' + ampm;
+  }
+  function withCustomerText(d) {
+    var names = String(d.titleText || '').trim();
+    if (Array.isArray(d.overlayElements)) {
+      d.overlayElements.forEach(function (e) {
+        // نص الأسماء بالقالب فيه «&» (الأدعية والعبارات الثانية تبقى مثل ما هي).
+        if (e && e.type === 'text' && (e.namesSlot || /&/.test(e.text || ''))) {
+          e.namesSlot = true;
+          e.text = names;
+        }
+      });
+    }
+    if (d.photoCover && Array.isArray(d.photoCoverLines)) {
+      var from = {
+        heart: String(d.hostIntroText || '').trim(),
+        ring: String(d.hostIntroText || '').trim(),
+        time: whenLine(d.eventDate),
+        place: String(d.locationText || '').trim()
+      };
+      d.photoCoverLines = d.photoCoverLines.map(function (l) {
+        var icon = l && l.icon;
+        return { icon: icon, text: from[icon] || '' };
+      });
+    }
     return d;
   }
 
@@ -802,6 +853,7 @@
       if (seq !== pvSeq) return;
       // الختم داخل الصفحة نفسها كمان، عشان أي نسخة منها تبقى مختومة.
       html = html.replace(/<\/body>/i, STAMP_HTML + '</body>');
+      fitPreview();
       var back = $('pv' + (1 - pvFront));
       back.onload = null;
       back.srcdoc = html;
@@ -948,6 +1000,7 @@
       var d = state.draft;
       d.slug = slug;
       d.isPublished = false;
+      withCustomerText(d);
       var body = { slug: slug, owner_user_id: session.user && session.user.id, draft_json: d,
         payment_status: 'pending', requested_plan_tier: orderTier() };
       // البسيطة مع البوابة: عمود requested_gate (phase25). لو الملف ما انشغّل
@@ -972,6 +1025,7 @@
   function updateInvitation() {
     var inv = state.invitation;
     state.draft.slug = inv.slug;
+    withCustomerText(state.draft);
     return readInvitation(inv.id).then(function (row) {
       var body = { draft_json: state.draft };
       // الباقة المطلوبة تتغيّر بس قبل تأكيد الدفع.
