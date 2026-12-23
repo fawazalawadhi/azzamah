@@ -985,6 +985,11 @@ ${_photoCoverCss(draft)}
     .falling-particle svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.18)); }
     @keyframes fallSpin { from { transform: rotate(0deg) rotateY(0deg); } to { transform: rotate(360deg) rotateY(180deg); } }
     @keyframes fallTilt { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+    /* أشكال الوهج (صور): لمعة خفيفة بالحجم والشفافية + دوران بطيء */
+    .falling-particle .fp-tw { display: block; animation: fallTwinkle 2.4s ease-in-out infinite; }
+    .falling-particle .fp-warm img { filter: drop-shadow(0 0 3px rgba(190,145,60,.5)); }
+    @keyframes fallTurn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes fallTwinkle { 0%, 100% { transform: scale(.82); opacity: .62; } 50% { transform: scale(1.08); opacity: 1; } }
     @keyframes fallDown {
       0% { transform: translateY(-10vh); opacity: 0; }
       6% { opacity: 1; }
@@ -2447,6 +2452,11 @@ String _buildFallingScript(InvitationDraft draft, {required bool hasFalling}) {
       };
   final shapes = normalizeParticleIds(draft.fallingParticles).map(particleShapeFor).whereType<ParticleShape>();
   final emojisJs = shapes.map((sh) {
+    // أشكال الوهج: صورة WebP صغيرة مضمّنة (تلمع وتدور ببطء).
+    final img = sh.imageUri;
+    if (img != null) {
+      return '{img:"${_jsEsc(img)}",spin:${sh.spins},sc:${sh.scale},warm:${sh.warmGlow}}';
+    }
     final layers = sh.layers.map((l) => '<path d="${l.d}" fill="${fill(l.color)}" fill-opacity="${l.opacity}"/>').join();
     return '{svg:"${_jsEsc('<svg viewBox="0 0 100 100" aria-hidden="true">$layers</svg>')}",spin:${sh.spins}}';
   }).join(',');
@@ -2478,6 +2488,21 @@ String _buildFallingScript(InvitationDraft draft, {required bool hasFalling}) {
           span.appendChild(img);
         } else if (emojis.length) {
           var sh = emojis[Math.floor(Math.random() * emojis.length)];
+          if (sh.img) {
+            var big = size * sh.sc;
+            var tw = document.createElement('i');
+            tw.className = 'fp-tw' + (sh.warm ? ' fp-warm' : '');
+            tw.style.animationDuration = (1.8 + Math.random() * 1.6).toFixed(2) + 's';
+            tw.style.animationDelay = (-Math.random() * 3).toFixed(2) + 's';
+            var gi = document.createElement('img');
+            gi.src = sh.img; gi.alt = '';
+            gi.style.width = big + 'px'; gi.style.height = big + 'px';
+            gi.style.animation = (sh.spin ? 'fallTurn ' : 'fallTilt ') + (9 + Math.random() * 8).toFixed(2) + 's ' + (sh.spin ? 'linear' : 'ease-in-out') + ' infinite' + (Math.random() < .5 ? ' reverse' : '');
+            tw.appendChild(gi);
+            span.appendChild(tw);
+            layer.appendChild(span);
+            continue;
+          }
           var mixes = ['$accent', '#D4AF62', '$accent2'];
           span.innerHTML = sh.svg.replace(/\{mix\}/g, mixes[Math.floor(Math.random() * 3)]);
           var g = span.firstChild;
