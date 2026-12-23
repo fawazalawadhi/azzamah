@@ -22,6 +22,10 @@ class PlanInfo {
   final bool offerActive;
   final int? offerPrice;
   final int? offerPriceSaudi;
+  /// سعر إضافة البوابة على هذي الباقة (البسيطة والزفاف بس، phase26).
+  /// ثابت ما يتأثر بعرض السعر.
+  final int? gateAddon;
+  final int? gateAddonSaudi;
   final String tagline;
   final bool featured;
   final List<PlanFeature> features;
@@ -36,9 +40,19 @@ class PlanInfo {
     this.offerActive = false,
     this.offerPrice,
     this.offerPriceSaudi,
+    this.gateAddon,
+    this.gateAddonSaudi,
   });
 
-  PlanInfo withPrices({required int price, required int priceSaudi, required bool offerActive, int? offerPrice, int? offerPriceSaudi}) =>
+  PlanInfo withPrices({
+    required int price,
+    required int priceSaudi,
+    required bool offerActive,
+    int? offerPrice,
+    int? offerPriceSaudi,
+    int? gateAddon,
+    int? gateAddonSaudi,
+  }) =>
       PlanInfo(
         tier: tier,
         price: price,
@@ -49,6 +63,8 @@ class PlanInfo {
         offerActive: offerActive,
         offerPrice: offerPrice,
         offerPriceSaudi: offerPriceSaudi,
+        gateAddon: gateAddon,
+        gateAddonSaudi: gateAddonSaudi,
       );
 
   String get name => planTierLabel(tier);
@@ -120,6 +136,8 @@ PlanInfo _withLivePrices(PlanInfo base) {
     offerActive: r.containsKey('offer_active') ? r['offer_active'] == true : base.offerActive,
     offerPrice: r.containsKey('offer_price_yer') ? n('offer_price_yer') : base.offerPrice,
     offerPriceSaudi: r.containsKey('offer_price_saudi') ? n('offer_price_saudi') : base.offerPriceSaudi,
+    gateAddon: n('gate_addon_yer') ?? base.gateAddon,
+    gateAddonSaudi: n('gate_addon_saudi') ?? base.gateAddonSaudi,
   );
 }
 
@@ -133,6 +151,8 @@ const _kPlanBase = <PlanInfo>[
     offerActive: true,
     offerPrice: 3500,
     offerPriceSaudi: 25,
+    gateAddon: 2500,
+    gateAddonSaudi: 20,
     tagline: 'دعوة أنيقة لمناسبة صغيرة',
     features: [
       PlanFeature('حتى 50 رد تأكيد حضور'),
@@ -149,6 +169,8 @@ const _kPlanBase = <PlanInfo>[
     tier: 'plus',
     price: 8000,
     priceSaudi: 60,
+    gateAddon: 5000,
+    gateAddonSaudi: 40,
     featured: true,
     tagline: 'كل شي لزفاف كامل',
     features: [

@@ -426,7 +426,7 @@ class _GateSwitch extends StatelessWidget {
                           const Text('أضف بوابة الحارس والتذاكر',
                               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.mulberryDeep)),
                           const SizedBox(height: 2),
-                          Text(gateAddonText, style: const TextStyle(fontSize: 12, color: AppColors.goldOnLight, fontWeight: FontWeight.w800)),
+                          Text(gateAddonTextFor(base), style: const TextStyle(fontSize: 12, color: AppColors.goldOnLight, fontWeight: FontWeight.w800)),
                         ],
                       ),
                     ),

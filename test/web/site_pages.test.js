@@ -56,7 +56,7 @@ const faq = read('public/faq/index.html');
 check('faq: basic plan official price and launch offer', faq.includes('5,000 ريال يمني قديم (40 ريال سعودي)') && faq.includes('3,500 ريال يمني قديم (25 ريال سعودي)'));
 check('home: basic plan shows the launch offer', home.includes('data-tier="standard"') && home.includes('<b>3,500</b>') && home.includes('بدل 5,000 ريال يمني قديم · 40 ريال سعودي'));
 check('home: no emoji left', !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(home.replace(/<!--[\s\S]*?-->/g, '').replace(/\u2713/g, '')));
-check('faq: prices match the homepage', ['3,000', '8,000', '+5,000', '3,000'].every((p) => home.includes(p) && faq.includes(p)) && faq.includes('13,000') && !faq.includes('15,000') && !faq.includes('7,000'));
+check('faq: prices match the homepage', ['3,000', '8,000', '+2,500', '+5,000', '+20', '+40'].every((p) => home.includes(p) && faq.includes(p)) && faq.includes('13,000 ريال يمني قديم (100') && !faq.includes('15,000') && !faq.includes('7,000') && !faq.includes('+50'));
 const terms = read('public/terms/index.html');
 check('terms: refund and activation match the faq', terms.includes('70%') && terms.includes('12 ساعة') && faq.includes('70%') && faq.includes('12 ساعة'));
 const privacy = read('public/privacy/index.html');
@@ -72,7 +72,7 @@ check('faq: at least 15 questions', (faq.match(/<summary>/g) || []).length >= 15
 // phase22: كل سعر يقول أي ريال، وروابط السوشيل بالفوتر مخفية لحد ما توصل من القاعدة
 for (const [name, html] of [['home', home], ['faq', faq]]) {
   check(`${name}: no bare riyal sign`, !html.includes('\ufdfc'));
-  check(`${name}: prices name both currencies`, ['3,000 ريال يمني قديم', '25 ريال سعودي', '60 ريال سعودي', '100 ريال سعودي'].every((t) => html.replace(/<\/b><span>/g, ' ').replace(/<div class="price-sar">أو /g, '').includes(t.split(' ')[0]) && html.includes(t.split(' ').slice(1).join(' '))));
+  check(`${name}: prices name both currencies`, ['3,000 ريال يمني قديم', '25 ريال سعودي', '60 ريال سعودي', '40 ريال سعودي'].every((t) => html.replace(/<\/b><span>/g, ' ').replace(/<div class="price-sar">أو /g, '').includes(t.split(' ')[0]) && html.includes(t.split(' ').slice(1).join(' '))));
 }
 check('home: social links block hidden by default', /<div class="footer-social" id="footer-social" hidden>/.test(home));
 check('home: social links read from public_social_links', home.includes('/rest/v1/rpc/public_social_links'));

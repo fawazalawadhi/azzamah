@@ -173,10 +173,10 @@ async function until(fn, ms = 8000) {
   check('gate add-on off, priced as the difference', !$('gateToggle').checked && $('gateAddon').textContent.includes('+5,000') && $('gateAddon').textContent.includes('40 ريال سعودي'));
   check('total is wedding', $('planTotal').textContent.includes('الزفاف') && $('planTotal').textContent.includes('8,000'));
   $('gateToggle').checked = true; $('gateToggle').dispatchEvent(new w.Event('change', { bubbles: true }));
-  check('gate on: total wedding + gate 13,000 / 110', $('planTotal').textContent.includes('الزفاف + البوابة') && $('planTotal').textContent.includes('13,000') && $('planTotal').textContent.includes('110'));
+  check('gate on: total wedding + gate 13,000 / 100', $('planTotal').textContent.includes('الزفاف + البوابة') && $('planTotal').textContent.includes('13,000') && $('planTotal').textContent.includes('100'));
   check('gate tickets 300 on wedding', $('gateAddon').textContent.includes('300'));
   click(w.document.querySelector('.plan[data-tier="standard"]'));
-  check('simple + gate: 50 tickets, 3,500 + 5,000', $('gateAddon').textContent.includes('حتى 50') && $('planTotal').textContent.includes('البسيطة + البوابة') && $('planTotal').textContent.includes('8,500'));
+  check('simple + gate: 50 tickets, 3,500 + 2,500 / 25 + 20', $('gateAddon').textContent.includes('حتى 50') && $('gateAddon').textContent.includes('+2,500') && $('planTotal').textContent.includes('البسيطة + البوابة') && $('planTotal').textContent.includes('6,000') && $('planTotal').textContent.includes('45'));
   click(w.document.querySelector('.plan[data-tier="plus"]'));
   click($('planNext'));
   await until(() => onScreen() === 'details');

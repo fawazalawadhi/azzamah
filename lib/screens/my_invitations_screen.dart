@@ -135,7 +135,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
           title: const Text('بوابة الحارس إضافة على باقتك'),
           content: Text(
             'تذكرة باركود لكل ضيف، والحارس يمسحها على الباب من أي عدد جوالات، حتى بدون نت. '
-            'تضيفها لدعوتك بـ$gateAddonText، وتدفع الفرق بس.',
+            'تضيفها لدعوتك بـ${gateAddonTextFor(_orderOf(invitation).base)}، وتدفع الفرق بس.',
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_canUpgrade(invitation) && !_canShareWithClient ? 'لاحقاً' : 'حسناً')),

@@ -55,13 +55,17 @@ void main() {
     expect(const OrderChoice('plus', gate: true).label, 'الزفاف + البوابة');
   });
 
-  test('gate add-on = gate tier minus wedding, on both plans', () {
-    // الأسعار المكتوبة: البسيطة 3,500 (عرض)، الزفاف 8,000، الزفاف مع البوابة 13,000
-    expect(gateAddonYer, 5000);
-    expect(gateAddonSar, 40);
+  test('gate add-on price depends on the plan', () {
+    // البسيطة 3,500 (عرض) + 2,500 / 25 + 20، الزفاف 8,000 + 5,000 / 60 + 40
+    expect(gateAddonYerFor('standard'), 2500);
+    expect(gateAddonSarFor('standard'), 20);
+    expect(gateAddonYerFor('plus'), 5000);
+    expect(gateAddonSarFor('plus'), 40);
+    expect(gateAddonTextFor('standard'), '+2,500 ريال يمني قديم · 20 ريال سعودي');
     expect(const OrderChoice('plus', gate: true).priceYer, 13000);
     expect(const OrderChoice('plus', gate: true).priceSar, 100);
-    expect(const OrderChoice('standard', gate: true).priceYer, 8500);
+    expect(const OrderChoice('standard', gate: true).priceYer, 6000);
+    expect(const OrderChoice('standard', gate: true).priceSar, 45);
     expect(const OrderChoice('standard', gate: true).gateTickets, 50);
     expect(const OrderChoice('plus', gate: true).gateTickets, 300);
   });
