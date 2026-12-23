@@ -99,7 +99,8 @@ Widget buildSectionWidget(SectionType type, InvitationDraft draft, Color accent,
   // صورة خلفية القسم ميزة مدفوعة (allowPdf) - لا تُعرض للمجانية حتى لو
   // كانت محفوظة أصلاً بالمسودة (مثلاً بعد تخفيض باقة الدعوة لاحقاً).
   if (bgPath == null || bgPath.isEmpty || !effectiveLimits.allowPdf) return revealedChild;
-  return _SectionBackgroundWrapper(imagePath: bgPath, child: revealedChild);
+  return _SectionBackgroundWrapper(
+      imagePath: bgPath, repeat: draft.sectionBackgroundRepeats(type.name), child: revealedChild);
 }
 
 /// يبني قائمة الأقسام جاهزة للعرض بالترتيب اللي حدده المستخدم. حركة
@@ -120,7 +121,10 @@ List<Widget> buildDetailSections(InvitationDraft draft, Color accent,
 class _SectionBackgroundWrapper extends StatelessWidget {
   final String imagePath;
   final Widget child;
-  const _SectionBackgroundWrapper({required this.imagePath, required this.child});
+
+  /// تكرار طولي بعرض القسم (أعمدة/إطار متصل) بدل تغطية القسم كامل.
+  final bool repeat;
+  const _SectionBackgroundWrapper({required this.imagePath, required this.child, this.repeat = false});
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +138,14 @@ class _SectionBackgroundWrapper extends StatelessWidget {
             Positioned.fill(
               child: Container(
                 color: Colors.black.withOpacity(0.03),
-                child: SmartImage(path: imagePath, fit: BoxFit.cover),
+                child: repeat
+                    ? SmartImage(
+                        path: imagePath,
+                        fit: BoxFit.fitWidth,
+                        alignment: Alignment.topCenter,
+                        repeat: ImageRepeat.repeatY,
+                      )
+                    : SmartImage(path: imagePath, fit: BoxFit.cover),
               ),
             ),
             child,

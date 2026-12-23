@@ -3995,6 +3995,18 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                                   ],
                                 ),
                         ),
+                        if (!sectionBgLocked && (draft.sectionBackgroundImage[section.type.name] ?? '').isNotEmpty)
+                          SwitchListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
+                            value: draft.sectionBackgroundRepeats(section.type.name),
+                            onChanged: (v) => design.setSectionBackgroundRepeat(section.type, v),
+                            title: const Text('أعمدة متصلة بين الأقسام', style: TextStyle(fontSize: 12)),
+                            subtitle: const Text(
+                              'الصورة بعرض ثابت وتتكرر لتحت بدل ما تتمدد بحجم القسم. للأعمدة والإطارات.',
+                              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                            ),
+                          ),
                       ],
                     ),
                   );

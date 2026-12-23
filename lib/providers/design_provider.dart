@@ -914,6 +914,27 @@ class DesignProvider extends ChangeNotifier {
   void clearSectionBackgroundImage(SectionType type) {
     PendingUploadCache.discard(_draft.sectionBackgroundImage[type.name]);
     _draft.sectionBackgroundImage.remove(type.name);
+    _draft.sectionBackgroundFit.remove(type.name);
+    notifyListeners();
+  }
+
+  /// تكرار صورة خلفية القسم طولياً بعرض ثابت (للأعمدة والإطارات). يتطبق
+  /// على كل الأقسام اللي عندها نفس الصورة، عشان الأعمدة تتصل بينها.
+  void setSectionBackgroundRepeat(SectionType type, bool repeat) {
+    final image = _draft.sectionBackgroundImage[type.name];
+    final targets = <String>{type.name};
+    if (image != null && image.isNotEmpty) {
+      _draft.sectionBackgroundImage.forEach((k, v) {
+        if (v == image) targets.add(k);
+      });
+    }
+    for (final k in targets) {
+      if (repeat) {
+        _draft.sectionBackgroundFit[k] = 'repeat';
+      } else {
+        _draft.sectionBackgroundFit.remove(k);
+      }
+    }
     notifyListeners();
   }
 
