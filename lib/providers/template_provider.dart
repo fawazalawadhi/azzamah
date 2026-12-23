@@ -1,14 +1,18 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:uuid/uuid.dart';
 import '../models/event_category.dart';
 import '../models/invitation_draft.dart';
 import '../models/plan_limits.dart';
 import '../models/template_model.dart';
 import '../services/html_export/invitation_html_generator.dart';
+import '../services/server_error.dart';
 import '../services/storage_service.dart';
 import '../services/supabase_config.dart';
+import '../services/template_transfer.dart';
 import '../theme/app_theme.dart';
 
 /// اسم الـ bucket المستخدم لتخزين صفحات HTML الثابتة (نفس الباكت المستخدم
@@ -257,6 +261,151 @@ class TemplateProvider extends ChangeNotifier {
       } catch (_) {}
     }
     return updated;
+  }
+
+  // ================================================================
+  // تصدير/استيراد القالب كملف ZIP (للأدمن). الصلاحية تتحقق بالسيرفر
+  // (phase28_template_transfer.sql)، والواجهة تخفي الأزرار عن غير الأدمن.
+  // ================================================================
+
+  /// يبني ملف ZIP لقالب (عام أو خاص): template.json + مجلد media.
+  Future<Uint8List> exportTemplateZip(TemplateModel template) async {
+    final Map<String, dynamic> row;
+    try {
+      row = Map<String, dynamic>.from(
+        await supabase.rpc('admin_template_export', params: {'p_id': template.id}) as Map,
+      );
+    } catch (e) {
+      throw TemplateTransferError('', _rpcMessage(e));
+    }
+    final draft = InvitationDraft.fromJson(Map<String, dynamic>.from(row['draft_json'] as Map));
+    return buildTemplateZip(
+      info: TemplateExportInfo(
+        name: row['name'] as String? ?? template.name,
+        category: EventCategoryLabel.fromKey(row['category'] as String? ?? template.category.name),
+        requiredPlan: row['required_plan'] as String? ?? template.requiredPlan,
+      ),
+      draft: draft,
+      fetch: _downloadMedia,
+    );
+  }
+
+  static Future<Uint8List> _downloadMedia(String url) async {
+    final response = await http.get(Uri.parse(url));
+    if (response.statusCode != 200) {
+      throw Exception('كود ${response.statusCode}');
+    }
+    return response.bodyBytes;
+  }
+
+  /// قالب خاص للمستخدم بنفس الاسم (لسؤال "استبدال أو نسخة جديدة").
+  TemplateModel? privateTemplateNamed(String userId, String name) {
+    final wanted = name.trim();
+    for (final t in userTemplates(userId)) {
+      if (t.name.trim() == wanted) return t;
+    }
+    return null;
+  }
+
+  /// اسم غير مستخدم بقوالب المستخدم الخاصة: «الاسم (2)»، «الاسم (3)»...
+  String uniquePrivateName(String userId, String name) {
+    var n = 2;
+    var candidate = name;
+    while (privateTemplateNamed(userId, candidate) != null) {
+      candidate = '$name (${n++})';
+    }
+    return candidate;
+  }
+
+  /// يحفظ قالب مستورد (بعد التحقق منه بـ parseTemplateZip): يرفع الوسائط،
+  /// يركّب المسودة، ويحفظ القالب خاص دائماً عبر دالة السيرفر. لو فشل أي
+  /// شي ما ينحفظ قالب، ويحاول يمسح الملفات اللي انرفعت.
+  /// [replace]: قالب خاص ينكتب فوقه، أو null لقالب جديد باسم [name].
+  Future<TemplateModel> importTemplatePackage(
+    TemplatePackage package, {
+    required String userId,
+    required String name,
+    TemplateModel? replace,
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final uploaded = <String, String>{};
+    final files = package.media.values.toList();
+    try {
+      for (var i = 0; i < files.length; i++) {
+        onProgress?.call(i, files.length);
+        final f = files[i];
+        try {
+          uploaded[f.path] = await StorageService.uploadBytes(f.bytes, f.path.split('/').last, bucket: f.bucket);
+        } catch (e) {
+          throw TemplateTransferError(f.path, 'تعذّر رفع الملف (${e.toString().replaceFirst('Exception: ', '')}).');
+        }
+      }
+      onProgress?.call(files.length, files.length);
+      final draft = package.buildDraft(uploaded);
+
+      var thumbnail = draft.coverImagePath ?? '';
+      if (thumbnail.isNotEmpty) {
+        try {
+          thumbnail = await StorageService.generateAndUploadThumbnail(thumbnail);
+        } catch (_) {}
+      }
+
+      final draftJson = draft.toJson();
+      final Object? id;
+      try {
+        id = await supabase.rpc('admin_import_template', params: {
+          'p_name': name,
+          'p_category': package.category.name,
+          'p_required_plan': package.requiredPlan,
+          'p_draft': draftJson,
+          'p_thumbnail': thumbnail,
+          'p_replace_id': replace?.id,
+        });
+      } catch (e) {
+        throw TemplateTransferError('', _rpcMessage(e));
+      }
+
+      final model = TemplateModel(
+        id: id as String,
+        name: replace?.name ?? name,
+        category: package.category,
+        thumbnailImagePath: thumbnail.isEmpty ? (replace?.thumbnailImagePath ?? '') : thumbnail,
+        draftSnapshot: InvitationDraft.fromJson(draftJson),
+        isSystemTemplate: false,
+        ownerUserId: userId,
+        createdAt: replace?.createdAt ?? DateTime.now(),
+        requiredPlan: package.requiredPlan,
+      );
+      final index = _templates.indexWhere((t) => t.id == model.id);
+      if (index == -1) {
+        _templates.insert(0, model);
+      } else {
+        _templates[index] = model;
+      }
+      notifyListeners();
+      return model;
+    } catch (_) {
+      // ما انحفظ القالب: نمسح الملفات اللي انرفعت عشان ما تبقى يتيمة. (عند
+      // الاستبدال ما نمسح ملفات القالب القديم أبداً: ممكن دعوات تستخدمها.)
+      for (final entry in uploaded.entries) {
+        final bucket = package.media[entry.key]?.bucket ?? 'covers';
+        try {
+          await StorageService.deletePublicUrl(entry.value, bucket: bucket);
+        } catch (_) {}
+      }
+      rethrow;
+    }
+  }
+
+  /// رسالة مفهومة من خطأ دالة السيرفر.
+  static String _rpcMessage(Object e) {
+    final text = e is PostgrestException ? '${e.code ?? ''} ${e.message}' : e.toString();
+    if (text.contains('PGRST202') || text.contains('Could not find the function')) {
+      return 'ميزة التصدير والاستيراد تحتاج تشغيل ملف phase28_template_transfer.sql في Supabase أول.';
+    }
+    if (text.contains('42501') && text.contains('أدمن')) return 'هذي الميزة للأدمن فقط.';
+    if (e is PostgrestException) return e.message;
+    return ServerError.reason(e);
   }
 
   Future<void> renameTemplate(String id, String newName) async {
