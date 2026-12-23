@@ -213,12 +213,16 @@
           <legend>الأسماء</legend>
           <label class="field full"><span>العنوان الرئيسي (الأسماء، اختياري)</span>
             <input name="titleText" maxlength="80" placeholder="محمد وفاطمة"></label>
+          <label class="field full"><span>شعر أو آية أو عبارة (اختياري)</span>
+            <textarea name="welcomeNoteText" rows="3" maxlength="600" placeholder="وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا"></textarea></label>
           <label class="field full"><span>سطر الدعوة</span>
             <textarea name="hostIntroText" rows="2" maxlength="300" placeholder="يتشرّف ... بدعوتكم لحضور حفل زفاف"></textarea></label>
           <label class="field"><span>العائلة الأولى</span>
             <input name="hostFamilyLine1" maxlength="80" placeholder="آل فلان"></label>
           <label class="field"><span>العائلة الثانية</span>
             <input name="hostFamilyLine2" maxlength="80" placeholder="آل فلان"></label>
+          <label class="field full"><span>نص الحضور (اختياري)</span>
+            <input name="attendanceNoteText" maxlength="200" placeholder="ويسعدنا حضوركم ومشاركتكم فرحتنا"></label>
         </fieldset>
 
         <fieldset class="group">
@@ -229,6 +233,24 @@
             <input name="locationText" maxlength="120" placeholder="قاعة الياسمين، صنعاء"></label>
           <label class="field full"><span>رابط الموقع على الخريطة (اختياري)</span>
             <input name="locationMapUrl" type="url" inputmode="url" dir="ltr" placeholder="https://maps.google.com/..."></label>
+        </fieldset>
+
+        <fieldset class="group" id="progGroup">
+          <legend>برنامج الحفل</legend>
+          <p class="group-note full">فقرات حفلك بأوقاتها. القالب يجي بفقرات تجريبية، عدّلها أو احذفها.</p>
+          <div class="prog full" id="progList"></div>
+          <datalist id="progSug"></datalist>
+          <div class="prog-foot full">
+            <button type="button" class="chip-btn add-row" id="progAdd">+ إضافة فقرة</button>
+            <span class="group-limit" id="progLimit"></span>
+          </div>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend>التعليمات</legend>
+          <label class="field full"><span>كل تعليمة في سطر (اختياري)</span>
+            <textarea name="rulesText" rows="4" maxlength="1200" placeholder="يمنع التدخين&#10;يمنع اصطحاب الأطفال"></textarea></label>
+          <span class="group-limit full" id="rulesLimit"></span>
         </fieldset>
 
         <fieldset class="group">
