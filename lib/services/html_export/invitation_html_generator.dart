@@ -1577,8 +1577,10 @@ String _renderSection(SectionType type, InvitationDraft draft, PlanLimits limits
 ///    (مثلاً لفّات صغيرة فوق الأعمدة) لو تكررت كما هي تطلع كل شوي. السكربت
 ///    يقرأ الصورة بلوحة رسم صغيرة ويدوّر على أطول شريط من وسطها يكون أول
 ///    سطر فيه يشبه السطر اللي بعد آخره، ويقصه ويستخدمه بدل الصورة كاملة،
-///    فالتكرار يطلع عمود واحد متصل بدون أي فاصل أو زخرفة مكررة. لو ما قدر
-///    يقرأ الصورة (سيرفر بدون CORS مثلاً) تضل الصورة كاملة متكررة.
+///    فالتكرار يطلع متصل بدون أي فاصل أو زخرفة مكررة. يشتغل مع أي صورة
+///    (أعمدة، إطارات، نقوش): لو ما لقى وصلة نظيفة أحسن بوضوح من الصورة
+///    كاملة، أو ما قدر يقرأ الصورة (سيرفر بدون CORS مثلاً)، تتكرر الصورة
+///    كاملة بدون أي قص.
 /// 2. شبكة وحدة للصفحة كلها: بداية التكرار بكل قسم = سالب مكانه من أعلى
 ///    الصفحة، فالنقش يكمل من قسم للي بعده مهما كان طول كل قسم. يعيد الحساب
 ///    لما يتغير طول أي قسم (عناصر البرنامج، خطوط/صور تحمّل، تدوير الشاشة).
@@ -1589,27 +1591,35 @@ String _sectionBgRepeatScript(InvitationDraft draft) {
   return '''
   <script>
     (function () {
-      var els = [].slice.call(document.querySelectorAll('.sbg-rep'));
-      if (!els.length) return;
-      function top(el) { var y = 0; while (el) { y += el.offsetTop; el = el.offsetParent; } return y; }
-      function place() {
-        els.forEach(function (el) { el.style.backgroundPosition = 'center ' + (-top(el)) + 'px'; });
-      }
-      // أطول شريط [y0, y1) من الصورة (مصغّرة w×h) أول سطر فيه يطابق السطر y1.
+      // يدوّر على شريط [y0, y1) من الصورة (مصغّرة w×h) أول سطرين فيه يطابقون
+      // السطرين اللي بعد آخره، فيتكرر بدون فاصل. ما يقص إلا لو الوصلة نظيفة
+      // فعلاً وأحسن بوضوح من تكرار الصورة كاملة، وإلا يرجّع null (تتكرر
+      // الصورة كاملة): صورة بدون زخارف بالأطراف، أو تدرّج، أو صورة عادية.
       function band(px, w, h) {
         function d(a, b) {
           var s = 0, ia = a * w * 4, ib = b * w * 4;
           for (var x = 0; x < w * 4; x++) { if ((x & 3) !== 3) s += Math.abs(px[ia + x] - px[ib + x]); }
           return s / (w * 3);
         }
-        var best = [0, h], bestCost = Infinity, lo = Math.floor(h * 0.3), hi = Math.ceil(h * 0.7);
+        if (h < 16) return null;
+        var best = null, bestCost = Infinity, bestSeam = Infinity, lo = Math.floor(h * 0.3), hi = Math.ceil(h * 0.7);
         for (var y0 = 0; y0 <= lo; y0++) {
           for (var y1 = hi; y1 < h; y1++) {
-            var c = d(y0, y1) + (y1 + 1 < h ? d(y0 + 1, y1 + 1) : 0) + 6 * (y0 + (h - y1)) / h;
-            if (c < bestCost) { bestCost = c; best = [y0, y1]; }
+            var seam = (d(y0, y1) + (y1 + 1 < h ? d(y0 + 1, y1 + 1) : d(y0 + 1, y1))) / 2;
+            var c = seam + 3 * (y0 + (h - y1)) / h;
+            if (c < bestCost) { bestCost = c; bestSeam = seam; best = [y0, y1]; }
           }
         }
+        var whole = (d(h - 1, 0) + d(h - 2, 1)) / 2;
+        if (!best || bestSeam > 4 || bestSeam >= whole * 0.6) return null;
         return best;
+      }
+      window.azSbgBand = band;
+      var els = [].slice.call(document.querySelectorAll('.sbg-rep'));
+      if (!els.length) return;
+      function top(el) { var y = 0; while (el) { y += el.offsetTop; el = el.offsetParent; } return y; }
+      function place() {
+        els.forEach(function (el) { el.style.backgroundPosition = 'center ' + (-top(el)) + 'px'; });
       }
       function seamless(src, done) {
         if (!window.HTMLCanvasElement) return;
@@ -1625,7 +1635,7 @@ String _sectionBgRepeatScript(InvitationDraft draft) {
             var px = g.getImageData(0, 0, w, h).data, alpha = false;
             for (var i = 3; i < px.length; i += 4) { if (px[i] < 250) { alpha = true; break; } }
             var b = band(px, w, h);
-            if (b[0] === 0 && b[1] >= h - 1) return;
+            if (!b) return;
             var sy = Math.round(b[0] * nh / h), ey = Math.round(b[1] * nh / h);
             var ow = Math.min(nw, 1200), sc = ow / nw;
             var o = document.createElement('canvas');
