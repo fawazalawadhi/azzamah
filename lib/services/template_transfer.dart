@@ -206,6 +206,67 @@ bool _contentMatches(String ext, Uint8List bytes) {
   return e == sniffed;
 }
 
+
+// ===================================================================
+// الألوان: بالملف تنكتب "#RRGGBB" (أو "#AARRGGBB" لو فيها شفافية) عشان
+// تنقرأ وتنعدّل بسهولة، والتطبيق يخزنها أرقام. الاستيراد يقبل الصيغتين.
+// ===================================================================
+
+bool _isColorKey(String key) => key.endsWith('ColorValue') || key == 'colorValue';
+
+String colorToHex(int value) {
+  final v = value & 0xFFFFFFFF;
+  final alpha = v >> 24;
+  final rgb = (v & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+  return alpha == 0xFF ? '#$rgb' : '#${alpha.toRadixString(16).padLeft(2, '0').toUpperCase()}$rgb';
+}
+
+int? colorFromHex(String text) {
+  final m = RegExp(r'^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$').firstMatch(text.trim());
+  if (m == null) return null;
+  final hex = m.group(1)!;
+  return int.parse(hex.length == 6 ? 'FF$hex' : hex, radix: 16);
+}
+
+void _colorsToHex(Map<String, dynamic> draft) {
+  for (final k in draft.keys.toList()) {
+    if (_isColorKey(k) && draft[k] is int) draft[k] = colorToHex(draft[k] as int);
+  }
+  final overlays = draft['overlayElements'];
+  if (overlays is List) {
+    for (final o in overlays) {
+      if (o is! Map) continue;
+      for (final k in o.keys.toList()) {
+        if (_isColorKey(k as String) && o[k] is int) o[k] = colorToHex(o[k] as int);
+      }
+    }
+  }
+}
+
+void _colorsFromHex(Map<String, dynamic> draft) {
+  void fix(Map m, String k, String field) {
+    final v = m[k];
+    if (v is! String) return;
+    final c = colorFromHex(v);
+    if (c == null) throw TemplateTransferError(field, 'لون غير صحيح "$v". الصيغة #RRGGBB مثل #17331E.');
+    m[k] = c;
+  }
+
+  for (final k in draft.keys.toList()) {
+    if (_isColorKey(k)) fix(draft, k, 'draft.$k');
+  }
+  final overlays = draft['overlayElements'];
+  if (overlays is List) {
+    for (var i = 0; i < overlays.length; i++) {
+      final o = overlays[i];
+      if (o is! Map) continue;
+      for (final k in o.keys.toList()) {
+        if (_isColorKey(k as String)) fix(o, k, 'draft.overlayElements[$i].$k');
+      }
+    }
+  }
+}
+
 // ===================================================================
 // التصدير
 // ===================================================================
@@ -269,6 +330,7 @@ Future<Uint8List> buildTemplateZip({
     archive.addFile(ArchiveFile(path, bytes.length, bytes));
   }
 
+  _colorsToHex(json);
   final doc = <String, dynamic>{
     'schemaVersion': kTemplateSchemaVersion,
     'exportedAt': (now ?? DateTime.now()).toUtc().toIso8601String(),
@@ -457,10 +519,12 @@ TemplatePackage parseTemplateZip(Uint8List zipBytes) {
 
   final rawDraft = doc['draft'];
   if (rawDraft is! Map<String, dynamic>) throw const TemplateTransferError('draft', 'مطلوب كائن فيه إعدادات القالب.');
-  final draft = Map<String, dynamic>.of(rawDraft);
+  // نسخة عميقة: التحويلات تحت ما تلمس الأصل.
+  final draft = jsonDecode(jsonEncode(rawDraft)) as Map<String, dynamic>;
   for (final k in kTemplateDropKeys) {
     draft.remove(k);
   }
+  _colorsFromHex(draft);
   validateTemplateDraft(draft);
 
   // الوسائط: كل مسار media/ بالمسودة لازم يكون له ملف، وكل ملف لازم يكون مستخدم.

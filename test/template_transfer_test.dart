@@ -116,6 +116,25 @@ void main() {
     expect(d['sectionBackgroundImage']['sectionC'], 'assets/images/placeholder_wedding.jpg');
     expect(d.containsKey('slug'), isFalse);
     expect(d.containsKey('isPublished'), isFalse);
+    expect(d['primaryColorValue'], '#8E2A6B');
+    expect((d['overlayElements'] as List).first['shadowColorValue'], '#99000000');
+  });
+
+  test('colors: hex or numbers both import, bad hex names the field', () async {
+    final zip = await _export();
+    final asInt = _rezip(zip, edit: (j) {
+      j['draft']['primaryColorValue'] = 0xFF17331E;
+      return j;
+    });
+    expect(parseTemplateZip(asInt).buildDraft({for (final p in parseTemplateZip(asInt).media.keys) p: 'https://media.azzamah.com/covers/x.jpg'}).primaryColorValue, 0xFF17331E);
+    final pkg = parseTemplateZip(zip);
+    expect(pkg.draftJson['secondaryColorValue'], 0xFFD4AF37);
+    _expectError(_rezip(zip, edit: (j) {
+      j['draft']['textColorValue'] = 'gold';
+      return j;
+    }), 'draft.textColorValue');
+    expect(colorFromHex('#80FFFFFF'), 0x80FFFFFF);
+    expect(colorToHex(0xFF0A0B0C), '#0A0B0C');
   });
 
   test('export names the field whose file cannot be fetched', () async {
@@ -190,7 +209,7 @@ void main() {
     _expectError(e((d) => d['titleDesignChar'] = 'z9'), 'draft.titleDesignChar');
     _expectError(e((d) => d['titleFontSize'] = 'big'), 'draft.titleFontSize');
     _expectError(e((d) => d['titleFontSize'] = 900), 'draft.titleFontSize');
-    _expectError(e((d) => d['primaryColorValue'] = null), 'draft.primaryColorValue');
+    _expectError(e((d) => d.remove('primaryColorValue')), 'draft.primaryColorValue');
     _expectError(e((d) => d['somethingNew'] = 1), 'draft.somethingNew');
     _expectError(e((d) => d['eventDate'] = 'tomorrow'), 'draft.eventDate');
     _expectError(e((d) => d['whatsappNumber'] = '+967 7'), 'draft.whatsappNumber');
