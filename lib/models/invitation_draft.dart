@@ -171,10 +171,10 @@ class InvitationDraft {
   // -------- صورة خلفية مخصصة لكل قسم على حدة: SectionType.name -> رابط --------
   Map<String, String> sectionBackgroundImage;
 
-  /// طريقة عرض صورة خلفية القسم: SectionType.name -> 'repeat' تعني الصورة
-  /// تنرسم بعرض القسم بنسبتها الأصلية وتتكرر طولياً (للأعمدة والإطارات)
-  /// عشان تطلع بنفس العرض والمكان بكل الأقسام وتتصل ببعض. غير موجود =
-  /// الطريقة القديمة (تغطية القسم كامل).
+  /// طريقة عرض صورة خلفية القسم: SectionType.name -> 'cover' تعني الطريقة
+  /// القديمة (الصورة تغطي القسم كامل). غير موجود (الافتراضي لكل القوالب
+  /// والدعوات، القديمة والجديدة) = الصورة تنرسم بعرض القسم بنسبتها الأصلية
+  /// وتتكرر طولياً، فتطلع بنفس العرض والمكان بكل الأقسام وتتصل ببعض.
   Map<String, String> sectionBackgroundFit;
 
   /// شكل كل جزء من صفحة الدعوة (مفتاح المجموعة ← معرّف الخيار) - انظر
@@ -278,8 +278,9 @@ class InvitationDraft {
         sectionBackgroundFit = sectionBackgroundFit ?? {},
         sectionStyles = sectionStyles ?? {};
 
-  /// هل صورة خلفية هذا القسم تتكرر طولياً بعرض ثابت (أعمدة/إطار متصل)؟
-  bool sectionBackgroundRepeats(String sectionName) => sectionBackgroundFit[sectionName] == 'repeat';
+  /// هل صورة خلفية هذا القسم تتكرر طولياً بعرض ثابت؟ نعم دايماً إلا لو
+  /// انطفى الخيار لهذا القسم ('cover').
+  bool sectionBackgroundRepeats(String sectionName) => sectionBackgroundFit[sectionName] != 'cover';
 
   /// ترتيب الأقسام المفعّلة فقط، جاهزة للعرض بالترتيب الصحيح
   List<SectionConfig> get enabledSectionsInOrder {

@@ -918,8 +918,8 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// تكرار صورة خلفية القسم طولياً بعرض ثابت (للأعمدة والإطارات). يتطبق
-  /// على كل الأقسام اللي عندها نفس الصورة، عشان الأعمدة تتصل بينها.
+  /// تشغيل/إطفاء تكرار صورة خلفية القسم طولياً بعرض ثابت (شغّال افتراضياً).
+  /// يتطبق على كل الأقسام اللي عندها نفس الصورة، عشان تضل متصلة بينها.
   void setSectionBackgroundRepeat(SectionType type, bool repeat) {
     final image = _draft.sectionBackgroundImage[type.name];
     final targets = <String>{type.name};
@@ -930,9 +930,9 @@ class DesignProvider extends ChangeNotifier {
     }
     for (final k in targets) {
       if (repeat) {
-        _draft.sectionBackgroundFit[k] = 'repeat';
-      } else {
         _draft.sectionBackgroundFit.remove(k);
+      } else {
+        _draft.sectionBackgroundFit[k] = 'cover';
       }
     }
     notifyListeners();

@@ -28,7 +28,6 @@ void main() {
     final html = await generateInvitationHtml(
       _draft({
         'sectionBackgroundImage': {'sectionA': 'pillars.jpg', 'sectionB': 'pillars.jpg'},
-        'sectionBackgroundFit': {'sectionA': 'repeat', 'sectionB': 'repeat'},
       }),
       limits: PlanLimits.professional(),
     );
@@ -40,9 +39,12 @@ void main() {
     expect(html, contains("querySelectorAll('.sbg-rep')"));
   });
 
-  test('بدون الخيار: الخلفية القديمة (تغطية القسم) وما فيه سكربت التكرار', () async {
+  test('الخيار مطفي (cover): الخلفية القديمة (تغطية القسم) وما فيه سكربت التكرار', () async {
     final html = await generateInvitationHtml(
-      _draft({'sectionBackgroundImage': {'sectionA': 'photo.jpg'}}),
+      _draft({
+        'sectionBackgroundImage': {'sectionA': 'photo.jpg'},
+        'sectionBackgroundFit': {'sectionA': 'cover'},
+      }),
       limits: PlanLimits.professional(),
     );
     expect(html, contains('<div class="section-bg-img"><img src="photo.jpg"'));
@@ -50,14 +52,14 @@ void main() {
     expect(html, isNot(contains("querySelectorAll('.sbg-rep')")));
   });
 
-  test('الخيار يُحفظ ويرجع مع المسودة', () {
+  test('شغّال افتراضياً للقوالب القديمة، والإطفاء يُحفظ ويرجع مع المسودة', () {
+    expect(_draft({'sectionBackgroundImage': {'sectionA': 'pillars.jpg'}}).sectionBackgroundRepeats('sectionA'), isTrue);
     final d = _draft({
-      'sectionBackgroundImage': {'sectionA': 'pillars.jpg'},
-      'sectionBackgroundFit': {'sectionA': 'repeat'},
+      'sectionBackgroundImage': {'sectionA': 'photo.jpg', 'sectionB': 'pillars.jpg'},
+      'sectionBackgroundFit': {'sectionA': 'cover'},
     });
     final back = InvitationDraft.fromJson(d.toJson());
-    expect(back.sectionBackgroundRepeats('sectionA'), isTrue);
-    expect(back.sectionBackgroundRepeats('sectionB'), isFalse);
-    expect(_draft({}).sectionBackgroundFit, isEmpty);
+    expect(back.sectionBackgroundRepeats('sectionA'), isFalse);
+    expect(back.sectionBackgroundRepeats('sectionB'), isTrue);
   });
 }

@@ -4003,7 +4003,7 @@ class _SectionsReorderListState extends State<_SectionsReorderList> {
                             onChanged: (v) => design.setSectionBackgroundRepeat(section.type, v),
                             title: const Text('أعمدة متصلة بين الأقسام', style: TextStyle(fontSize: 12)),
                             subtitle: const Text(
-                              'الصورة بعرض ثابت وتتكرر لتحت بدل ما تتمدد بحجم القسم. للأعمدة والإطارات.',
+                              'الصورة بعرض ثابت وتتكرر لتحت. اطفيه لو الصورة صورة عادية وتبيها تغطي القسم.',
                               style: TextStyle(fontSize: 11, color: AppColors.textMuted),
                             ),
                           ),
