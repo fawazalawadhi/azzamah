@@ -186,6 +186,15 @@ async function until(fn, ms = 8000) {
   check('form prefilled from template', f.elements.hostIntroText.value === 'يتشرف آل القالب بدعوتكم');
 
   const type = (name, v) => { f.elements[name].value = v; f.elements[name].dispatchEvent(new w.Event('input', { bubbles: true })); };
+  // البرنامج والتعليمات: القالب مخفي فيه البرنامج، فيبدأ فاضي
+  check('program starts empty when the template hides it', w.document.querySelectorAll('#progList .prow').length === 0);
+  click($('progAdd'));
+  const prow = w.document.querySelector('#progList .prow');
+  const setRow = (cls, v) => { const el = prow.querySelector(cls); el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+  setRow('.p-label', 'الاستقبال');
+  setRow('.p-time', '21:00');
+  type('rulesText', 'يمنع التدخين\n\nيمنع التصوير');
+  type('welcomeNoteText', 'بيت شعر العميل');
   type('titleText', 'سالم وريم');
   type('locationText', 'قاعة الياسمين');
 
@@ -193,6 +202,7 @@ async function until(fn, ms = 8000) {
   await until(() => ($('pv0').srcdoc + $('pv1').srcdoc).includes('سالم وريم'), 15000);
   const pv = $('pv0').srcdoc + $('pv1').srcdoc;
   check('preview generated with names', pv.includes('سالم وريم'));
+  check('preview has program, rules and welcome text', pv.includes('الاستقبال') && pv.includes('09:00 م') && pv.includes('يمنع التصوير') && pv.includes('بيت شعر العميل'));
   check('preview stamp is an overlay in the page', pv.includes('z-index:2147483647'));
   check('preview stamped inside page', pv.includes(encodeURIComponent('معاينة من موقع عزامة').slice(0, 20)) || pv.includes('معاينة من موقع عزامة'));
   check('preview iframe sandbox has no same-origin', $('pv0').getAttribute('sandbox') === 'allow-scripts');
@@ -233,6 +243,9 @@ async function until(fn, ms = 8000) {
   check('inserted pending with wedding + gate', insBody.payment_status === 'pending' && insBody.requested_plan_tier === 'professional' && insBody.owner_user_id === 'user-1');
   check('saved draft uses uploaded cover', insBody.draft_json.coverImagePath === 'https://media.azzamah.com/covers/new.jpg');
   check('saved draft has date', insBody.draft_json.eventDate === '2027-02-12T21:30:00.000');
+  check('saved program in app format', JSON.stringify(insBody.draft_json.programItems.map((x) => [x.label, x.time])) === JSON.stringify([['الاستقبال', '09:00 م']]) && !!insBody.draft_json.programItems[0].id);
+  check('saved rules without empty lines', JSON.stringify(insBody.draft_json.rulesList) === JSON.stringify(['يمنع التدخين', 'يمنع التصوير']));
+  check('program section turned on', insBody.draft_json.sections.some((x) => x.type === 'sectionD' && x.enabled === true));
   check('nothing uploaded to guest pages yet', !calls.some((c) => c.url.includes('invitations-html')));
 
   check('web never publishes guest page', !calls.some(c=>c.url.includes('/storage/v1/object/invitations-html/')));

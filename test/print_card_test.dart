@@ -4,11 +4,18 @@ import 'package:azzamah/services/html_export/invitation_html_generator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+const _types = ['sectionA', 'sectionB', 'sectionC', 'sectionD', 'sectionE', 'sectionF', 'rsvp'];
+
 /// بطاقة الطباعة: زر PDF يطبع بطاقة وحدة بصفحة وحدة بدل الصفحة الطويلة.
 void main() {
   setUpAll(() => initializeDateFormatting('ar'));
 
-  InvitationDraft draft({bool pdf = true, int programs = 2, int rules = 2}) => InvitationDraft.fromJson({
+  InvitationDraft draft({bool pdf = true, int programs = 2, int rules = 2, bool programShown = true}) =>
+      InvitationDraft.fromJson({
+        'sections': [
+          for (var i = 0; i < _types.length; i++)
+            {'type': _types[i], 'enabled': _types[i] == 'sectionD' ? programShown : _types[i] != 'sectionE', 'order': i},
+        ],
         'titleText': 'دعوة',
         'slug': 'print-card',
         'showPdfButton': pdf,
@@ -52,6 +59,17 @@ void main() {
     }
     for (final s in ['countdown', 'rsvp', 'map-button', 'qr', 'gift']) {
       expect(c.toLowerCase(), isNot(contains(s)), reason: s);
+    }
+  });
+
+  test('البرنامج والتعليمات ما ينطبعون لو صاحب الدعوة مخفيهم', () async {
+    final c = card(await generateInvitationHtml(draft(programShown: false), limits: plus));
+    for (final s in ['برنامج الحفل', 'فقرة رقم 0', 'التعليمات', 'تعليمة رقم 1']) {
+      expect(c, isNot(contains(s)), reason: s);
+    }
+    // باقي البطاقة يبقى.
+    for (final s in ['ام البراء', 'فاطمة', 'القاعة الزرقاء']) {
+      expect(c, contains(s), reason: s);
     }
   });
 

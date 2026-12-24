@@ -654,10 +654,22 @@
     d.filterCamera = true;
     if (['heart', 'circle', 'square', 'arch', 'oval', 'seal', 'star'].indexOf(d.gateShape) < 0) d.gateShape = 'heart';
     // لو العميل كتب بياناته من قبل، تنتقل للقالب الجديد.
-    if (keep && (state.templateId || state.needTemplate)) {
-      ['titleText', 'hostIntroText', 'hostFamilyLine1', 'hostFamilyLine2', 'locationText', 'locationMapUrl',
-        'closingNamesText', 'whatsappNumber', 'eventDate'].forEach(function (k) { if (keep[k]) d[k] = keep[k]; });
+    var carry = !!(keep && (state.templateId || state.needTemplate));
+    var ed = (carry && state.edited) || {};
+    state.edited = { program: !!ed.program, rules: !!ed.rules };
+    if (carry) {
+      FIELDS.concat(['eventDate']).forEach(function (k) { if (keep[k]) d[k] = keep[k]; });
+      // البرنامج والتعليمات: تنتقل بس لو العميل عدّلها (وإلا ياخذ اللي بالقالب الجديد).
+      if (ed.program) d.programItems = keep.programItems || [];
+      if (ed.rules) d.rulesList = keep.rulesList || [];
     }
+    // قالب مخفي فيه البرنامج: نفضّي فقراته التجريبية (ما تطلع للضيف أصلاً)،
+    // عشان ما ترجع تطلع لو العميل أضاف فقرة.
+    if (!sectionDOn(d)) {
+      if (!ed.program) d.programItems = [];
+      if (!ed.rules) d.rulesList = [];
+    }
+    if ((d.programItems || []).length || (d.rulesList || []).length) enableSectionD(d);
     if (state.coverData) d.coverImagePath = state.coverData;
     state.templateId = t.id;
     state.templateName = t.name;
@@ -670,11 +682,148 @@
   }
 
   // ---------------------------------------------------------------- البيانات
-  var FIELDS = ['titleText', 'hostIntroText', 'hostFamilyLine1', 'hostFamilyLine2', 'locationText', 'locationMapUrl', 'closingNamesText', 'whatsappNumber'];
+  var FIELDS = ['titleText', 'welcomeNoteText', 'hostIntroText', 'hostFamilyLine1', 'hostFamilyLine2', 'attendanceNoteText',
+    'locationText', 'locationMapUrl', 'closingNamesText', 'whatsappNumber'];
+
+  // ---------------------------------------------------------------- البرنامج والتعليمات
+  // نفس حقول التطبيق: programItems = [{id, time, label}] و rulesList = [نص]،
+  // والوقت بنفس صيغة محرر التطبيق «09:30 م». حد الباقة (البسيطة 4 فقرات
+  // و5 تعليمات) يطبّقه المولّد بصفحة الضيف، وهنا نعرضه للعميل بس.
+  var PROGRAM_SUGGESTIONS = ['الاستقبال', 'كلمة الترحيب', 'الشبكة', 'الزفة', 'العشاء', 'قطع الكيك', 'فقرة شعرية', 'صلاة العشاء', 'الوداع'];
+  var PROGRAM_UI_MAX = 15;
+
+  function planLimit(key) {
+    var v = (LIMITS[state.plan] || LIMITS.plus)[key];
+    return typeof v === 'number' ? v : null;
+  }
+
+  // القسم D (البرنامج والتعليمات) مقفول افتراضياً بالدعوات الجديدة، فنفعّله
+  // أول ما يصير فيه برنامج أو تعليمات (نفس _ensureSectionEnabled بالتطبيق).
+  var DEFAULT_SECTIONS = ['sectionA', 'sectionB', 'sectionC', 'sectionD', 'sectionE', 'sectionF', 'rsvp'];
+  function sectionDOn(d) {
+    if (!Array.isArray(d.sections) || !d.sections.length) return false;
+    var s = d.sections.filter(function (x) { return x && x.type === 'sectionD'; })[0];
+    return !!(s && s.enabled);
+  }
+  function enableSectionD(d) {
+    if (!Array.isArray(d.sections) || !d.sections.length) {
+      d.sections = DEFAULT_SECTIONS.map(function (t, i) { return { type: t, enabled: t !== 'sectionE', order: i }; });
+      return;
+    }
+    var s = d.sections.filter(function (x) { return x && x.type === 'sectionD'; })[0];
+    if (s) s.enabled = true;
+    else d.sections.push({ type: 'sectionD', enabled: true, order: d.sections.length });
+  }
+
+  function toLatinDigits(s) {
+    return String(s || '').replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+      .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); });
+  }
+  // «09:30 م» -> «21:30» لحقل الوقت. نص حر (مثل «بعد العشاء») يرجّع ''.
+  function timeToInput(t) {
+    var m = toLatinDigits(t).trim().match(/^(\d{1,2}):(\d{2})\s*(ص|م|AM|PM|am|pm)?$/);
+    if (!m) return '';
+    var h = +m[1], min = +m[2];
+    if (h > 23 || min > 59) return '';
+    var pm = m[3] === 'م' || /pm/i.test(m[3] || ''), am = m[3] === 'ص' || /am/i.test(m[3] || '');
+    if (pm && h < 12) h += 12;
+    if (am && h === 12) h = 0;
+    return (h < 10 ? '0' : '') + h + ':' + m[2];
+  }
+  // «21:30» -> «09:30 م» (نفس DateFormat('hh:mm a', 'ar') بالتطبيق).
+  function inputToTime(v) {
+    var m = String(v || '').match(/^(\d{2}):(\d{2})/);
+    if (!m) return '';
+    var h = +m[1], ap = h < 12 ? 'ص' : 'م';
+    h = h % 12 || 12;
+    return (h < 10 ? '0' : '') + h + ':' + m[2] + ' ' + ap;
+  }
+
+  function newProgramId() { return 'prog_q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  function renderProgram() {
+    var d = state.draft || {};
+    var items = Array.isArray(d.programItems) ? d.programItems : [];
+    var max = planLimit('max_program_items');
+    $('progList').innerHTML = items.map(function (it, i) {
+      var tv = timeToInput(it.time);
+      var free = !tv && String(it.time || '').trim();
+      return '<div class="prow' + (max != null && i >= max ? ' over' : '') + '" data-id="' + esc(it.id) + '">' +
+        '<input class="p-label" list="progSug" maxlength="80" placeholder="الفقرة، مثل الاستقبال" aria-label="الفقرة" value="' + esc(it.label) + '">' +
+        '<input class="p-time" type="time" aria-label="وقت الفقرة" value="' + esc(tv) + '"' + (free ? ' title="' + esc(it.time) + '"' : '') + '>' +
+        '<button type="button" class="p-del" aria-label="احذف الفقرة">×</button></div>';
+    }).join('');
+    if (!$('progSug').children.length) {
+      $('progSug').innerHTML = PROGRAM_SUGGESTIONS.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+    }
+    var cap = max != null ? max : PROGRAM_UI_MAX;
+    $('progAdd').disabled = items.length >= cap;
+    $('progLimit').textContent = max == null ? '' :
+      (items.length > max ? 'باقتك تعرض أول ' + max + ' فقرات بس' : 'باقتك تعرض حتى ' + max + ' فقرات');
+    renderRulesLimit();
+  }
+
+  function renderRulesLimit() {
+    var d = state.draft || {};
+    var max = planLimit('max_rules_lines');
+    var n = (d.rulesList || []).filter(function (r) { return String(r).trim(); }).length;
+    $('rulesLimit').textContent = max == null ? '' :
+      (n > max ? 'باقتك تعرض أول ' + max + ' تعليمات بس' : 'باقتك تعرض حتى ' + max + ' تعليمات');
+  }
+
+  function markEdited(k) {
+    state.edited = state.edited || {};
+    state.edited[k] = true;
+  }
+
+  function onProgramInput(row, el) {
+    var d = state.draft;
+    var it = (d.programItems || []).filter(function (x) { return x.id === row.getAttribute('data-id'); })[0];
+    if (!it) return;
+    if (el.classList.contains('p-label')) it.label = el.value;
+    else if (el.classList.contains('p-time')) { it.time = inputToTime(el.value); el.removeAttribute('title'); }
+    markEdited('program');
+    enableSectionD(d);
+  }
+
+  function onProgramClick(e) {
+    if (!state.draft) return;
+    var d = state.draft;
+    if (!Array.isArray(d.programItems)) d.programItems = [];
+    if (e.target.closest('#progAdd')) {
+      d.programItems.push({ id: newProgramId(), time: '', label: '' });
+    } else {
+      var del = e.target.closest('.p-del');
+      if (!del) return;
+      var id = del.closest('.prow').getAttribute('data-id');
+      d.programItems = d.programItems.filter(function (x) { return x.id !== id; });
+    }
+    markEdited('program');
+    enableSectionD(d);
+    renderProgram();
+    if (e.target.closest('#progAdd')) {
+      var last = qsa('.prow .p-label', $('progList')).pop();
+      if (last) last.focus();
+    }
+    save();
+    refreshPreview();
+  }
+
+  // الصفوف الفاضية تنحذف قبل الحفظ (المولّد يتجاهلها أصلاً).
+  function cleanProgramAndRules(d) {
+    if (Array.isArray(d.programItems)) {
+      d.programItems = d.programItems.filter(function (x) { return String(x.label || '').trim() || String(x.time || '').trim(); });
+    }
+    if (Array.isArray(d.rulesList)) {
+      d.rulesList = d.rulesList.map(function (r) { return String(r).trim(); }).filter(Boolean);
+    }
+  }
 
   function fillForm() {
     var f = $('form'), d = state.draft || {};
     FIELDS.forEach(function (k) { if (f.elements[k]) f.elements[k].value = d[k] || ''; });
+    f.elements.rulesText.value = (Array.isArray(d.rulesList) ? d.rulesList : []).join('\n');
+    renderProgram();
     var occ = OCCASIONS.filter(function (o) { return o.id === (d.category || state.occasion); })[0];
     if (occ) f.elements.titleText.placeholder = occ.names;
     if (d.eventDate) {
@@ -694,6 +843,15 @@
       state.draft.eventDate = f.elements.date.value ? f.elements.date.value + 'T' + (f.elements.time.value || '20:00') + ':00.000' : null;
     } else if (FIELDS.indexOf(el.name) >= 0) {
       state.draft[el.name] = el.value;
+    } else if (el.name === 'rulesText') {
+      state.draft.rulesList = el.value.split('\n');
+      markEdited('rules');
+      if (el.value.trim()) enableSectionD(state.draft);
+      renderRulesLimit();
+    } else if (el.closest && el.closest('.prow')) {
+      onProgramInput(el.closest('.prow'), el);
+    } else {
+      return;
     }
     $('formError').hidden = true;
     save();
@@ -914,6 +1072,7 @@
     btn.textContent = 'نحفظ دعوتك...';
     // زر PDF يتبع الباقة (البسيطة ما فيها PDF)، ونفس الشي يسويه السيرفر.
     if (state.draft && !(LIMITS[state.plan] || {}).allow_pdf) state.draft.showPdfButton = false;
+    if (state.draft) cleanProgramAndRules(state.draft);
     uploadCoverIfNeeded().then(function () {
       if (!state.invitation) return insertInvitation();
       return updateInvitation().catch(function (e) {
@@ -1140,6 +1299,8 @@
     var gate = awaiting(r) ? r.requested_gate === true : (r.max_qr_tickets_override || 0) > 0;
     state.invitation = { id: r.id, slug: r.slug, ref: r.reference_code, tier: tier, gate: gate || tier === 'professional' };
     state.draft = r.draft_json;
+    // برنامجها وتعليماتها كتبها العميل، فتبقى لو غيّر القالب.
+    state.edited = { program: true, rules: true };
     if (tier) setOrderFromTier(tier, gate);
     save();
     show('pay');
@@ -1264,6 +1425,8 @@
     });
 
     $('form').addEventListener('input', onFormInput);
+    $('form').addEventListener('change', function (e) { if (e.target.classList && e.target.classList.contains('p-time')) onFormInput(e); });
+    $('progGroup').addEventListener('click', onProgramClick);
     $('form').addEventListener('submit', function (e) { e.preventDefault(); });
     $('coverFile').addEventListener('change', onCover);
     $('publishBtn').addEventListener('click', publish);
