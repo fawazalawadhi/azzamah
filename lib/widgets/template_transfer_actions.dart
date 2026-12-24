@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/template_model.dart' show TemplateModel, paidTierAtLeast;
+import '../models/template_name.dart';
 import '../providers/auth_provider.dart';
 import '../providers/design_provider.dart';
 import '../providers/template_provider.dart';
@@ -95,20 +96,29 @@ Future<void> importTemplateWithUi(BuildContext context) async {
   if (!context.mounted) return;
   Navigator.of(context, rootNavigator: true).pop();
 
-  // اسم مكرر بقوالبي الخاصة: استبدال أو نسخة جديدة.
+  // الاسم محجوز؟ قالب خاص: استبدال أو نسخة باسم جديد. قالب عام: باسم جديد بس.
   TemplateModel? replace;
   var name = package.name;
-  final clash = provider.privateTemplateNamed(userId, package.name);
+  final clash = await provider.findNameClash(package.name, userId: userId);
+  if (!context.mounted) return;
   if (clash != null) {
+    final canReplace = !clash.isSystemTemplate;
+    final copyName = await provider.freeTemplateName(userId, package.name);
+    if (!context.mounted) return;
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('فيه قالب بنفس الاسم'),
-        content: Text('عندك قالب خاص اسمه «${package.name}». تبي تستبدله بالملف الجديد، أو تحفظ نسخة جديدة؟'),
+        title: const Text('اسم القالب محجوز'),
+        content: Text(canReplace
+            ? 'عندك قالب خاص اسمه «${clash.name}». تبي تستبدله بالملف الجديد، أو تحفظه باسم «$copyName»؟'
+            : 'فيه قالب عام اسمه «${clash.name}». تقدر تحفظ الملف باسم «$copyName».'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          TextButton(onPressed: () => Navigator.pop(ctx, 'copy'), child: const Text('نسخة جديدة')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, 'replace'), child: const Text('استبدال')),
+          if (canReplace) ...[
+            TextButton(onPressed: () => Navigator.pop(ctx, 'copy'), child: const Text('اسم جديد')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, 'replace'), child: const Text('استبدال')),
+          ] else
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, 'copy'), child: const Text('احفظ بالاسم الجديد')),
         ],
       ),
     );
@@ -116,7 +126,7 @@ Future<void> importTemplateWithUi(BuildContext context) async {
     if (choice == 'replace') {
       replace = clash;
     } else {
-      name = provider.uniquePrivateName(userId, package.name);
+      name = copyName;
     }
   }
 
