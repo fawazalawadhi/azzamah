@@ -1488,6 +1488,7 @@ class _ControlsPanel extends StatelessWidget {
 
   /// تبويب "المظهر": الثيمات، الألوان، صورة الخلفية، الخطوط، التأثير المتساقط.
   List<Widget> _appearanceTab(BuildContext context, DesignProvider design, InvitationDraft draft) {
+    final templateMode = design.isAdmin && design.adminTemplatePlan != null;
     return [
       SettingsCard(
         icon: Icons.style_outlined,
@@ -1594,25 +1595,31 @@ class _ControlsPanel extends StatelessWidget {
       SettingsCard(
         icon: Icons.auto_awesome_outlined,
         title: 'التأثير المتساقط',
-        subtitle: 'ورد أو نجوم تتساقط فوق الدعوة',
+        subtitle: 'ورد أو نجوم تتساقط فوق الدعوة (لباقة الزفاف)',
         children: [
           if (!design.planLimits.allowParticles) ...[
             PlanLockNotice(
               compact: true,
               referenceCode: design.referenceCode,
-              message: 'التأثير المتساقط غير متاح بباقتك الحالية',
+              message: 'التأثير المتساقط لباقة الزفاف',
             ),
             const SizedBox(height: 8),
           ],
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            value: draft.fallingAnimationEnabled,
-            onChanged: design.planLimits.allowParticles
-                ? design.setFallingAnimationEnabled
-                : (_) => _showPlanLockDialog(context, design, body: 'التأثير المتساقط غير متاح بباقتك الحالية. قم بترقية باقتك لتفعيل هذه الميزة.'),
+            // العميل على البسيطة يشوفه مطفي حتى لو القالب جاي فيه (المسودة
+            // تحتفظ فيه للترقية). الأدمن وهو يصمم قالب يشوف القيمة ويطفيها.
+            value: draft.fallingAnimationEnabled && (design.planLimits.allowParticles || templateMode),
+            onChanged: (v) {
+              if (design.planLimits.allowParticles || (templateMode && !v)) {
+                design.setFallingAnimationEnabled(v);
+              } else {
+                _showPlanLockDialog(context, design, body: 'التأثير المتساقط لباقة الزفاف. قم بترقية باقتك لتفعيل هذه الميزة.');
+              }
+            },
             title: const Text('تفعيل التأثير المتساقط فوق الدعوة'),
           ),
-          if (draft.fallingAnimationEnabled) ...[
+          if (draft.fallingAnimationEnabled && design.planLimits.allowParticles) ...[
             Wrap(
               spacing: 8,
               runSpacing: 8,
