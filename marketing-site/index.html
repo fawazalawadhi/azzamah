@@ -828,7 +828,82 @@
     .nav-cta .btn-primary{ padding:10px 14px; font-size:13.5px; }
     .nav-cta .nav-login{ width:40px; height:40px; }
   }
+  /* ======================= عرض الدعوة الحي (showcase) =======================
+     كله CSS و SVG بدون صور ولا مكتبات. الحركة transform و opacity بس،
+     وتوقف لما القسم يطلع من الشاشة، وتنطفي مع "تقليل الحركة".
+     خط الأسماء Amiri ينزل من Google بالحروف المستخدمة بس (رابط text= في الرأس). */
+  .showcase{ --sc-gold:linear-gradient(135deg,#FFF0C2 0%,#F2C35B 30%,#C9931F 60%,#F6D98F 100%); --sc-amiri:'Amiri', var(--font-display); position:relative; padding:68px 0 86px; overflow:hidden; color:#F6E7C1; background:radial-gradient(55% 40% at 50% 56%, rgba(242,195,91,.20), transparent 72%), radial-gradient(130% 85% at 50% 0%, #6B1E52 0%, #3a0e2c 55%, #1f0718 100%); }
+  .showcase::before{ content:""; position:absolute; inset:0; background-image:radial-gradient(rgba(242,195,91,.14) 1px, transparent 1.5px); background-size:22px 22px; -webkit-mask-image:radial-gradient(70% 60% at 50% 45%, #000, transparent 75%); mask-image:radial-gradient(70% 60% at 50% 45%, #000, transparent 75%); pointer-events:none; }
+  .showcase::after{ content:""; position:absolute; left:0; right:0; top:0; height:1px; background:linear-gradient(90deg, transparent, rgba(242,195,91,.7), transparent); }
+  .showcase .container{ position:relative; z-index:1; }
+  .showcase .sc-head{ text-align:center; }
+  .showcase .sc-head .eyebrow{ justify-content:center; color:#F2C35B; }
+  .showcase .section-title{ margin-inline:auto; font-family:var(--sc-amiri); font-weight:700; line-height:1.35; background:var(--sc-gold); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#F2C35B; }
+  .showcase .section-sub{ margin-inline:auto; color:rgba(246,231,193,.78); }
+  .sc-stage{ --pw:clamp(220px, 62vw, 290px); --chip:clamp(44px, 12.5vw, 56px); position:relative; width:100%; max-width:520px; margin:38px auto 0; display:flex; justify-content:center; }
+  .sc-stage::before{ content:""; position:absolute; top:8%; bottom:8%; left:50%; width:calc(var(--pw) * 1.5); transform:translateX(-50%); border-radius:50%; background:radial-gradient(closest-side, rgba(242,195,91,.26), rgba(242,195,91,.08) 60%, transparent); pointer-events:none; }
+  .sc-phone{ position:relative; width:var(--pw); height:calc(var(--pw) * 2.06); font-size:calc(var(--pw) / 28); padding:.5em; border-radius:3em; border:.22em solid transparent; background:linear-gradient(#150910,#150910) padding-box, linear-gradient(145deg,#FFF0C2,#C9931F 30%,#5e3d0c 52%,#E7C26E 78%,#FFF4D0) border-box; box-shadow:0 50px 80px -34px rgba(0,0,0,.8), 0 0 0 1px rgba(0,0,0,.4), 0 0 70px -10px rgba(242,195,91,.25); z-index:1; }
+  .sc-phone::before, .sc-phone::after{ content:""; position:absolute; right:-.5em; width:.28em; border-radius:.2em; background:linear-gradient(90deg,#8a6216,#F2C35B); }
+  .sc-phone::before{ top:9em; height:3.4em; }
+  .sc-phone::after{ top:13.6em; height:5.5em; }
+  .sc-screen{ position:relative; width:100%; height:100%; border-radius:2.5em; overflow:hidden; background:#FBF7F2; direction:rtl; text-align:center; isolation:isolate; }
+  .sc-screen::after{ content:""; position:absolute; inset:0; z-index:10; pointer-events:none; border-radius:inherit; background:linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 32%); }
+  .sc-notch{ position:absolute; top:.7em; left:50%; width:8em; height:1.7em; margin-left:-4em; border-radius:1em; background:#0d0509; z-index:11; }
+  .sc-inv{ position:absolute; top:0; left:0; right:0; transition:transform 1.25s cubic-bezier(.65,0,.3,1); will-change:transform; }
+  .sc-inv *{ box-sizing:border-box; }
+
+  /* داخل الجوال: صور دعوة حقيقية (قالب عام) مصوّرة من صفحة الضيف نفسها */
+  .sc-inv img{ display:block; width:100%; height:auto; }
+  .sc-screen{ background:#2a1a10; }
+  .sc-dock{ position:absolute; left:0; bottom:.4em; width:100%; height:auto; z-index:6; opacity:0; transform:translateY(1em); transition:opacity .5s, transform .5s; pointer-events:none; }
+  .sc-screen.open .sc-dock{ opacity:1; transform:none; }
+  .sc-ring{ position:absolute; width:4.4em; height:4.4em; margin:-2.2em 0 0 -2.2em; border-radius:50%; border:.18em solid #FFF0C2; box-shadow:0 0 0 .3em rgba(242,195,91,.35), 0 0 1.4em rgba(242,195,91,.9); z-index:7; opacity:0; transform:scale(.6); transition:opacity .35s, transform .35s; pointer-events:none; }
+  .sc-ring.on{ opacity:1; transform:scale(1); animation:scRing 1.4s ease-in-out infinite; }
+  @keyframes scRing{ 50%{ transform:scale(1.12); } }
+
+  /* البوابة: نفس صورة بوابة القالب، تنقسم نصين وتنفتح مثل الدعوة الحقيقية */
+  .sc-gate{ position:absolute; inset:0; z-index:8; pointer-events:none; }
+  .sc-half{ position:absolute; top:0; bottom:0; width:50%; overflow:hidden; transition:transform 1.35s cubic-bezier(.7,0,.25,1); }
+  .sc-half img{ position:absolute; top:0; width:200%; height:100%; object-fit:cover; max-width:none; }
+  .sc-half.r{ right:0; } .sc-half.r img{ right:0; }
+  .sc-half.l{ left:0; } .sc-half.l img{ left:0; }
+  .sc-screen.open .sc-half.r{ transform:translateX(101%); }
+  .sc-screen.open .sc-half.l{ transform:translateX(-101%); }
+  .sc-tap{ position:absolute; width:3.6em; height:3.6em; margin:-1.8em 0 0 -1.8em; border-radius:50%; background:rgba(255,255,255,.45); box-shadow:0 0 0 .15em rgba(255,255,255,.9); z-index:9; opacity:0; pointer-events:none; }
+  .sc-tap.go{ animation:scTap .8s ease-out; }
+  @keyframes scTap{ 0%{ opacity:0; transform:scale(1.4); } 30%{ opacity:1; transform:scale(.8); } 100%{ opacity:0; transform:scale(1.9); } }
+  .sc-note{ margin-top:10px; text-align:center; font-size:13px; color:rgba(246,231,193,.55); }
+
+  /* الأيقونات حول الجوال: زجاج غامق بحافة ذهبية، والنشطة ذهبية */
+  .sc-chip{ position:absolute; z-index:2; width:var(--chip); height:var(--chip); border-radius:30%; display:grid; place-items:center; cursor:pointer; color:#F2C35B; background:linear-gradient(145deg, rgba(122,40,96,.55), rgba(46,11,36,.75)); border:1px solid rgba(242,195,91,.38); box-shadow:0 14px 30px -14px rgba(0,0,0,.7); transition:transform .35s cubic-bezier(.3,1.4,.5,1), background .3s, color .3s, box-shadow .3s; animation:scFloat 5s ease-in-out infinite; will-change:transform; }
+  .sc-chip svg{ width:46%; height:46%; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .sc-chip.s{ right:calc(50% - var(--pw) / 2 - var(--chip) * .62); }
+  .sc-chip.e{ left:calc(50% - var(--pw) / 2 - var(--chip) * .62); animation-delay:-2.5s; }
+  .sc-chip.wa{ color:#3ddc84; }
+  .sc-chip.on{ background:var(--sc-gold); color:#4A1238; border-color:#FFF0C2; transform:scale(1.14); box-shadow:0 0 0 5px rgba(242,195,91,.16), 0 16px 34px -10px rgba(242,195,91,.65); }
+  .sc-chip.wa.on{ background:linear-gradient(135deg,#3ddc84,#1fa855); color:#fff; border-color:#b9f5d2; box-shadow:0 0 0 5px rgba(61,220,132,.16), 0 16px 34px -10px rgba(31,168,85,.7); }
+  .sc-chip:focus-visible{ outline:3px solid #FFF0C2; outline-offset:3px; }
+  @keyframes scFloat{ 50%{ translate:0 -6px; } }
+  .sc-cap{ display:flex; align-items:center; justify-content:center; min-height:58px; width:fit-content; max-width:min(360px, 100%); margin:30px auto 0; padding:10px 22px; border-radius:999px; border:1px solid rgba(242,195,91,.35); background:rgba(255,255,255,.06); text-align:center; font-weight:700; font-size:16px; color:#FFE7B0; line-height:1.6; transition:opacity .3s; }
+  .sc-cap.fade{ opacity:0; }
+  .sc-steps{ display:flex; gap:6px; justify-content:center; margin-top:14px; }
+  .sc-steps i{ width:7px; height:7px; border-radius:4px; background:rgba(242,195,91,.28); transition:width .3s, background .3s; }
+  .sc-steps i.on{ width:22px; background:#F2C35B; }
+  .sc-cta{ text-align:center; margin-top:26px; }
+  .sc-cta .btn{ background:linear-gradient(100deg,#B8862B,#F2C35B,#FFF0C2,#F2C35B,#B8862B); background-size:240% 100%; color:#3a0e2c; box-shadow:0 14px 34px -12px rgba(242,195,91,.6); animation:shimmer 5s linear infinite; }
+  .sc-paused .sc-chip, .sc-paused .sc-ring, .sc-paused .sc-cta .btn{ animation-play-state:paused; }
+
+  /* تقليل الحركة: الدعوة مفتوحة وتنزل فيها بإصبعك، والأيقونات توديك للقسم */
+  @media (prefers-reduced-motion: reduce){
+    .sc-gate, .sc-tap, .sc-dock, .sc-ring{ display:none; }
+    .sc-screen{ overflow-y:auto; }
+    .sc-inv{ position:relative; transition:none; transform:none !important; }
+    .sc-chip, .sc-cta .btn{ animation:none; transition:none; }
+  }
 </style>
+<!-- خط أسماء عرض الدعوة الحي: Amiri بالحروف المستخدمة بس -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap&text=%D8%A8%D8%A9%D8%AA%D8%AD%D8%AF%D8%B6%D8%B9%D9%81%D9%83%D9%86%D9%88%D9%8A">
 </head>
 <body>
 
@@ -884,6 +959,44 @@
     <div class="hero-visual">
       <img src="assets/images/azzamah-hero-woman.png" alt="عزّامة — امرأة يمنية تحمل مبخرة بالزي التراثي" class="hero-woman-img">
     </div>
+  </div>
+</section>
+
+<!-- ======================= عرض الدعوة الحي ======================= -->
+<section class="showcase" id="showcase" aria-labelledby="sc-title">
+  <div class="container">
+    <div class="sc-head">
+      <div class="eyebrow">شوف الفكرة بنظرة</div>
+      <h2 class="section-title" id="sc-title">دعوة تنفتح بين يدين ضيفك</h2>
+      <p class="section-sub">هذي دعوة حقيقية من قوالب عزّامة، بنفس اللي يشوفه ضيفك لما يفتح الرابط: بوابة تنفتح، الموقع، الموعد، البرنامج، وتأكيد الحضور.</p>
+    </div>
+
+    <div class="sc-stage" id="sc-stage">
+      <button class="sc-chip s wa" data-step="0" style="top:7%" aria-label="مشاركة الدعوة على واتساب"><svg viewBox="0 0 24 24"><path d="M3.5 20.5l1.3-4.3A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.6c.3 2.7 2.6 5.1 5.4 5.6l1.1-1.2 1.9.9-.4 1.6c-3.8.2-7.9-3.8-7.7-7.6l1.6-.4.9 1.9z"/></svg></button>
+      <button class="sc-chip s" data-step="1" style="top:29%" aria-label="البوابة ونغمة الدعوة"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+      <button class="sc-chip s" data-step="3" style="top:51%" aria-label="حفظ الموعد"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg></button>
+      <button class="sc-chip s" data-step="4" style="top:73%" aria-label="برنامج الحفل"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/></svg></button>
+      <button class="sc-chip e" data-step="2" style="top:13%" aria-label="موقع القاعة"><svg viewBox="0 0 24 24"><path d="M19.5 10c0 5.5-7.5 11.5-7.5 11.5S4.5 15.5 4.5 10a7.5 7.5 0 0 1 15 0z"/><circle cx="12" cy="10" r="2.8"/></svg></button>
+      <button class="sc-chip e" data-step="5" style="top:35%" aria-label="تأكيد الحضور"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.2 12.2l2.6 2.6 5-5.2"/></svg></button>
+      <button class="sc-chip e" data-step="6" style="top:57%" aria-label="التهاني والهدايا"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></button>
+      <button class="sc-chip e" data-step="7" style="top:79%" aria-label="صور الضيوف"><svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4.5A2.5 2.5 0 0 0 2 9.5v8A2.5 2.5 0 0 0 4.5 20h15a2.5 2.5 0 0 0 2.5-2.5v-8A2.5 2.5 0 0 0 19.5 7H17z"/><circle cx="12" cy="13" r="3.3"/></svg></button>
+
+      <div class="sc-phone" aria-hidden="true">
+        <div class="sc-screen" id="sc-screen">
+          <div class="sc-notch"></div>
+          <div class="sc-inv" id="sc-inv"><img src="assets/images/showcase/invite-long.webp" width="485" height="3990" alt="" loading="lazy" decoding="async"></div>
+          <img class="sc-dock" src="assets/images/showcase/invite-dock.webp" width="485" height="97" alt="" loading="lazy" decoding="async">
+          <i class="sc-ring" id="sc-ring"></i>
+          <div class="sc-gate"><div class="sc-half r"><img src="assets/images/showcase/invite-gate.webp" width="500" height="992" alt="" decoding="async"></div><div class="sc-half l"><img src="assets/images/showcase/invite-gate.webp" width="500" height="992" alt="" decoding="async"></div></div>
+          <div class="sc-tap" id="sc-tap"></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="sc-cap" id="sc-cap" aria-live="off">توصل الدعوة لضيوفك برابط واحد على واتساب</p>
+    <p class="sc-note">قالب «دار الحجر» بأسماء تجريبية</p>
+    <div class="sc-steps" id="sc-steps" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="sc-cta"><a href="/q/" class="btn btn-primary">صمّم دعوتك الآن</a></div>
   </div>
 </section>
 
@@ -1610,6 +1723,96 @@
     <path d="M16.004 3C9.377 3 4 8.373 4 15c0 2.386.7 4.61 1.902 6.484L4 29l7.72-1.865A11.94 11.94 0 0 0 16.004 27C22.63 27 28 21.627 28 15S22.63 3 16.004 3Zm0 21.75c-1.99 0-3.85-.55-5.44-1.51l-.39-.23-4.58 1.107 1.13-4.46-.25-.4A9.71 9.71 0 0 1 5.25 15c0-5.93 4.82-10.75 10.754-10.75S26.75 9.07 26.75 15 21.938 24.75 16.004 24.75Zm5.68-7.98c-.31-.156-1.83-.9-2.11-1.002-.283-.104-.49-.156-.696.156-.207.312-.8 1.002-.98 1.208-.18.207-.36.233-.67.078-.31-.156-1.31-.483-2.5-1.542-.923-.822-1.548-1.837-1.73-2.148-.18-.312-.02-.48.137-.635.14-.14.31-.36.465-.542.155-.182.207-.312.31-.52.104-.208.052-.39-.026-.546-.078-.156-.696-1.68-.954-2.302-.252-.605-.508-.523-.696-.533l-.593-.01c-.207 0-.543.078-.827.39-.283.313-1.082 1.058-1.082 2.58 0 1.522 1.107 2.994 1.26 3.202.156.208 2.176 3.324 5.273 4.66.737.318 1.312.508 1.76.65.74.235 1.413.202 1.945.123.593-.088 1.83-.748 2.088-1.47.259-.723.259-1.343.182-1.47-.078-.13-.284-.208-.594-.364Z"/>
   </svg>
 </a>
+
+<script>
+/* عرض الدعوة الحي: صور دعوة حقيقية (قالب «دار الحجر» العام) تنفتح بوابتها وتنزل لحالها.
+   يشتغل بس لما القسم ظاهر، ويوقف لما يختفي أو الصفحة بالخلفية. */
+(function(){
+  var stage = document.getElementById('sc-stage'); if(!stage) return;
+  var screen = document.getElementById('sc-screen'), inv = document.getElementById('sc-inv'),
+      cap = document.getElementById('sc-cap'), tap = document.getElementById('sc-tap'), ring = document.getElementById('sc-ring'),
+      dots = document.getElementById('sc-steps').children, chips = stage.querySelectorAll('.sc-chip'),
+      section = stage.parentNode.parentNode;
+  var IMG_W = 485, IMG_H = 3990;   /* مقاس صورة الدعوة الطويلة */
+  /* y: وين تنزل الدعوة (بكسل من الصورة). tap و ring: [x, y] نسبة من الشاشة، أو 'dock' لزر بالشريط السفلي */
+  var steps = [
+    { cap:'توصل الدعوة لضيوفك برابط واحد على واتساب', wait:2600, y:0 },
+    { cap:'يضغط الضيف وتنفتح الدعوة مع نغمتها', wait:3000, y:0 },
+    { cap:'يوصل للقاعة من الخريطة مباشرة', wait:2800, y:1300 },
+    { cap:'يحفظ الموعد في تقويم جواله بلمسة', wait:2800, y:1640 },
+    { cap:'برنامج الحفل مرتب بالوقت', wait:3000, y:2160 },
+    { cap:'يؤكد حضوره، وتوصلك الردود أول بأول', wait:3200, y:IMG_H, rsvp:true },
+    { cap:'ويرسل تهنئته وهديته من نفس الدعوة', wait:2600, y:IMG_H, dock:0.313 },
+    { cap:'ويشارك صوره من الحفل مع أصحاب المناسبة', wait:2800, y:IMG_H, dock:0.5, up:true }
+  ];
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var dockEl = screen.querySelector('.sc-dock');
+
+  function mark(i){
+    for(var k = 0; k < chips.length; k++) chips[k].classList.toggle('on', +chips[k].dataset.step === i);
+    for(var d = 0; d < dots.length; d++) dots[d].classList.toggle('on', d === i);
+    cap.classList.add('fade');
+    setTimeout(function(){ cap.textContent = steps[i].cap; cap.classList.remove('fade'); }, 220);
+  }
+  var curY = 0;
+  function scrollTo(i){
+    var s = screen.clientWidth / IMG_W, max = Math.max(0, IMG_H * s - screen.clientHeight);
+    var y = Math.min(max, steps[i].y * s);
+    curY = y;
+    if(reduce) screen.scrollTop = y; else inv.style.transform = 'translateY(' + (-y) + 'px)';
+  }
+  /* موضع بالشاشة: x,y نسبة؛ ولو dock، y على زر الشريط السفلي */
+  function place(el, x, y){ el.style.left = (x * 100) + '%'; el.style.top = y + 'px'; }
+  function dockY(up){ var r = dockEl.offsetHeight; return dockEl.offsetTop + r * (up ? 0.36 : 0.62); }
+  function tapAt(x, y){ place(tap, x, y); tap.classList.remove('go'); void tap.offsetWidth; tap.classList.add('go'); }
+  function ringAt(x, y){ if(x == null){ ring.classList.remove('on'); return; } place(ring, x, y); ring.classList.add('on'); }
+
+  if(reduce){
+    screen.classList.add('open'); mark(1);
+    for(var c = 0; c < chips.length; c++) chips[c].addEventListener('click', function(){ var i = +this.dataset.step; mark(i); scrollTo(i); });
+    return;
+  }
+
+  var step = 0, timer = 0, live = false, sub = [];
+  function later(fn, ms){ sub.push(setTimeout(fn, ms)); }
+  function show(i){
+    sub.forEach(clearTimeout); sub = [];
+    step = i; mark(i); ringAt(null);
+    var st = steps[i];
+    if(i === 0){
+      screen.classList.remove('open');
+      later(function(){ inv.style.transition = 'none'; scrollTo(0); void inv.offsetWidth; inv.style.transition = ''; }, 1400);
+      return;
+    }
+    if(i === 1 && !screen.classList.contains('open')){
+      tapAt(0.5, screen.clientHeight * 0.49);
+      later(function(){ screen.classList.add('open'); }, 420);
+    } else screen.classList.add('open');
+    scrollTo(i);
+    if(st.rsvp) later(function(){
+      /* زر «سأحضر» في الصورة: x=0.656 (من اليسار)، y=3826 من 3990 */
+      var s = screen.clientWidth / IMG_W, y = 3826 * s - curY;
+      tapAt(0.656, y); later(function(){ ringAt(0.656, y); }, 300);
+    }, 1400);
+    if(st.dock) later(function(){ var y = dockY(st.up); tapAt(st.dock, y); ringAt(st.dock, y); }, 500);
+  }
+  function loop(){ timer = setTimeout(function(){ show((step + 1) % steps.length); loop(); }, steps[step].wait); }
+  function play(){ if(live) return; live = true; section.classList.remove('sc-paused'); loop(); }
+  function pause(){ if(!live) return; live = false; clearTimeout(timer); section.classList.add('sc-paused'); }
+  for(var c2 = 0; c2 < chips.length; c2++) chips[c2].addEventListener('click', function(){
+    clearTimeout(timer); show(+this.dataset.step); if(live) loop();
+  });
+
+  mark(0);
+  var seen = false;
+  if('IntersectionObserver' in window){
+    var scIO = new IntersectionObserver(function(es){ seen = es[0].isIntersecting; seen && !document.hidden ? play() : pause(); }, { threshold: .3 });
+    scIO.observe(stage);
+  } else { seen = true; play(); }
+  document.addEventListener('visibilitychange', function(){ document.hidden ? pause() : (seen && play()); });
+  window.addEventListener('resize', function(){ scrollTo(step); });
+})();
+</script>
 
 </body>
 </html>
