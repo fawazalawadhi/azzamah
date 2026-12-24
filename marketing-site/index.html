@@ -852,93 +852,27 @@
   .sc-inv{ position:absolute; top:0; left:0; right:0; transition:transform 1.25s cubic-bezier(.65,0,.3,1); will-change:transform; }
   .sc-inv *{ box-sizing:border-box; }
 
-  /* الغلاف: ورق عاجي وإطار ذهبي */
-  .sc-cover{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.55em; padding:3.4em 2em 4.4em; color:#7A6573; background:radial-gradient(110% 70% at 50% 40%, #FFFDF8 0%, #F7EFE3 55%, #EBDCC6 100%); overflow:hidden; }
-  .sc-arch{ position:absolute; inset:2.6em 1.5em 3.6em; border:.14em solid #C9931F; border-radius:12em 12em 1em 1em; box-shadow:inset 0 0 0 .3em rgba(255,253,248,.9), inset 0 0 0 .38em rgba(201,147,31,.55); }
-  .sc-arch::before{ content:""; position:absolute; top:-.55em; left:50%; width:1em; height:1em; margin-left:-.5em; transform:rotate(45deg); background:var(--sc-gold); box-shadow:0 0 0 .2em #FBF4E8; }
-  .sc-arch::after{ content:""; position:absolute; bottom:-.5em; left:50%; width:.9em; height:.9em; margin-left:-.45em; transform:rotate(45deg); background:var(--sc-gold); box-shadow:0 0 0 .2em #F1E6D5; }
-  .sc-bism{ font-family:var(--sc-amiri); font-weight:700; font-size:1.25em; color:#6B1E52; }
-  .sc-small{ font-size:1.02em; line-height:1.75; color:#7A6573; max-width:16em; }
-  .sc-names{ font-family:var(--sc-amiri); font-weight:700; font-size:3.3em; line-height:1.2; background:linear-gradient(180deg,#E9C46A 0%,#B8862B 55%,#8a6216 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#B8862B; }
-  .sc-names i{ display:block; font-style:normal; font-size:.5em; line-height:1.1; }
-  .sc-orn{ display:flex; align-items:center; gap:.45em; width:9em; }
-  .sc-orn::before, .sc-orn::after{ content:""; flex:1; height:.08em; background:linear-gradient(90deg, transparent, #C9931F); }
-  .sc-orn::after{ transform:scaleX(-1); }
-  .sc-orn i{ width:.5em; height:.5em; transform:rotate(45deg); background:#C9931F; }
-  .sc-date-mini{ padding:.35em 1.3em; border:.08em solid rgba(201,147,31,.7); border-radius:2em; font-size:1.02em; font-weight:700; color:#6B1E52; background:rgba(255,255,255,.55); }
-  .sc-dot{ position:absolute; top:-1em; width:.32em; height:.32em; border-radius:50%; background:#E9C46A; box-shadow:0 0 .4em #F2C35B; opacity:.75; animation:scFall 7s linear infinite; }
-  @keyframes scFall{ to{ transform:translateY(62em); } }
+  /* داخل الجوال: صور دعوة حقيقية (قالب عام) مصوّرة من صفحة الضيف نفسها */
+  .sc-inv img{ display:block; width:100%; height:auto; }
+  .sc-screen{ background:#2a1a10; }
+  .sc-dock{ position:absolute; left:0; bottom:.4em; width:100%; height:auto; z-index:6; opacity:0; transform:translateY(1em); transition:opacity .5s, transform .5s; pointer-events:none; }
+  .sc-screen.open .sc-dock{ opacity:1; transform:none; }
+  .sc-ring{ position:absolute; width:4.4em; height:4.4em; margin:-2.2em 0 0 -2.2em; border-radius:50%; border:.18em solid #FFF0C2; box-shadow:0 0 0 .3em rgba(242,195,91,.35), 0 0 1.4em rgba(242,195,91,.9); z-index:7; opacity:0; transform:scale(.6); transition:opacity .35s, transform .35s; pointer-events:none; }
+  .sc-ring.on{ opacity:1; transform:scale(1); animation:scRing 1.4s ease-in-out infinite; }
+  @keyframes scRing{ 50%{ transform:scale(1.12); } }
 
-  /* بطاقات الأقسام */
-  .sc-sec{ position:relative; margin:1.1em 1.1em 0; padding:1.5em 1.1em 1.4em; background:#fff; border:.07em solid rgba(201,147,31,.28); border-radius:1.5em; box-shadow:0 .9em 2em -1.3em rgba(74,18,56,.35); color:#2A1B24; }
-  .sc-sec:last-child{ margin-bottom:6.5em; }
-  .sc-t{ font-family:var(--sc-amiri); font-weight:700; color:#6B1E52; font-size:1.6em; line-height:1.3; margin-bottom:.15em; }
-  .sc-t::after{ content:""; display:block; width:4.5em; height:.5em; margin:.25em auto .55em; background:radial-gradient(circle, #C9931F .17em, transparent .2em) center / .6em .5em no-repeat, linear-gradient(90deg, transparent, #C9931F 40%, transparent 40% 60%, #C9931F 60%, transparent) center / 100% .06em no-repeat; }
-  .sc-p{ font-size:1.08em; line-height:1.6; color:#7A6573; }
-  .sc-big{ font-size:1.45em; font-weight:700; color:#2A1B24; }
-  .sc-btn{ display:inline-flex; align-items:center; justify-content:center; gap:.4em; margin-top:.85em; padding:.6em 1.4em; border-radius:2em; background:linear-gradient(135deg,#8E2A6B,#5a1846); color:#FFE7B0; font-weight:700; font-size:1.05em; box-shadow:0 .5em 1em -.6em rgba(74,18,56,.8); transition:transform .2s, background .3s; }
-  .sc-btn.out{ background:transparent; color:#6B1E52; border:.09em solid #C9931F; box-shadow:none; }
-  .sc-btn svg, .sc-dock svg{ width:1.25em; height:1.25em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .sc-count{ display:flex; gap:.5em; justify-content:center; margin-top:.9em; direction:rtl; }
-  .sc-count div{ width:3.7em; padding:.5em 0 .4em; border-radius:1em; background:linear-gradient(160deg,#7a2860,#4A1238); box-shadow:inset 0 0 0 .07em rgba(242,195,91,.45); }
-  .sc-count b{ display:block; font-size:1.55em; line-height:1.2; color:#FFD37A; font-variant-numeric:tabular-nums; }
-  .sc-count span{ font-size:.82em; color:rgba(246,231,193,.8); }
-  .sc-prog{ position:relative; padding:.2em 0; }
-  .sc-prog::before{ content:""; position:absolute; top:1.2em; bottom:1.2em; left:50%; width:.1em; margin-left:-.05em; background:linear-gradient(#E9C46A,#C9931F,#E9C46A); }
-  .sc-row{ position:relative; display:grid; grid-template-columns:1fr 2.7em 1fr; align-items:center; gap:.6em; margin:.55em 0; }
-  .sc-row .ic{ grid-column:2; width:2.7em; height:2.7em; border-radius:50%; background:linear-gradient(145deg,#8E2A6B,#4A1238); color:#FFD37A; display:grid; place-items:center; box-shadow:0 0 0 .12em #E9C46A, 0 0 0 .32em #fff; }
-  .sc-row .ic svg{ width:1.3em; height:1.3em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .sc-row .tx{ text-align:right; font-size:1.05em; line-height:1.35; }
-  .sc-row .tx b{ display:block; font-size:1.15em; }
-  .sc-row .tx small{ color:#B8862B; font-weight:700; }
-  .sc-row:nth-child(even) .tx{ grid-column:3; text-align:left; }
-  .sc-row:nth-child(odd) .tx{ grid-column:1; grid-row:1; }
-  .sc-map{ position:relative; height:9em; margin-top:.5em; border-radius:1em; overflow:hidden; background:#F1E8DC; box-shadow:inset 0 0 0 .07em rgba(201,147,31,.35); }
-  .sc-map svg{ position:absolute; inset:0; width:100%; height:100%; }
-  .sc-pin{ position:absolute; left:50%; top:44%; width:2.4em; height:2.4em; margin:-2.4em 0 0 -1.2em; animation:scPin 1.6s ease-in-out infinite; }
-  .sc-pin svg{ width:100%; height:100%; fill:#8E2A6B; stroke:#FFE7B0; stroke-width:1.4; }
-  @keyframes scPin{ 50%{ transform:translateY(-.35em); } }
-  .sc-rsvp{ display:flex; gap:.6em; justify-content:center; }
-  .sc-rsvp .sc-btn{ flex:1; padding-inline:.6em; }
-  .sc-ok{ display:none; margin-top:.8em; align-items:center; justify-content:center; gap:.4em; color:#2E7D4F; font-weight:700; font-size:1.1em; }
-  .sc-ok svg{ width:1.4em; height:1.4em; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
-  .sc-inv.rsvp-done .sc-ok{ display:flex; animation:scPop .5s ease; }
-  .sc-inv.rsvp-done .sc-yes{ background:linear-gradient(135deg,#3c9a63,#2E7D4F); color:#fff; }
-  @keyframes scPop{ from{ transform:scale(.6); opacity:0; } }
-  .sc-ticket{ display:flex; align-items:center; gap:.9em; padding:.9em; border:.1em dashed #C9931F; border-radius:1.1em; background:#FFFBF2; text-align:right; }
-  .sc-qr{ flex:none; width:5.6em; height:5.6em; padding:.35em; background:#fff; border-radius:.6em; box-shadow:0 0 0 .08em rgba(201,147,31,.45); }
-  .sc-qr svg{ width:100%; height:100%; display:block; }
-  .sc-photos{ display:grid; grid-template-columns:repeat(3,1fr); gap:.4em; margin-top:.6em; }
-  .sc-photos i{ aspect-ratio:1; border-radius:.7em; background:linear-gradient(135deg,#F4E8F0,#d9b5cc); box-shadow:inset 0 0 0 .06em rgba(201,147,31,.35); }
-  .sc-photos i:nth-child(2){ background:linear-gradient(135deg,#FFE9B8,#E9C46A); }
-  .sc-photos i:nth-child(4){ background:linear-gradient(135deg,#B45A93,#6B1E52); }
-  .sc-photos i:nth-child(6){ background:linear-gradient(135deg,#f7e3cf,#d9a77f); }
-
-  /* شريط الأزرار السفلي داخل الدعوة */
-  .sc-dock{ position:absolute; bottom:1.1em; left:50%; transform:translate(-50%, 1em); display:flex; align-items:center; gap:.8em; padding:.45em .9em; border-radius:2.4em; background:rgba(58,14,44,.94); box-shadow:0 .7em 1.6em -.6em rgba(0,0,0,.55), inset 0 0 0 .07em rgba(242,195,91,.4); z-index:6; opacity:0; transition:opacity .5s, transform .5s; direction:rtl; }
-  .sc-dock span{ display:flex; flex-direction:column; align-items:center; font-size:.85em; font-weight:700; color:#F2C35B; min-width:3.4em; }
-  .sc-dock .cam{ width:3.6em; height:3.6em; margin-top:-1.4em; border-radius:50%; justify-content:center; background:var(--sc-gold); color:#4A1238; box-shadow:0 .5em 1.2em -.3em rgba(242,195,91,.8), 0 0 0 .25em rgba(58,14,44,.86); min-width:0; }
-  .sc-screen.open .sc-dock{ opacity:1; transform:translate(-50%,0); }
-
-  /* البوابة: ستارتين مخمل بحافة ذهبية، وختم ذهبي */
-  .sc-gate{ position:absolute; inset:0; z-index:7; pointer-events:none; }
-  .sc-half{ position:absolute; top:0; bottom:0; width:50.5%; background:repeating-linear-gradient(90deg, rgba(0,0,0,.22) 0 .5em, rgba(255,255,255,.06) .5em 1.4em, rgba(0,0,0,.1) 1.4em 2.2em), linear-gradient(180deg,#7a2860,#4A1238 60%,#2e0b24); transition:transform 1.35s cubic-bezier(.7,0,.25,1); }
-  .sc-half::after{ content:""; position:absolute; top:0; bottom:0; width:.35em; background:linear-gradient(180deg,#FFF0C2,#C9931F 40%,#8a6216 70%,#E9C46A); }
-  .sc-half.r{ right:0; box-shadow:inset .6em 0 1.2em -.6em rgba(0,0,0,.5); }
-  .sc-half.r::after{ left:0; }
-  .sc-half.l{ left:0; box-shadow:inset -.6em 0 1.2em -.6em rgba(0,0,0,.5); }
-  .sc-half.l::after{ right:0; }
+  /* البوابة: نفس صورة بوابة القالب، تنقسم نصين وتنفتح مثل الدعوة الحقيقية */
+  .sc-gate{ position:absolute; inset:0; z-index:8; pointer-events:none; }
+  .sc-half{ position:absolute; top:0; bottom:0; width:50%; overflow:hidden; transition:transform 1.35s cubic-bezier(.7,0,.25,1); }
+  .sc-half img{ position:absolute; top:0; width:200%; height:100%; object-fit:cover; max-width:none; }
+  .sc-half.r{ right:0; } .sc-half.r img{ right:0; }
+  .sc-half.l{ left:0; } .sc-half.l img{ left:0; }
   .sc-screen.open .sc-half.r{ transform:translateX(101%); }
   .sc-screen.open .sc-half.l{ transform:translateX(-101%); }
-  .sc-seal{ position:absolute; top:50%; left:50%; width:12.5em; height:12.5em; margin:-6.25em 0 0 -6.25em; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(circle at 34% 28%, #FFF4D0 0%, #F2C35B 30%, #C9931F 62%, #7a5410 100%); box-shadow:0 0 0 .3em rgba(242,195,91,.25), 0 1.4em 2.6em -.6em rgba(0,0,0,.65), inset 0 -.4em .8em rgba(90,55,8,.45), inset 0 .3em .6em rgba(255,255,255,.6); color:#4A1238; transition:opacity .45s, transform .45s; animation:scGlow 2.4s ease-in-out infinite; }
-  .sc-seal::before{ content:""; position:absolute; inset:.75em; border-radius:50%; border:.1em dashed rgba(74,18,56,.45); }
-  .sc-seal b{ position:relative; font-family:var(--sc-amiri); font-size:2.3em; line-height:1.15; }
-  .sc-seal small{ position:relative; margin-top:.45em; padding:.25em .9em; border-radius:1em; background:#4A1238; font-size:.9em; font-weight:700; color:#FFE7B0; }
-  @keyframes scGlow{ 50%{ box-shadow:0 0 0 .9em rgba(242,195,91,.14), 0 1.4em 2.6em -.6em rgba(0,0,0,.65), inset 0 -.4em .8em rgba(90,55,8,.45), inset 0 .3em .6em rgba(255,255,255,.6); } }
-  .sc-screen.open .sc-seal{ opacity:0; transform:scale(1.25); }
-  .sc-tap{ position:absolute; width:3.6em; height:3.6em; margin:-1.8em 0 0 -1.8em; border-radius:50%; background:rgba(255,255,255,.45); box-shadow:0 0 0 .15em rgba(255,255,255,.9); z-index:8; opacity:0; pointer-events:none; }
+  .sc-tap{ position:absolute; width:3.6em; height:3.6em; margin:-1.8em 0 0 -1.8em; border-radius:50%; background:rgba(255,255,255,.45); box-shadow:0 0 0 .15em rgba(255,255,255,.9); z-index:9; opacity:0; pointer-events:none; }
   .sc-tap.go{ animation:scTap .8s ease-out; }
   @keyframes scTap{ 0%{ opacity:0; transform:scale(1.4); } 30%{ opacity:1; transform:scale(.8); } 100%{ opacity:0; transform:scale(1.9); } }
+  .sc-note{ margin-top:10px; text-align:center; font-size:13px; color:rgba(246,231,193,.55); }
 
   /* الأيقونات حول الجوال: زجاج غامق بحافة ذهبية، والنشطة ذهبية */
   .sc-chip{ position:absolute; z-index:2; width:var(--chip); height:var(--chip); border-radius:30%; display:grid; place-items:center; cursor:pointer; color:#F2C35B; background:linear-gradient(145deg, rgba(122,40,96,.55), rgba(46,11,36,.75)); border:1px solid rgba(242,195,91,.38); box-shadow:0 14px 30px -14px rgba(0,0,0,.7); transition:transform .35s cubic-bezier(.3,1.4,.5,1), background .3s, color .3s, box-shadow .3s; animation:scFloat 5s ease-in-out infinite; will-change:transform; }
@@ -957,20 +891,19 @@
   .sc-steps i.on{ width:22px; background:#F2C35B; }
   .sc-cta{ text-align:center; margin-top:26px; }
   .sc-cta .btn{ background:linear-gradient(100deg,#B8862B,#F2C35B,#FFF0C2,#F2C35B,#B8862B); background-size:240% 100%; color:#3a0e2c; box-shadow:0 14px 34px -12px rgba(242,195,91,.6); animation:shimmer 5s linear infinite; }
-  .sc-paused .sc-dot, .sc-paused .sc-chip, .sc-paused .sc-seal, .sc-paused .sc-pin, .sc-paused .sc-cta .btn{ animation-play-state:paused; }
+  .sc-paused .sc-chip, .sc-paused .sc-ring, .sc-paused .sc-cta .btn{ animation-play-state:paused; }
 
   /* تقليل الحركة: الدعوة مفتوحة وتنزل فيها بإصبعك، والأيقونات توديك للقسم */
   @media (prefers-reduced-motion: reduce){
-    .sc-gate, .sc-tap, .sc-dot{ display:none; }
-    .sc-dock{ opacity:1; transform:translate(-50%,0); }
+    .sc-gate, .sc-tap, .sc-dock, .sc-ring{ display:none; }
     .sc-screen{ overflow-y:auto; }
     .sc-inv{ position:relative; transition:none; transform:none !important; }
-    .sc-chip, .sc-pin, .sc-seal, .sc-cta .btn{ animation:none; transition:none; }
+    .sc-chip, .sc-cta .btn{ animation:none; transition:none; }
   }
 </style>
 <!-- خط أسماء عرض الدعوة الحي: Amiri بالحروف المستخدمة بس -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap&text=%D8%A3%D8%A7%D8%A8%D8%A9%D8%AA%D8%AC%D8%AD%D8%AE%D8%AF%D8%B0%D8%B1%D8%B3%D8%B4%D8%B6%D8%B8%D8%B9%D9%81%D9%82%D9%83%D9%84%D9%85%D9%86%D9%87%D9%88%D9%8A">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap&text=%D8%A8%D8%A9%D8%AA%D8%AD%D8%AF%D8%B6%D8%B9%D9%81%D9%83%D9%86%D9%88%D9%8A">
 </head>
 <body>
 
@@ -1035,85 +968,33 @@
     <div class="sc-head">
       <div class="eyebrow">شوف الفكرة بنظرة</div>
       <h2 class="section-title" id="sc-title">دعوة تنفتح بين يدين ضيفك</h2>
-      <p class="section-sub">هذا اللي يشوفه ضيفك لما يفتح رابط دعوتك: بوابة تنفتح، تفاصيل الحفل، الموقع، تأكيد الحضور، وتذكرة الدخول.</p>
+      <p class="section-sub">هذي دعوة حقيقية من قوالب عزّامة، بنفس اللي يشوفه ضيفك لما يفتح الرابط: بوابة تنفتح، الموقع، الموعد، البرنامج، وتأكيد الحضور.</p>
     </div>
 
     <div class="sc-stage" id="sc-stage">
       <button class="sc-chip s wa" data-step="0" style="top:7%" aria-label="مشاركة الدعوة على واتساب"><svg viewBox="0 0 24 24"><path d="M3.5 20.5l1.3-4.3A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.6c.3 2.7 2.6 5.1 5.4 5.6l1.1-1.2 1.9.9-.4 1.6c-3.8.2-7.9-3.8-7.7-7.6l1.6-.4.9 1.9z"/></svg></button>
       <button class="sc-chip s" data-step="1" style="top:29%" aria-label="البوابة ونغمة الدعوة"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
-      <button class="sc-chip s" data-step="2" style="top:51%" aria-label="حفظ الموعد"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg></button>
-      <button class="sc-chip s" data-step="3" style="top:73%" aria-label="برنامج الحفل"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/></svg></button>
-      <button class="sc-chip e" data-step="4" style="top:13%" aria-label="موقع القاعة"><svg viewBox="0 0 24 24"><path d="M19.5 10c0 5.5-7.5 11.5-7.5 11.5S4.5 15.5 4.5 10a7.5 7.5 0 0 1 15 0z"/><circle cx="12" cy="10" r="2.8"/></svg></button>
+      <button class="sc-chip s" data-step="3" style="top:51%" aria-label="حفظ الموعد"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg></button>
+      <button class="sc-chip s" data-step="4" style="top:73%" aria-label="برنامج الحفل"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/></svg></button>
+      <button class="sc-chip e" data-step="2" style="top:13%" aria-label="موقع القاعة"><svg viewBox="0 0 24 24"><path d="M19.5 10c0 5.5-7.5 11.5-7.5 11.5S4.5 15.5 4.5 10a7.5 7.5 0 0 1 15 0z"/><circle cx="12" cy="10" r="2.8"/></svg></button>
       <button class="sc-chip e" data-step="5" style="top:35%" aria-label="تأكيد الحضور"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.2 12.2l2.6 2.6 5-5.2"/></svg></button>
-      <button class="sc-chip e" data-step="6" style="top:57%" aria-label="تذكرة الدخول"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM20.5 14v.01M14 20.5h.01M17.5 20.5h3M20.5 17.5v3"/></svg></button>
+      <button class="sc-chip e" data-step="6" style="top:57%" aria-label="التهاني والهدايا"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></button>
       <button class="sc-chip e" data-step="7" style="top:79%" aria-label="صور الضيوف"><svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4.5A2.5 2.5 0 0 0 2 9.5v8A2.5 2.5 0 0 0 4.5 20h15a2.5 2.5 0 0 0 2.5-2.5v-8A2.5 2.5 0 0 0 19.5 7H17z"/><circle cx="12" cy="13" r="3.3"/></svg></button>
 
       <div class="sc-phone" aria-hidden="true">
         <div class="sc-screen" id="sc-screen">
           <div class="sc-notch"></div>
-          <div class="sc-inv" id="sc-inv">
-            <div class="sc-cover" data-k="1">
-              <div class="sc-arch"></div>
-              <i class="sc-dot" style="left:12%;animation-delay:-1s"></i><i class="sc-dot" style="left:30%;animation-delay:-4.2s"></i><i class="sc-dot" style="left:52%;animation-delay:-2.6s"></i><i class="sc-dot" style="left:70%;animation-delay:-5.5s"></i><i class="sc-dot" style="left:88%;animation-delay:-.4s"></i>
-              <div class="sc-bism">بسم الله الرحمن الرحيم</div>
-              <p class="sc-small">بكل الحب والود نتشرف بدعوتكم لحضور حفل زفاف</p>
-              <div class="sc-orn"><i></i></div>
-              <div class="sc-names">عبدالله<i>و</i>نورة</div>
-              <div class="sc-date-mini">الخميس ١٥ يناير ٢٠٢٧</div>
-            </div>
-            <div class="sc-sec" data-k="2">
-              <div class="sc-t">موعدنا</div>
-              <div class="sc-big">الخميس ١٥ يناير ٢٠٢٧</div>
-              <p class="sc-p">الساعة ٨:٠٠ مساءً</p>
-              <div class="sc-count"><div><b>٢٢</b><span>يوم</span></div><div><b>٠٥</b><span>ساعة</span></div><div><b>٤٠</b><span>دقيقة</span></div><div><b id="sc-sec">٥٩</b><span>ثانية</span></div></div>
-              <span class="sc-btn out"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18M12 13.5v5M9.5 16h5"/></svg>أضف للتقويم</span>
-            </div>
-            <div class="sc-sec" data-k="3">
-              <div class="sc-t">برنامج الحفل</div>
-              <div class="sc-prog">
-                <div class="sc-row"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 21V10l8-6 8 6v11M9.5 21v-6h5v6"/></svg></span><span class="tx"><small>٧:٠٠ م</small><b>الاستقبال</b></span></div>
-                <div class="sc-row"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/><path d="M10 5l2-2 2 2"/></svg></span><span class="tx"><small>٩:٠٠ م</small><b>الزفة</b></span></div>
-                <div class="sc-row"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 3v8a2 2 0 0 0 2 2v8M9 3v8a2 2 0 0 1-2 2M17 21V3c-2 1-3 4-3 7h3"/></svg></span><span class="tx"><small>١٠:٠٠ م</small><b>العشاء</b></span></div>
-                <div class="sc-row"><span class="ic"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span class="tx"><small>١٢:٠٠ ص</small><b>الوداع</b></span></div>
-              </div>
-            </div>
-            <div class="sc-sec" data-k="4">
-              <div class="sc-t">موقع الحفل</div>
-              <div class="sc-big">قاعة الياسمين</div>
-              <div class="sc-map">
-                <svg viewBox="0 0 200 90" preserveAspectRatio="xMidYMid slice"><rect width="200" height="90" fill="#EFE6EC"/><rect x="120" y="8" width="50" height="30" rx="5" fill="#dcebd9"/><path d="M-5 60 C60 52 110 70 205 40" stroke="#fff" stroke-width="9" fill="none"/><path d="M70 -5 L95 95" stroke="#fff" stroke-width="7"/><path d="M150 -5 L135 95" stroke="#fff" stroke-width="5"/><path d="M-5 22 L205 30" stroke="#fff" stroke-width="4"/></svg>
-                <span class="sc-pin"><svg viewBox="0 0 24 24"><path d="M19.5 10c0 5.5-7.5 11.5-7.5 11.5S4.5 15.5 4.5 10a7.5 7.5 0 0 1 15 0z"/><circle cx="12" cy="10" r="2.8" fill="#FFD37A" stroke="none"/></svg></span>
-              </div>
-              <span class="sc-btn"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg>افتح الخريطة</span>
-            </div>
-            <div class="sc-sec" data-k="5">
-              <div class="sc-t">تأكيد الحضور</div>
-              <p class="sc-p">يسعدنا تأكيد حضورك قبل الموعد</p>
-              <div class="sc-rsvp"><span class="sc-btn sc-yes" id="sc-yes">سأحضر</span><span class="sc-btn out">أعتذر</span></div>
-              <div class="sc-ok"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.2 12.2l2.6 2.6 5-5.2"/></svg>تم تأكيد حضورك، ننتظرك</div>
-            </div>
-            <div class="sc-sec" data-k="6">
-              <div class="sc-t">تذكرة الدخول</div>
-              <div class="sc-ticket"><div class="sc-qr" id="sc-qr"></div><div><div class="sc-big" style="font-size:1.25em">تذكرة لشخصين</div><p class="sc-p">تُمسح عند الباب من بوابة الحارس</p></div></div>
-            </div>
-            <div class="sc-sec" data-k="7">
-              <div class="sc-t">شاركونا لحظاتكم</div>
-              <p class="sc-p">صوّر من الحفل وتوصل الصور لأصحاب المناسبة</p>
-              <div class="sc-photos"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-            </div>
-          </div>
-          <div class="sc-dock">
-            <span><svg viewBox="0 0 24 24"><path d="M19.5 10c0 5.5-7.5 11.5-7.5 11.5S4.5 15.5 4.5 10a7.5 7.5 0 0 1 15 0z"/><circle cx="12" cy="10" r="2.8"/></svg>الموقع</span>
-            <span class="cam"><svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4.5A2.5 2.5 0 0 0 2 9.5v8A2.5 2.5 0 0 0 4.5 20h15a2.5 2.5 0 0 0 2.5-2.5v-8A2.5 2.5 0 0 0 19.5 7H17z"/><circle cx="12" cy="13" r="3.3"/></svg></span>
-            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.2 12.2l2.6 2.6 5-5.2"/></svg>الحضور</span>
-          </div>
-          <div class="sc-gate"><div class="sc-half r"></div><div class="sc-half l"></div><div class="sc-seal" id="sc-seal"><b>عبدالله</b><b>ونورة</b><small>اضغط لفتح الدعوة</small></div></div>
+          <div class="sc-inv" id="sc-inv"><img src="assets/images/showcase/invite-long.webp" width="485" height="3990" alt="" loading="lazy" decoding="async"></div>
+          <img class="sc-dock" src="assets/images/showcase/invite-dock.webp" width="485" height="97" alt="" loading="lazy" decoding="async">
+          <i class="sc-ring" id="sc-ring"></i>
+          <div class="sc-gate"><div class="sc-half r"><img src="assets/images/showcase/invite-gate.webp" width="500" height="992" alt="" decoding="async"></div><div class="sc-half l"><img src="assets/images/showcase/invite-gate.webp" width="500" height="992" alt="" decoding="async"></div></div>
           <div class="sc-tap" id="sc-tap"></div>
         </div>
       </div>
     </div>
 
     <p class="sc-cap" id="sc-cap" aria-live="off">توصل الدعوة لضيوفك برابط واحد على واتساب</p>
+    <p class="sc-note">قالب «دار الحجر» بأسماء تجريبية</p>
     <div class="sc-steps" id="sc-steps" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="sc-cta"><a href="/q/" class="btn btn-primary">صمّم دعوتك الآن</a></div>
   </div>
@@ -1844,61 +1725,47 @@
 </a>
 
 <script>
-/* عرض الدعوة الحي: يشتغل بس لما القسم ظاهر، ويوقف لما يختفي أو الصفحة بالخلفية */
+/* عرض الدعوة الحي: صور دعوة حقيقية (قالب «دار الحجر» العام) تنفتح بوابتها وتنزل لحالها.
+   يشتغل بس لما القسم ظاهر، ويوقف لما يختفي أو الصفحة بالخلفية. */
 (function(){
   var stage = document.getElementById('sc-stage'); if(!stage) return;
   var screen = document.getElementById('sc-screen'), inv = document.getElementById('sc-inv'),
-      cap = document.getElementById('sc-cap'), tap = document.getElementById('sc-tap'),
-      dots = document.getElementById('sc-steps').children,
-      chips = stage.querySelectorAll('.sc-chip'), sec = document.getElementById('sc-sec');
-  var caps = [
-    'توصل الدعوة لضيوفك برابط واحد على واتساب',
-    'يضغط الضيف وتنفتح الدعوة مع نغمتها',
-    'يحفظ الموعد بلمسة، والعد التنازلي يذكّره',
-    'برنامج الحفل مرتب بالوقت',
-    'يوصل للقاعة من الخريطة مباشرة',
-    'يؤكد حضوره، وتوصلك الردود أول بأول',
-    'تذكرة QR لكل ضيف، تُمسح عند الباب',
-    'ويشارك صوره من الحفل مع أصحاب المناسبة'
+      cap = document.getElementById('sc-cap'), tap = document.getElementById('sc-tap'), ring = document.getElementById('sc-ring'),
+      dots = document.getElementById('sc-steps').children, chips = stage.querySelectorAll('.sc-chip'),
+      section = stage.parentNode.parentNode;
+  var IMG_W = 485, IMG_H = 3990;   /* مقاس صورة الدعوة الطويلة */
+  /* y: وين تنزل الدعوة (بكسل من الصورة). tap و ring: [x, y] نسبة من الشاشة، أو 'dock' لزر بالشريط السفلي */
+  var steps = [
+    { cap:'توصل الدعوة لضيوفك برابط واحد على واتساب', wait:2600, y:0 },
+    { cap:'يضغط الضيف وتنفتح الدعوة مع نغمتها', wait:3000, y:0 },
+    { cap:'يوصل للقاعة من الخريطة مباشرة', wait:2800, y:1300 },
+    { cap:'يحفظ الموعد في تقويم جواله بلمسة', wait:2800, y:1640 },
+    { cap:'برنامج الحفل مرتب بالوقت', wait:3000, y:2160 },
+    { cap:'يؤكد حضوره، وتوصلك الردود أول بأول', wait:3200, y:IMG_H, rsvp:true },
+    { cap:'ويرسل تهنئته وهديته من نفس الدعوة', wait:2600, y:IMG_H, dock:0.313 },
+    { cap:'ويشارك صوره من الحفل مع أصحاب المناسبة', wait:2800, y:IMG_H, dock:0.5, up:true }
   ];
-  var waits = [2600, 3000, 3000, 2800, 2800, 3400, 2800, 3200];
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /* رمز QR شكلي للعرض فقط */
-  (function(){
-    var n = 21, s = 7, h = '', seed = 7;
-    function r(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
-    function finder(x, y){ return '<rect x="'+x+'" y="'+y+'" width="7" height="7" fill="#2A1B24"/><rect x="'+(x+1)+'" y="'+(y+1)+'" width="5" height="5" fill="#fff"/><rect x="'+(x+2)+'" y="'+(y+2)+'" width="3" height="3" fill="#2A1B24"/>'; }
-    for(var y = 0; y < n; y++) for(var x = 0; x < n; x++){
-      var f = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
-      if(!f && r() > .52) h += '<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="#4A1238"/>';
-    }
-    document.getElementById('sc-qr').innerHTML = '<svg viewBox="0 0 21 21" shape-rendering="crispEdges">' + h + finder(0,0) + finder(n-s,0) + finder(0,n-s) + '</svg>';
-  })();
-
-  function fit(){ inv.querySelector('.sc-cover').style.minHeight = screen.clientHeight + 'px'; }
-  fit();
+  var dockEl = screen.querySelector('.sc-dock');
 
   function mark(i){
     for(var k = 0; k < chips.length; k++) chips[k].classList.toggle('on', +chips[k].dataset.step === i);
     for(var d = 0; d < dots.length; d++) dots[d].classList.toggle('on', d === i);
     cap.classList.add('fade');
-    setTimeout(function(){ cap.textContent = caps[i]; cap.classList.remove('fade'); }, 220);
+    setTimeout(function(){ cap.textContent = steps[i].cap; cap.classList.remove('fade'); }, 220);
   }
-  function target(i){ return i < 2 ? inv.querySelector('.sc-cover') : inv.querySelector('[data-k="'+i+'"]'); }
+  var curY = 0;
   function scrollTo(i){
-    var el = target(i), max = inv.offsetHeight - screen.clientHeight;
-    var y = i < 2 ? 0 : Math.min(max, Math.max(0, el.offsetTop - screen.clientHeight * .18));
+    var s = screen.clientWidth / IMG_W, max = Math.max(0, IMG_H * s - screen.clientHeight);
+    var y = Math.min(max, steps[i].y * s);
     curY = y;
     if(reduce) screen.scrollTop = y; else inv.style.transform = 'translateY(' + (-y) + 'px)';
   }
-  var curY = 0;
-  function tapOn(el){
-    var x = el.offsetWidth / 2, y = el.offsetHeight / 2, inside = inv.contains(el);
-    while(el && el !== screen){ x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; }
-    tap.style.left = x + 'px'; tap.style.top = (inside ? y - curY : y) + 'px';
-    tap.classList.remove('go'); void tap.offsetWidth; tap.classList.add('go');
-  }
+  /* موضع بالشاشة: x,y نسبة؛ ولو dock، y على زر الشريط السفلي */
+  function place(el, x, y){ el.style.left = (x * 100) + '%'; el.style.top = y + 'px'; }
+  function dockY(up){ var r = dockEl.offsetHeight; return dockEl.offsetTop + r * (up ? 0.36 : 0.62); }
+  function tapAt(x, y){ place(tap, x, y); tap.classList.remove('go'); void tap.offsetWidth; tap.classList.add('go'); }
+  function ringAt(x, y){ if(x == null){ ring.classList.remove('on'); return; } place(ring, x, y); ring.classList.add('on'); }
 
   if(reduce){
     screen.classList.add('open'); mark(1);
@@ -1906,34 +1773,32 @@
     return;
   }
 
-  var step = 0, timer = 0, ticker = 0, live = false, sub = [];
+  var step = 0, timer = 0, live = false, sub = [];
   function later(fn, ms){ sub.push(setTimeout(fn, ms)); }
   function show(i){
     sub.forEach(clearTimeout); sub = [];
-    step = i; mark(i);
+    step = i; mark(i); ringAt(null);
+    var st = steps[i];
     if(i === 0){
-      screen.classList.remove('open'); inv.classList.remove('rsvp-done');
+      screen.classList.remove('open');
       later(function(){ inv.style.transition = 'none'; scrollTo(0); void inv.offsetWidth; inv.style.transition = ''; }, 1400);
       return;
     }
     if(i === 1 && !screen.classList.contains('open')){
-      tapOn(document.getElementById('sc-seal'));
+      tapAt(0.5, screen.clientHeight * 0.49);
       later(function(){ screen.classList.add('open'); }, 420);
     } else screen.classList.add('open');
-    if(i < 5) inv.classList.remove('rsvp-done');
     scrollTo(i);
-    if(i === 5) later(function(){ tapOn(document.getElementById('sc-yes')); later(function(){ inv.classList.add('rsvp-done'); }, 350); }, 1500);
+    if(st.rsvp) later(function(){
+      /* زر «سأحضر» في الصورة: x=0.656 (من اليسار)، y=3826 من 3990 */
+      var s = screen.clientWidth / IMG_W, y = 3826 * s - curY;
+      tapAt(0.656, y); later(function(){ ringAt(0.656, y); }, 300);
+    }, 1400);
+    if(st.dock) later(function(){ var y = dockY(st.up); tapAt(st.dock, y); ringAt(st.dock, y); }, 500);
   }
-  function loop(){ timer = setTimeout(function(){ show((step + 1) % caps.length); loop(); }, waits[step]); }
-  function play(){
-    if(live) return; live = true; stage.parentNode.parentNode.classList.remove('sc-paused');
-    loop();
-    ticker = setInterval(function(){ var v = (parseInt(sec.dataset.v || '59', 10) + 59) % 60; sec.dataset.v = v; sec.textContent = String(v).padStart(2, '0').replace(/\d/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[d]; }); }, 1000);
-  }
-  function pause(){
-    if(!live) return; live = false; clearTimeout(timer); clearInterval(ticker);
-    stage.parentNode.parentNode.classList.add('sc-paused');
-  }
+  function loop(){ timer = setTimeout(function(){ show((step + 1) % steps.length); loop(); }, steps[step].wait); }
+  function play(){ if(live) return; live = true; section.classList.remove('sc-paused'); loop(); }
+  function pause(){ if(!live) return; live = false; clearTimeout(timer); section.classList.add('sc-paused'); }
   for(var c2 = 0; c2 < chips.length; c2++) chips[c2].addEventListener('click', function(){
     clearTimeout(timer); show(+this.dataset.step); if(live) loop();
   });
@@ -1945,7 +1810,7 @@
     scIO.observe(stage);
   } else { seen = true; play(); }
   document.addEventListener('visibilitychange', function(){ document.hidden ? pause() : (seen && play()); });
-  window.addEventListener('resize', function(){ fit(); scrollTo(step); });
+  window.addEventListener('resize', function(){ scrollTo(step); });
 })();
 </script>
 

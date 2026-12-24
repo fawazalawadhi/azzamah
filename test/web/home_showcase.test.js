@@ -14,7 +14,11 @@ check('one showcase section', (home.match(/id="showcase"/g) || []).length === 1)
 const iHero = home.indexOf('<section class="hero">'), iShow = home.indexOf('id="showcase"'), iTrust = home.indexOf('<div class="trust-bar">');
 check('showcase sits right after the hero, before the trust bar', iHero > 0 && iHero < iShow && iShow < iTrust);
 const sec = home.slice(home.lastIndexOf('<section', iShow), home.indexOf('</section>', iShow));
-check('no images or video inside the showcase', !/<img|<video|url\(/.test(sec));
+const imgs = [...sec.matchAll(/<img [^>]*src="([^"]+)"/g)].map((m) => m[1]);
+check('showcase uses only the real invitation pictures, no video', !/<video|url\(/.test(sec) && imgs.length > 0 && imgs.every((s) => s.startsWith('assets/images/showcase/')));
+check('long invitation picture loads lazily', /invite-long\.webp"[^>]*loading="lazy"/.test(sec));
+const bytes = [...new Set(imgs)].reduce((t, s) => { const f = path.join(root, 'marketing-site', s); check(`${s} exists in marketing-site and public`, fs.existsSync(f) && fs.existsSync(path.join(root, 'public', s))); return t + (fs.existsSync(f) ? fs.statSync(f).size : 0); }, 0);
+check(`showcase pictures stay light (${Math.round(bytes / 1024)} KB < 300 KB)`, bytes < 300 * 1024);
 check('eight feature icons', (sec.match(/class="sc-chip /g) || []).length === 8);
 check('reduced motion handled in css and js', /prefers-reduced-motion: reduce\)\{\s*\.sc-gate/.test(home) && home.includes("matchMedia('(prefers-reduced-motion: reduce)')"));
 check('name font loads only the letters it needs', /fonts\.googleapis\.com\/css2\?family=Amiri:wght@700&display=swap&text=%D8/.test(home));
@@ -39,11 +43,10 @@ function boot(reduce) {
   const { dom, errors } = boot(false);
   const d = dom.window.document;
   check('script runs without errors', errors.length === 0); if (errors.length) console.log(errors);
-  check('fake QR drawn', !!d.querySelector('#sc-qr svg rect'));
   check('first icon lit on start', d.querySelector('.sc-chip[data-step="0"]').classList.contains('on'));
-  d.querySelector('.sc-chip[data-step="4"]').click();
+  d.querySelector('.sc-chip[data-step="2"]').click();
   await new Promise((r) => setTimeout(r, 900));
-  check('clicking the map icon opens the gate and lights it', d.getElementById('sc-screen').classList.contains('open') && d.querySelector('.sc-chip[data-step="4"]').classList.contains('on'));
+  check('clicking the map icon opens the gate and lights it', d.getElementById('sc-screen').classList.contains('open') && d.querySelector('.sc-chip[data-step="2"]').classList.contains('on'));
   check('caption follows the step', d.getElementById('sc-cap').textContent.includes('الخريطة'));
   dom.window.close();
 
