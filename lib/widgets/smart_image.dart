@@ -23,6 +23,8 @@ class SmartImage extends StatelessWidget {
   final double? width;
   final double? height;
   final BoxFit fit;
+  final Alignment alignment;
+  final ImageRepeat repeat;
 
   /// يُستدعى عند فشل تحميل الصورة (رابط ميت، ملف غير موجود...). لو لم يُمرَّر
   /// أي شيء، تُعرض مساحة فارغة بنفس الأبعاد بدل ظهور خطأ لأحمر بالواجهة.
@@ -34,6 +36,8 @@ class SmartImage extends StatelessWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
+    this.repeat = ImageRepeat.noRepeat,
     this.errorBuilder,
   });
 
@@ -51,6 +55,8 @@ class SmartImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        alignment: alignment,
+        repeat: repeat,
         errorBuilder: (_, __, ___) => _fallback(context),
       );
     }
@@ -64,6 +70,8 @@ class SmartImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        alignment: alignment,
+        repeat: repeat,
         errorBuilder: (_, __, ___) => _fallback(context),
       );
     }
@@ -74,6 +82,8 @@ class SmartImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        alignment: alignment,
+        repeat: repeat,
         placeholder: (_, __) => SizedBox(width: width, height: height),
         errorWidget: (_, __, ___) => _fallback(context),
       );
@@ -84,6 +94,8 @@ class SmartImage extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
+      alignment: alignment,
+      repeat: repeat,
       errorBuilder: (_, __, ___) => _fallback(context),
     );
   }

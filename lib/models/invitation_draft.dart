@@ -171,6 +171,12 @@ class InvitationDraft {
   // -------- صورة خلفية مخصصة لكل قسم على حدة: SectionType.name -> رابط --------
   Map<String, String> sectionBackgroundImage;
 
+  /// طريقة عرض صورة خلفية القسم: SectionType.name -> 'cover' تعني الطريقة
+  /// القديمة (الصورة تغطي القسم كامل). غير موجود (الافتراضي لكل القوالب
+  /// والدعوات، القديمة والجديدة) = الصورة تنرسم بعرض القسم بنسبتها الأصلية
+  /// وتتكرر طولياً، فتطلع بنفس العرض والمكان بكل الأقسام وتتصل ببعض.
+  Map<String, String> sectionBackgroundFit;
+
   /// شكل كل جزء من صفحة الدعوة (مفتاح المجموعة ← معرّف الخيار) - انظر
   /// lib/models/section_styles.dart. فاضية = كل الأشكال الافتراضية.
   Map<String, String> sectionStyles;
@@ -255,6 +261,7 @@ class InvitationDraft {
     List<SectionConfig>? sections,
     List<OverlayElement>? overlayElements,
     Map<String, String>? sectionBackgroundImage,
+    Map<String, String>? sectionBackgroundFit,
     Map<String, String>? sectionStyles,
     this.baseTemplateId,
     this.slug,
@@ -268,7 +275,12 @@ class InvitationDraft {
         sections = sections ?? SectionConfig.defaults(),
         overlayElements = overlayElements ?? [],
         sectionBackgroundImage = sectionBackgroundImage ?? {},
+        sectionBackgroundFit = sectionBackgroundFit ?? {},
         sectionStyles = sectionStyles ?? {};
+
+  /// هل صورة خلفية هذا القسم تتكرر طولياً بعرض ثابت؟ نعم دايماً إلا لو
+  /// انطفى الخيار لهذا القسم ('cover').
+  bool sectionBackgroundRepeats(String sectionName) => sectionBackgroundFit[sectionName] != 'cover';
 
   /// ترتيب الأقسام المفعّلة فقط، جاهزة للعرض بالترتيب الصحيح
   List<SectionConfig> get enabledSectionsInOrder {
@@ -358,6 +370,7 @@ class InvitationDraft {
     'sections': sections.map((s) => s.toJson()).toList(),
     'overlayElements': overlayElements.map((e) => e.toJson()).toList(),
     'sectionBackgroundImage': sectionBackgroundImage,
+    'sectionBackgroundFit': sectionBackgroundFit,
     'sectionStyles': sectionStyles,
     'baseTemplateId': baseTemplateId,
     'slug': slug,
@@ -443,6 +456,8 @@ class InvitationDraft {
         [],
     sectionBackgroundImage:
     (json['sectionBackgroundImage'] as Map?)?.map((k, v) => MapEntry(k as String, v as String)) ?? {},
+    sectionBackgroundFit:
+    (json['sectionBackgroundFit'] as Map?)?.map((k, v) => MapEntry(k.toString(), v.toString())) ?? {},
     sectionStyles:
     (json['sectionStyles'] as Map?)?.map((k, v) => MapEntry(k.toString(), v.toString())) ?? {},
     baseTemplateId: json['baseTemplateId'] as String?,

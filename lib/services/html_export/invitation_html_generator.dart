@@ -247,6 +247,10 @@ ${_photoCoverCss(draft)}
     }
     .section-bg-img { position: absolute; inset: 0; background: rgba(0,0,0,0.03); overflow: hidden; }
     .section-bg-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    /* تكرار طولي بعرض ثابت (أعمدة/إطار): الصورة بعرض القسم ونسبتها الأصلية
+       وتتكرر لتحت، فالأعمدة بنفس العرض والمكان بكل قسم. السكربت تحت يزيح
+       بداية التكرار حسب مكان القسم بالصفحة عشان النقش يكمل بين الأقسام. */
+    .section-bg-img.sbg-rep { background-repeat: repeat-y; background-size: 100% auto; background-position: center 0; }
 
     .title-decorative { color: var(--accent); }
     .title-plain {
@@ -1054,7 +1058,7 @@ ${hasPrintCard ? '''
   <div class="page">
     ${hasGeneralBg ? '<div class="page-bg"><img src="${_esc(draft.backgroundImagePath!)}" alt="" decoding="async"></div>' : ''}
     ${_buildCover(draft, hasVideo: hasVideo, hasSectionsBelow: hasSectionsBelow, hasOverlay: hasOverlay)}
-    ${_buildSections(draft, limits, st, tail: _pageEnd(limits))}
+    ${_buildSections(draft, limits, st, tail: _pageEnd(limits))}${_sectionBgRepeatScript(draft)}
   </div>
   ${hasPrintCard ? _buildPrintCard(draft, limits, st) : ''}
   ${hasFalling ? '<div class="falling-layer" id="falling-layer"></div>' : ''}
@@ -1561,10 +1565,112 @@ String _renderSection(SectionType type, InvitationDraft draft, PlanLimits limits
   final bgPath = draft.sectionBackgroundImage[type.name];
   // صورة خلفية القسم ميزة مدفوعة (allowPdf) - نفس مبدأ hasGeneralBg أعلاه.
   if (bgPath == null || bgPath.isEmpty || !limits.allowPdf) return shell;
+  if (draft.sectionBackgroundRepeats(type.name)) {
+    return '$_sectionBgOpen'
+        '<div class="section-bg-img sbg-rep" data-src="${_esc(bgPath)}" style="background-image: url(&quot;${_esc(bgPath)}&quot;)"></div>'
+        '$shell'
+        '</div>';
+  }
   return '$_sectionBgOpen'
       '<div class="section-bg-img"><img src="${_esc(bgPath)}" loading="lazy" decoding="async" alt=""></div>'
       '$shell'
       '</div>';
+}
+
+/// سكربت خلفيات الأقسام المتكررة (sbg-rep):
+/// 1. شريط بدون فواصل: كثير من صور الأعمدة فيها زخرفة بأعلاها أو أسفلها
+///    (مثلاً لفّات صغيرة فوق الأعمدة) لو تكررت كما هي تطلع كل شوي. السكربت
+///    يقرأ الصورة بلوحة رسم صغيرة ويدوّر على أطول شريط من وسطها يكون أول
+///    سطر فيه يشبه السطر اللي بعد آخره، ويقصه ويستخدمه بدل الصورة كاملة،
+///    فالتكرار يطلع متصل بدون أي فاصل أو زخرفة مكررة. يشتغل مع أي صورة
+///    (أعمدة، إطارات، نقوش): لو ما لقى وصلة نظيفة أحسن بوضوح من الصورة
+///    كاملة، أو ما قدر يقرأ الصورة (سيرفر بدون CORS مثلاً)، تتكرر الصورة
+///    كاملة بدون أي قص.
+/// 2. شبكة وحدة للصفحة كلها: بداية التكرار بكل قسم = سالب مكانه من أعلى
+///    الصفحة، فالنقش يكمل من قسم للي بعده مهما كان طول كل قسم. يعيد الحساب
+///    لما يتغير طول أي قسم (عناصر البرنامج، خطوط/صور تحمّل، تدوير الشاشة).
+String _sectionBgRepeatScript(InvitationDraft draft) {
+  final any = draft.sectionBackgroundImage.entries
+      .any((e) => e.value.isNotEmpty && draft.sectionBackgroundRepeats(e.key));
+  if (!any) return '';
+  return '''
+  <script>
+    (function () {
+      // يدوّر على شريط [y0, y1) من الصورة (مصغّرة w×h) أول سطرين فيه يطابقون
+      // السطرين اللي بعد آخره، فيتكرر بدون فاصل. ما يقص إلا لو الوصلة نظيفة
+      // فعلاً وأحسن بوضوح من تكرار الصورة كاملة، وإلا يرجّع null (تتكرر
+      // الصورة كاملة): صورة بدون زخارف بالأطراف، أو تدرّج، أو صورة عادية.
+      function band(px, w, h) {
+        function d(a, b) {
+          var s = 0, ia = a * w * 4, ib = b * w * 4;
+          for (var x = 0; x < w * 4; x++) { if ((x & 3) !== 3) s += Math.abs(px[ia + x] - px[ib + x]); }
+          return s / (w * 3);
+        }
+        if (h < 16) return null;
+        var best = null, bestCost = Infinity, bestSeam = Infinity, lo = Math.floor(h * 0.3), hi = Math.ceil(h * 0.7);
+        for (var y0 = 0; y0 <= lo; y0++) {
+          for (var y1 = hi; y1 < h; y1++) {
+            var seam = (d(y0, y1) + (y1 + 1 < h ? d(y0 + 1, y1 + 1) : d(y0 + 1, y1))) / 2;
+            var c = seam + 3 * (y0 + (h - y1)) / h;
+            if (c < bestCost) { bestCost = c; bestSeam = seam; best = [y0, y1]; }
+          }
+        }
+        var whole = (d(h - 1, 0) + d(h - 2, 1)) / 2;
+        if (!best || bestSeam > 4 || bestSeam >= whole * 0.6) return null;
+        return best;
+      }
+      window.azSbgBand = band;
+      var els = [].slice.call(document.querySelectorAll('.sbg-rep'));
+      if (!els.length) return;
+      function top(el) { var y = 0; while (el) { y += el.offsetTop; el = el.offsetParent; } return y; }
+      function place() {
+        els.forEach(function (el) { el.style.backgroundPosition = 'center ' + (-top(el)) + 'px'; });
+      }
+      function seamless(src, done) {
+        if (!window.HTMLCanvasElement) return;
+        var img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function () {
+          try {
+            var nw = img.naturalWidth, nh = img.naturalHeight;
+            if (!nw || !nh) return;
+            var w = 128, h = Math.max(16, Math.min(512, Math.round(w * nh / nw)));
+            var c = document.createElement('canvas'); c.width = w; c.height = h;
+            var g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+            var px = g.getImageData(0, 0, w, h).data, alpha = false;
+            for (var i = 3; i < px.length; i += 4) { if (px[i] < 250) { alpha = true; break; } }
+            var b = band(px, w, h);
+            if (!b) return;
+            var sy = Math.round(b[0] * nh / h), ey = Math.round(b[1] * nh / h);
+            var ow = Math.min(nw, 1200), sc = ow / nw;
+            var o = document.createElement('canvas');
+            o.width = ow; o.height = Math.max(1, Math.round((ey - sy) * sc));
+            o.getContext('2d').drawImage(img, 0, sy, nw, ey - sy, 0, 0, o.width, o.height);
+            done(alpha ? o.toDataURL('image/png') : o.toDataURL('image/jpeg', 0.92));
+          } catch (e) {}
+        };
+        img.src = src;
+      }
+      var bySrc = {};
+      els.forEach(function (el) {
+        var s = el.getAttribute('data-src');
+        if (s) (bySrc[s] = bySrc[s] || []).push(el);
+      });
+      Object.keys(bySrc).forEach(function (s) {
+        seamless(s, function (url) {
+          bySrc[s].forEach(function (el) { el.style.backgroundImage = 'url("' + url + '")'; });
+          place();
+        });
+      });
+      place();
+      window.addEventListener('load', place);
+      window.addEventListener('resize', place);
+      if (window.ResizeObserver) {
+        var ro = new ResizeObserver(place);
+        els.forEach(function (el) { ro.observe(el); });
+      }
+    })();
+  </script>''';
 }
 
 /// -------- قسم A: نفس الأجزاء الخمسة بـ _SectionAContent بالضبط، كل
