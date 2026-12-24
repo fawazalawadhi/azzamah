@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../models/particle_shapes.dart';
 import 'opening_gate_editor.dart' show svgPathToFlutter;
@@ -53,6 +56,8 @@ class _FallingParticlesState extends State<FallingParticles> with TickerProvider
       speedFactor: 0.6 + _random.nextDouble() * 0.8,
       size: 16 + _random.nextDouble() * 14,
       swayFactor: _random.nextDouble() * 20,
+      twinklePhase: _random.nextDouble(),
+      twinkleSpeed: 3 + _random.nextDouble() * 3,
     );
   }
 
@@ -82,9 +87,15 @@ class _FallingParticlesState extends State<FallingParticles> with TickerProvider
     }
     final shape = particleShapeFor(p.emoji);
     if (shape == null) return const SizedBox.shrink();
-    return CustomPaint(
-      size: Size.square(p.size),
-      painter: ParticlePainter(shape, accent: widget.accent, accent2: widget.accent2, mix: p.mix),
+    return ParticleGlyph(shape, size: p.size * shape.scale, accent: widget.accent, accent2: widget.accent2, mix: p.mix);
+  }
+
+  /// لمعة أشكال الوهج: نبض بالحجم والشفافية (نفس fallTwinkle بصفحة الضيف).
+  Widget _twinkle(_Particle p, double progress, Widget child) {
+    final t = 0.5 + 0.5 * sin((progress * p.twinkleSpeed + p.twinklePhase) * 2 * pi);
+    return Opacity(
+      opacity: .62 + .38 * t,
+      child: Transform.scale(scale: .82 + .26 * t, child: child),
     );
   }
 
@@ -108,16 +119,19 @@ class _FallingParticlesState extends State<FallingParticles> with TickerProvider
                   final sway = sin(progress * 2 * pi * 2) * p.swayFactor;
                   final x = p.xFraction * constraints.maxWidth + sway;
                   final opacity = (1 - (progress - 0.85).clamp(0, 0.15) / 0.15).clamp(0.0, 1.0);
+                  final shape = particleShapeFor(p.emoji);
+                  final glow = !hasImage && (shape?.twinkles ?? false);
+                  // الوهج يدور أبطأ بكثير من البتلات.
+                  final turn = glow ? progress * p.spin * .5 * pi : progress * p.spin * pi;
+                  Widget visual = Transform.rotate(
+                    angle: (shape?.spins ?? false) ? turn : sin(progress * 2 * pi) * .25,
+                    child: _particleVisual(p),
+                  );
+                  if (glow) visual = _twinkle(p, progress, visual);
                   return Positioned(
                     left: x.clamp(0, constraints.maxWidth - 20),
                     top: y,
-                    child: Opacity(
-                      opacity: opacity.toDouble(),
-                      child: Transform.rotate(
-                        angle: (particleShapeFor(p.emoji)?.spins ?? false) ? progress * p.spin * pi : sin(progress * 2 * pi) * .25,
-                        child: _particleVisual(p),
-                      ),
-                    ),
+                    child: Opacity(opacity: opacity.toDouble(), child: visual),
                   );
                 }).toList(),
               );
@@ -138,6 +152,8 @@ class _Particle {
   final double swayFactor;
   final int mix;
   final double spin;
+  final double twinklePhase;
+  final double twinkleSpeed;
 
   _Particle({
     required this.emoji,
@@ -148,7 +164,49 @@ class _Particle {
     required this.speedFactor,
     required this.size,
     required this.swayFactor,
+    required this.twinklePhase,
+    required this.twinkleSpeed,
   });
+}
+
+final _imageBytes = <String, Uint8List>{};
+
+Uint8List? _bytesFor(ParticleShape shape) {
+  final uri = shape.imageUri;
+  if (uri == null) return null;
+  return _imageBytes.putIfAbsent(shape.id, () => base64Decode(uri.substring(uri.indexOf(',') + 1)));
+}
+
+/// رسمة شكل واحد: مسارات بألوان الدعوة، أو صورة الوهج لأشكال الوهج.
+class ParticleGlyph extends StatelessWidget {
+  final ParticleShape shape;
+  final double size;
+  final Color accent;
+  final Color accent2;
+  final int mix;
+  const ParticleGlyph(this.shape,
+      {super.key, required this.size, this.accent = const Color(0xFF6B1F4F), this.accent2 = const Color(0xFFCFA75A), this.mix = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytesFor(shape);
+    if (bytes != null) {
+      final img = Image.memory(bytes, width: size, height: size, gaplessPlayback: true, filterQuality: FilterQuality.medium);
+      if (!shape.warmGlow) return img;
+      // هالة دافئة خفيفة (مثل drop-shadow بصفحة الضيف) عشان الأبيض يبان على الفاتح.
+      return SizedBox.square(
+        dimension: size,
+        child: Stack(children: [
+          ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+            child: Image.memory(bytes, width: size, height: size, color: const Color(0x80BE913C), colorBlendMode: BlendMode.srcIn, gaplessPlayback: true),
+          ),
+          img,
+        ]),
+      );
+    }
+    return CustomPaint(size: Size.square(size), painter: ParticlePainter(shape, accent: accent, accent2: accent2, mix: mix));
+  }
 }
 
 

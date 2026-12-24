@@ -4,7 +4,12 @@
 /// تنرسم بنفس المسار بالمعاينة بفلاتر وبصفحة الضيف) ولون من ألوان الدعوة:
 /// accent (اللون الأساسي)، accent2 (لون التفاصيل)، gold، white، sage، أو
 /// mix (لون عشوائي من الألوان لكل قطعة، للقصاصات).
+///
+/// وفيه أشكال وهج مرسومة كصور شفافة صغيرة (WebP من [kParticleImages]) بدل
+/// المسارات: تلمع (نبض خفيف بالحجم والشفافية) وهي تنزل.
 library;
+
+import 'particle_images.dart';
 
 class ParticleLayer {
   final String d;
@@ -20,7 +25,24 @@ class ParticleShape {
 
   /// يدور وهو ينزل (البتلات والقصاصات)، أو يتمايل بس (القلب والنجمة).
   final bool spins;
-  const ParticleShape(this.id, this.label, this.layers, {this.spins = true});
+
+  /// معرّف صورة من [kParticleImages] لأشكال الوهج (بدل [layers]).
+  final String? image;
+
+  /// تكبير الشكل عن الحجم العادي (الوهج يحتاج مساحة أكبر عشان يبان).
+  final double scale;
+
+  /// هالة دافئة خفيفة حول الصور البيضاء عشان تبان على الخلفيات الفاتحة.
+  final bool warmGlow;
+
+  const ParticleShape(this.id, this.label, this.layers,
+      {this.spins = true, this.image, this.scale = 1, this.warmGlow = false});
+
+  /// صورة الشكل كـ data URI (لأشكال الوهج فقط).
+  String? get imageUri => image == null ? null : kParticleImages[image];
+
+  /// يلمع وهو ينزل (أشكال الوهج).
+  bool get twinkles => image != null;
 }
 
 const _petal = 'M50 4 C78 22 88 52 70 78 C61 92 39 92 30 78 C12 52 22 22 50 4 Z';
@@ -56,6 +78,9 @@ const kParticleShapes = <ParticleShape>[
   ParticleShape('confetti', 'قصاصات', [ParticleLayer(_confetti, 'mix')]),
   ParticleShape('leaf', 'أوراق', [ParticleLayer(_leaf, 'sage', .8), ParticleLayer(_leafVein, 'white', .35)]),
   ParticleShape('snow', 'ثلج', [ParticleLayer(_snow, 'white', .95)], spins: true),
+  ParticleShape('rays', 'شعاع أبيض', [], image: 'rays', scale: 1.7, warmGlow: true),
+  ParticleShape('flare', 'وهج ذهبي', [], image: 'flare', scale: 1.5),
+  ParticleShape('cream_star', 'نجمة كريمية', [], image: 'cream_star', scale: 1.5, spins: false, warmGlow: true),
 ];
 
 /// الإيموجي القديمة المحفوظة بدعوات سابقة، وش يقابلها من الأشكال الجديدة.

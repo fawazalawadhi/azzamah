@@ -48,7 +48,7 @@ import '../widgets/guest_page_preview.dart';
 import '../widgets/overlay_elements_layer.dart';
 import '../widgets/video_surface.dart';
 import '../models/particle_shapes.dart';
-import '../widgets/falling_particles.dart' show ParticlePainter;
+import '../widgets/falling_particles.dart' show ParticleGlyph;
 import '../models/template_model.dart';
 import 'template_gallery_screen.dart' show normalizeArabicSearch;
 import 'auth/login_screen.dart';
@@ -1584,10 +1584,16 @@ class _ControlsPanel extends StatelessWidget {
               children: kParticleShapes.map((shape) {
                 final selected = normalizeParticleIds(draft.fallingParticles).contains(shape.id);
                 return FilterChip(
-                  avatar: CustomPaint(
-                    size: const Size.square(20),
-                    painter: ParticlePainter(shape, accent: Color(draft.primaryColorValue), accent2: Color(draft.accentDetailColorValue), mix: 1),
-                  ),
+                  avatar: shape.twinkles
+                      // الوهج أبيض/فاتح: خلفية داكنة صغيرة عشان يبان بالشريحة.
+                      ? Container(
+                          width: 24,
+                          height: 24,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(color: Color(0xFF3B2F2A), shape: BoxShape.circle),
+                          child: ParticleGlyph(shape, size: 22),
+                        )
+                      : ParticleGlyph(shape, size: 20, accent: Color(draft.primaryColorValue), accent2: Color(draft.accentDetailColorValue), mix: 1),
                   label: Text(shape.label),
                   selected: selected,
                   onSelected: (_) => design.toggleFallingParticle(shape.id),
