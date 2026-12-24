@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/template_name.dart';
 import 'supabase_config.dart';
 
 /// أدوات صغيرة لأخطاء السيرفر وقت الحفظ والنشر:
@@ -47,6 +48,7 @@ class ServerError {
   /// سبب قصير بالعربي نضيفه لرسالة الخطأ. فيه كود الخطأ الأصلي عشان لو
   /// انرسلت لنا صورة الشاشة نعرف وش صار بالضبط.
   static String reason(Object e) {
+    if (isTemplateNameTakenError(e)) return kTemplateNameTakenMessage;
     if (isSessionExpired(e)) return 'انتهت جلسة الدخول. سجّل خروج وادخل مرة ثانية.';
     if (_isNetwork(e)) return 'ما فيه اتصال بالسيرفر. تحقق من النت وحاول مرة ثانية.';
     final raw = _text(e).replaceAll(RegExp(r'\s+'), ' ').trim();

@@ -21,6 +21,7 @@ import '../models/plan_limits.dart';
 import '../models/program_item.dart';
 import '../models/section_styles.dart';
 import '../models/template_model.dart' show TemplateModel, kPaidPlanTiers, planTierLabel;
+import '../models/template_name.dart';
 import '../models/theme_preset.dart';
 import '../providers/auth_provider.dart';
 import '../services/pending_upload_cache.dart';
@@ -374,6 +375,8 @@ class _DesignScreenState extends State<DesignScreen> {
     // الأدمن اللي يصمم قالب لباقة: نفس باقته، ويقدر يحفظه عام مباشرة.
     final templateTier = isAdmin ? design.adminTemplatePlan : null;
     String requiredPlan = templateTier ?? 'standard';
+    String? nameError;
+    bool checkingName = false;
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -383,7 +386,14 @@ class _DesignScreenState extends State<DesignScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: nameController, decoration: const InputDecoration(hintText: 'اسم القالب'), autofocus: true),
+              TextField(
+                controller: nameController,
+                decoration: InputDecoration(hintText: 'اسم القالب', errorText: nameError, errorMaxLines: 3),
+                autofocus: true,
+                onChanged: (_) {
+                  if (nameError != null) setState(() => nameError = null);
+                },
+              ),
               const SizedBox(height: 14),
               DropdownButtonFormField<EventCategory>(
                 initialValue: category,
@@ -420,12 +430,33 @@ class _DesignScreenState extends State<DesignScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
             ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, {
-                'name': nameController.text.trim(),
-                'public': isPublic,
-                'category': category,
-                'requiredPlan': requiredPlan,
-              }),
+              onPressed: checkingName
+                  ? null
+                  : () async {
+                      final name = nameController.text.trim();
+                      if (name.isEmpty) {
+                        setState(() => nameError = 'اكتب اسم القالب.');
+                        return;
+                      }
+                      // الاسم المحجوز يبان هنا، والنافذة تبقى مفتوحة لتغييره.
+                      setState(() => checkingName = true);
+                      final clash = await templates.findNameClash(name, userId: userId);
+                      // لو انقفلت النافذة وقت الفحص ما نسوي شي.
+                      if (!ctx.mounted || ModalRoute.of(ctx)?.isCurrent != true) return;
+                      if (clash != null) {
+                        setState(() {
+                          checkingName = false;
+                          nameError = kTemplateNameTakenMessage;
+                        });
+                        return;
+                      }
+                      Navigator.pop(ctx, {
+                        'name': name,
+                        'public': isPublic,
+                        'category': category,
+                        'requiredPlan': requiredPlan,
+                      });
+                    },
               child: const Text('حفظ'),
             ),
           ],
@@ -496,7 +527,9 @@ class _DesignScreenState extends State<DesignScreen> {
             // السبب الفعلي من السيرفر بدل رسالة عامة كانت تخبّي أخطاء مثل
             // قيد الباقة (templates_required_plan_check).
             SnackBar(
-              content: Text(StorageService.userMessage(e) ?? 'تعذّر حفظ القالب. ${ServerError.reason(e)}'),
+              content: Text(isTemplateNameTakenError(e)
+                  ? kTemplateNameTakenMessage
+                  : StorageService.userMessage(e) ?? 'تعذّر حفظ القالب. ${ServerError.reason(e)}'),
               duration: const Duration(seconds: 8),
             ),
           );

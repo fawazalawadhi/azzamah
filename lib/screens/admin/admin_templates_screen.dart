@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/event_category.dart';
 import '../../models/template_model.dart' show kPaidPlanTiers, paidTierAtLeast, planTierLabel;
+import '../../models/template_name.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/design_provider.dart';
 import '../../providers/template_provider.dart';
 import '../../services/server_error.dart';
@@ -287,28 +289,55 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
     final controller = TextEditingController(text: currentName);
     final provider = context.read<TemplateProvider>();
     final messenger = ScaffoldMessenger.of(context);
+    final userId = context.read<AuthProvider>().userId;
+    String? nameError;
+    bool saving = false;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('إعادة تسمية القالب'),
-        content: TextField(controller: controller, autofocus: true),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          ElevatedButton(
-            onPressed: () async {
-              final newName = controller.text.trim();
-              Navigator.pop(ctx);
-              try {
-                await provider.renameTemplate(id, newName);
-              } catch (_) {
-                messenger.showSnackBar(
-                  const SnackBar(content: Text('تعذّر حفظ الاسم الجديد، حاول مرة أخرى.')),
-                );
-              }
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('إعادة تسمية القالب'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(errorText: nameError, errorMaxLines: 3),
+            onChanged: (_) {
+              if (nameError != null) setState(() => nameError = null);
             },
-            child: const Text('حفظ'),
           ),
-        ],
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final newName = controller.text.trim();
+                      if (newName.isEmpty) {
+                        setState(() => nameError = 'اكتب اسم القالب.');
+                        return;
+                      }
+                      setState(() => saving = true);
+                      try {
+                        await provider.renameTemplate(id, newName, userId: userId);
+                        if (ctx.mounted && ModalRoute.of(ctx)?.isCurrent == true) Navigator.pop(ctx);
+                      } catch (e) {
+                        final message = isTemplateNameTakenError(e)
+                            ? kTemplateNameTakenMessage
+                            : 'تعذّر حفظ الاسم الجديد، حاول مرة أخرى.';
+                        if (ctx.mounted && ModalRoute.of(ctx)?.isCurrent == true) {
+                          setState(() {
+                            saving = false;
+                            nameError = message;
+                          });
+                        } else {
+                          messenger.showSnackBar(SnackBar(content: Text(message)));
+                        }
+                      }
+                    },
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
       ),
     ).then((_) => controller.dispose());
   }

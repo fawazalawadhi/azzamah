@@ -8,6 +8,7 @@ import '../models/event_category.dart';
 import '../models/invitation_draft.dart';
 import '../models/plan_limits.dart';
 import '../models/template_model.dart';
+import '../models/template_name.dart';
 import '../services/html_export/invitation_html_generator.dart';
 import '../services/server_error.dart';
 import '../services/storage_service.dart';
@@ -30,6 +31,9 @@ String previewUrlForTemplate(String templateId) =>
     StorageService.guestUrlForSlug(_previewSlugFor(templateId));
 
 const _uuid = Uuid();
+
+const _listColumns =
+    'id, name, category, thumbnail_image_path, is_system_template, owner_user_id, created_at, required_plan';
 
 /// يدير قائمة القوالب: القوالب العامة (يضيفها الأدمن من نفس شاشة التصميم
 /// عبر تفعيل خيار "قالب عام") وقوالب المستخدمين الخاصة.
@@ -86,7 +90,7 @@ class TemplateProvider extends ChangeNotifier {
       // فتح قالب فعلياً عبر fetchDraftFor().
       final rows = await supabase
           .from('templates')
-          .select('id, name, category, thumbnail_image_path, is_system_template, owner_user_id, created_at, required_plan')
+          .select(_listColumns)
           .order('created_at', ascending: false);
       _templates
         ..clear()
@@ -137,6 +141,8 @@ class TemplateProvider extends ChangeNotifier {
     required EventCategory category,
     String requiredPlan = 'free',
   }) async {
+    // قبل أي رفع: الاسم المكرر ما ينحفظ.
+    await ensureNameFree(templateName, userId: userId);
     final snapshot = draft.copy()..category = category;
     final coverUrl = draft.coverImagePath ?? '';
 
@@ -298,21 +304,63 @@ class TemplateProvider extends ChangeNotifier {
     return response.bodyBytes;
   }
 
-  /// قالب خاص للمستخدم بنفس الاسم (لسؤال "استبدال أو نسخة جديدة").
-  TemplateModel? privateTemplateNamed(String userId, String name) {
-    final wanted = name.trim();
-    for (final t in userTemplates(userId)) {
-      if (t.name.trim() == wanted) return t;
+  // ================================================================
+  // أسماء القوالب ما تتكرر: الاسم محجوز لو فيه قالب عام، أو قالب خاص
+  // لنفس المستخدم، بنفس الاسم. السيرفر يفرضها كمان (phase29).
+  // ================================================================
+
+  /// القوالب وأسماؤها الحين من السيرفر (ممكن تغيّرت من جهاز ثاني)، ولو
+  /// تعذّر الاتصال نكتفي بالمحمّلة.
+  Future<List<TemplateModel>> _latestTemplates() async {
+    try {
+      final rows = await supabase.from('templates').select(_listColumns);
+      return (rows as List).map((r) => _templateFromRow(r as Map<String, dynamic>)).toList();
+    } catch (_) {
+      return List.of(_templates);
     }
-    return null;
   }
 
-  /// اسم غير مستخدم بقوالب المستخدم الخاصة: «الاسم (2)»، «الاسم (3)»...
-  String uniquePrivateName(String userId, String name) {
-    var n = 2;
-    var candidate = name;
-    while (privateTemplateNamed(userId, candidate) != null) {
-      candidate = '$name (${n++})';
+  /// القالب اللي حاجز [name]، أو null لو الاسم فاضي للاستخدام. لو فيه قالب
+  /// خاص للمستخدم وقالب عام بنفس الاسم يرجّع الخاص. [exceptId]: القالب اللي
+  /// نعيد تسميته.
+  static TemplateModel? _holderOf(
+    List<TemplateModel> list,
+    String name, {
+    String? userId,
+    String? exceptId,
+  }) {
+    final wanted = templateNameKey(name);
+    TemplateModel? public;
+    for (final t in list) {
+      if (t.id == exceptId || templateNameKey(t.name) != wanted) continue;
+      if (t.isSystemTemplate) {
+        public ??= t;
+      } else if (userId != null && t.ownerUserId == userId) {
+        return t;
+      }
+    }
+    return public;
+  }
+
+  Future<TemplateModel?> findNameClash(String name, {String? userId, String? exceptId}) async =>
+      _holderOf(await _latestTemplates(), name, userId: userId, exceptId: exceptId);
+
+  /// يرمي [TemplateNameTaken] لو الاسم محجوز.
+  Future<void> ensureNameFree(String name, {String? userId, String? exceptId}) async {
+    if (await findNameClash(name, userId: userId, exceptId: exceptId) != null) {
+      throw const TemplateNameTaken();
+    }
+  }
+
+  /// اسم غير محجوز: «الاسم (2)»، «الاسم (3)»... (ما يزيد عن 80 حرف).
+  Future<String> freeTemplateName(String userId, String name) async {
+    final list = await _latestTemplates();
+    var candidate = name.trim();
+    for (var n = 2; _holderOf(list, candidate, userId: userId) != null; n++) {
+      final suffix = ' ($n)';
+      final base = name.trim();
+      final room = 80 - suffix.length;
+      candidate = '${base.length > room ? base.substring(0, room).trim() : base}$suffix';
     }
     return candidate;
   }
@@ -328,6 +376,8 @@ class TemplateProvider extends ChangeNotifier {
     TemplateModel? replace,
     void Function(int done, int total)? onProgress,
   }) async {
+    // الاستبدال يبقي اسم القالب القديم، فالفحص للقالب الجديد بس.
+    if (replace == null) await ensureNameFree(name, userId: userId);
     final uploaded = <String, String>{};
     final files = package.media.values.toList();
     try {
@@ -408,9 +458,16 @@ class TemplateProvider extends ChangeNotifier {
     return ServerError.reason(e);
   }
 
-  Future<void> renameTemplate(String id, String newName) async {
-    final index = _templates.indexWhere((t) => t.id == id);
+  /// [userId]: المستخدم الحالي، عشان الاسم ما يطابق قالب من قوالبه الخاصة.
+  Future<void> renameTemplate(String id, String newName, {String? userId}) async {
+    var index = _templates.indexWhere((t) => t.id == id);
     if (index == -1) return;
+    // تعديل كتابة نفس الاسم (همزة، مسافة...) مسموح حتى لو فيه مكرر قديم.
+    if (templateNameKey(newName) != templateNameKey(_templates[index].name)) {
+      await ensureNameFree(newName, userId: _templates[index].ownerUserId ?? userId, exceptId: id);
+      index = _templates.indexWhere((t) => t.id == id);
+      if (index == -1) return;
+    }
     final previous = _templates[index];
     _templates[index] = previous.copyWith(name: newName);
     notifyListeners();
