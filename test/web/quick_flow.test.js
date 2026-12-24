@@ -69,7 +69,7 @@ function mockFetch(url, opts = {}) {
     return res(200, [{ id: 'inv-1', slug: savedDraft.slug, reference_code: 'AZ-1234',
       plan_tier: opened ? 'plus' : 'free', payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft }]);
   }
-  if (url.includes('/rest/v1/invitations?select=') && url.includes('order=created_at.desc')) {
+  if (url.includes('/rest/v1/invitations?select=') && url.includes('order=published_at.desc') && url.includes('owner_user_id=eq.')) {
     return res(200, [{ id: 'inv-1', slug: savedDraft.slug, reference_code: 'AZ-1234', plan_tier: opened ? 'plus' : 'free',
       payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft }]);
   }

@@ -366,7 +366,9 @@ class _DesignScreenState extends State<DesignScreen> {
     if (userId == null || !context.mounted) return;
     final isAdmin = context.read<AuthProvider>().isAdmin;
     final nameController = TextEditingController();
-    bool isPublic = isAdmin && design.adminTemplatePlan != null;
+    // مطفأ دايماً بالبداية: النشر للمعرض العام لازم يكون اختيار صريح، عشان
+    // ما ينزل قالب للجميع بالغلط.
+    bool isPublic = false;
     EventCategory category = design.draft.category;
     // القالب العام يحتاج باقة مدفوعة (ما فيه باقة مجانية)، نفس قائمة القوالب بالأدمن.
     // الأدمن اللي يصمم قالب لباقة: نفس باقته، ويقدر يحفظه عام مباشرة.

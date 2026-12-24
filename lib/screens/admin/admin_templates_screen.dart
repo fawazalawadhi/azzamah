@@ -7,6 +7,7 @@ import '../../providers/template_provider.dart';
 import '../../services/server_error.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/admin_template_plan_bar.dart';
+import '../../widgets/template_transfer_actions.dart';
 import '../design_screen.dart';
 import '../template_gallery_screen.dart' show normalizeArabicSearch;
 import 'admin_plans_screen.dart';
@@ -249,6 +250,13 @@ class _AdminTemplatesScreenState extends State<AdminTemplatesScreen> {
                                           }
                                         }
                                       },
+                                    ),
+                                    Builder(
+                                      builder: (btnContext) => IconButton(
+                                        icon: const Icon(Icons.file_download_outlined),
+                                        tooltip: 'تصدير القالب (ZIP)',
+                                        onPressed: () => exportTemplateWithUi(btnContext, t),
+                                      ),
                                     ),
                                     IconButton(
                                       icon: const Icon(Icons.drive_file_rename_outline),

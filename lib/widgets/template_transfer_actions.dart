@@ -1,0 +1,190 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../models/template_model.dart' show TemplateModel, paidTierAtLeast;
+import '../providers/auth_provider.dart';
+import '../providers/design_provider.dart';
+import '../providers/template_provider.dart';
+import '../screens/design_screen.dart';
+import '../services/template_transfer.dart';
+import '../theme/app_theme.dart';
+
+/// أزرار تصدير القالب واستيراده (للأدمن). الصلاحية الحقيقية بالسيرفر،
+/// وهنا بس نخفي الأزرار عن غير الأدمن ونعرض التقدم والأخطاء.
+
+/// يصدّر [template] كملف ZIP ويفتح المشاركة/التنزيل.
+Future<void> exportTemplateWithUi(BuildContext context, TemplateModel template) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final provider = context.read<TemplateProvider>();
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final box = context.findRenderObject() as RenderBox?;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const _BusyDialog(text: 'نجهّز ملف القالب...'),
+  );
+  Uint8List bytes;
+  try {
+    bytes = await provider.exportTemplateZip(template);
+  } catch (e) {
+    navigator.pop();
+    _showError(messenger, 'تعذّر تصدير القالب', e);
+    return;
+  }
+  navigator.pop();
+  final fileName = templateZipFileName(template.name);
+  try {
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(bytes, mimeType: 'application/zip', name: fileName)],
+        fileNameOverrides: [fileName],
+        downloadFallbackEnabled: true,
+        sharePositionOrigin: box != null && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null,
+      ),
+    );
+  } catch (e) {
+    _showError(messenger, 'تعذّر حفظ الملف', e);
+  }
+}
+
+/// يختار ملف ZIP، يتحقق منه، يسأل عن الاسم المكرر، يحفظ القالب خاص،
+/// ويفتحه بالمحرر للمراجعة.
+Future<void> importTemplateWithUi(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final provider = context.read<TemplateProvider>();
+  final design = context.read<DesignProvider>();
+  final auth = context.read<AuthProvider>();
+  final navigator = Navigator.of(context);
+  final userId = auth.userId;
+  if (!auth.isAdmin || userId == null) {
+    messenger.showSnackBar(const SnackBar(content: Text('استيراد القوالب للأدمن فقط.')));
+    return;
+  }
+
+  List<PlatformFile> picked;
+  try {
+    picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['zip']);
+  } catch (e) {
+    _showError(messenger, 'تعذّر فتح الملف', e);
+    return;
+  }
+  if (picked.isEmpty || !context.mounted) return;
+
+  // نقرأ ونفحص الملف كامل قبل أي رفع أو حفظ.
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    useRootNavigator: true,
+    builder: (_) => const _BusyDialog(text: 'نفحص الملف...'),
+  );
+  TemplatePackage package;
+  try {
+    final bytes = await picked.first.readAsBytes();
+    // نعطي الواجهة فرصة ترسم مؤشر التحميل قبل فك الضغط.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    package = parseTemplateZip(bytes);
+  } catch (e) {
+    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+    _showError(messenger, 'ما قدرنا نستورد الملف', e);
+    return;
+  }
+  if (!context.mounted) return;
+  Navigator.of(context, rootNavigator: true).pop();
+
+  // اسم مكرر بقوالبي الخاصة: استبدال أو نسخة جديدة.
+  TemplateModel? replace;
+  var name = package.name;
+  final clash = provider.privateTemplateNamed(userId, package.name);
+  if (clash != null) {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('فيه قالب بنفس الاسم'),
+        content: Text('عندك قالب خاص اسمه «${package.name}». تبي تستبدله بالملف الجديد، أو تحفظ نسخة جديدة؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'copy'), child: const Text('نسخة جديدة')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, 'replace'), child: const Text('استبدال')),
+        ],
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    if (choice == 'replace') {
+      replace = clash;
+    } else {
+      name = provider.uniquePrivateName(userId, package.name);
+    }
+  }
+
+  final progress = ValueNotifier<String>('نرفع الملفات...');
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    useRootNavigator: true,
+    builder: (_) => ValueListenableBuilder<String>(
+      valueListenable: progress,
+      builder: (_, text, __) => _BusyDialog(text: text),
+    ),
+  );
+  TemplateModel imported;
+  try {
+    imported = await provider.importTemplatePackage(
+      package,
+      userId: userId,
+      name: name,
+      replace: replace,
+      onProgress: (done, total) {
+        progress.value = done < total ? 'نرفع الملفات ($done من $total)...' : 'نحفظ القالب...';
+      },
+    );
+  } catch (e) {
+    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+    progress.dispose();
+    _showError(messenger, 'ما انحفظ القالب', e);
+    return;
+  }
+  if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+  progress.dispose();
+
+  // نفتحه بالمحرر للمراجعة (وضع تعديل القالب: الحفظ يحدّثه هو نفسه).
+  design.loadTemplateForEditing(imported);
+  design.setAdminTemplatePlan(paidTierAtLeast(imported.requiredPlan));
+  messenger.showSnackBar(SnackBar(
+    content: Text(replace != null ? 'تم استبدال «${imported.name}». راجعه واحفظ.' : 'تم استيراد «${imported.name}» كقالب خاص. راجعه واحفظ.'),
+  ));
+  navigator.push(MaterialPageRoute(builder: (_) => const DesignScreen()));
+}
+
+void _showError(ScaffoldMessengerState messenger, String title, Object e) {
+  final detail = e is TemplateTransferError ? e.toString() : e.toString().replaceFirst('Exception: ', '');
+  messenger.showSnackBar(SnackBar(
+    content: Text('$title.\n$detail'),
+    duration: const Duration(seconds: 10),
+    backgroundColor: AppColors.danger,
+  ));
+}
+
+class _BusyDialog extends StatelessWidget {
+  final String text;
+  const _BusyDialog({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(
+          children: [
+            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.gold)),
+            const SizedBox(width: 16),
+            Expanded(child: Text(text)),
+          ],
+        ),
+      ),
+    );
+  }
+}

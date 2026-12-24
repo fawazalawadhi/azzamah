@@ -1270,7 +1270,11 @@
     var box = $('mineList');
     if (!session) { box.innerHTML = '<div class="empty">سجّل دخولك عشان تشوف دعواتك.</div>'; openAuth(loadMine); return; }
     box.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
-    rest('invitations?select=*&order=created_at.desc&limit=30')
+    // جدول الدعوات ما فيه created_at (فيه published_at)، والترتيب بعمود غير
+    // موجود كان يرجع خطأ فتطلع «تعذّر تحميل دعواتك». ونحدد صاحب الدعوة صراحة
+    // عشان حساب الأدمن (يشوف كل الدعوات بالسياسة) يطلع له دعواته هو بس.
+    var uid = session.user && session.user.id;
+    rest('invitations?select=*' + (uid ? '&owner_user_id=eq.' + encodeURIComponent(uid) : '') + '&order=published_at.desc&limit=30')
       .then(function (rows) {
         rows = rows || [];
         if (!rows.length) { box.innerHTML = '<div class="empty">ما عندك دعوات للحين. <button type="button" class="link-btn" data-go="templates">ابدأ دعوتك</button></div>'; return; }

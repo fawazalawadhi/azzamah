@@ -12,6 +12,7 @@ import '../widgets/smart_image.dart';
 import '../widgets/account_sidebar.dart';
 import '../widgets/brand_ui.dart';
 import '../widgets/order_plan_sheet.dart';
+import '../widgets/template_transfer_actions.dart';
 import 'design_screen.dart';
 import 'main_shell.dart';
 import 'my_invitations_screen.dart';
@@ -117,7 +118,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
             userPlanTier: _userPlanTier(auth),
             onStartBlank: () => _startBlank(context),
           ),
-          _MyTemplatesTab(templates: templates, userId: userId),
+          _MyTemplatesTab(templates: templates, userId: userId, isAdmin: auth.isAdmin),
         ],
       ),
     );
@@ -511,7 +512,9 @@ class _CategoryCircle extends StatelessWidget {
 class _MyTemplatesTab extends StatelessWidget {
   final TemplateProvider templates;
   final String? userId;
-  const _MyTemplatesTab({required this.templates, required this.userId});
+  /// الأدمن: زر "استيراد قالب" فوق القائمة وزر تصدير على كل قالب.
+  final bool isAdmin;
+  const _MyTemplatesTab({required this.templates, required this.userId, this.isAdmin = false});
 
   @override
   Widget build(BuildContext context) {
@@ -524,14 +527,29 @@ class _MyTemplatesTab extends StatelessWidget {
     if (templates.isLoading) return const Center(child: CircularProgressIndicator(color: AppColors.gold));
 
     final items = templates.userTemplates(userId!);
+    final importBar = !isAdmin
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.file_upload_outlined),
+                label: const Text('استيراد قالب'),
+                onPressed: () => importTemplateWithUi(context),
+              ),
+            ),
+          );
     if (items.isEmpty) {
-      return const _EmptyState(
+      const empty = _EmptyState(
         icon: Icons.dashboard_customize_outlined,
         message: 'لا توجد قوالب خاصة بعد.\nيمكنك حفظ تصميمك الحالي كقالب من شاشة التصميم (حتى 3 قوالب).',
       );
+      if (importBar == null) return empty;
+      return Column(children: [importBar, const Expanded(child: empty)]);
     }
 
-    return Padding(
+    final grid = Padding(
       padding: const EdgeInsets.all(16),
       child: _TemplateGrid(
         items: items,
@@ -541,6 +559,7 @@ class _MyTemplatesTab extends StatelessWidget {
           categoryLabel: t.category.arabicLabel,
           onTap: () => _openInDesigner(context, t),
           onEdit: () => _openTemplateForEditing(context, t),
+          onExport: isAdmin ? () => exportTemplateWithUi(context, t) : null,
           // لا يوجد زر معاينة هنا: صفحة المعاينة HTML تُولَّد فقط للقوالب
           // العامة (isSystemTemplate) وقت الحفظ - القوالب الخاصة بلا رابط.
           onDelete: () async {
@@ -566,6 +585,8 @@ class _MyTemplatesTab extends StatelessWidget {
         ),
       ),
     );
+    if (importBar == null) return grid;
+    return Column(children: [importBar, Expanded(child: grid)]);
   }
 }
 
@@ -708,6 +729,8 @@ class _TemplateCard extends StatelessWidget {
   final VoidCallback? onDelete;
   /// يفتح القالب نفسه للتعديل (قوالبي الخاصة)، والحفظ يحدّثه بزر "تحديث القالب".
   final VoidCallback? onEdit;
+  /// الأدمن: تصدير القالب كملف ZIP.
+  final VoidCallback? onExport;
   const _TemplateCard({
     required this.name,
     required this.categoryLabel,
@@ -716,6 +739,7 @@ class _TemplateCard extends StatelessWidget {
     this.onPreview,
     this.onDelete,
     this.onEdit,
+    this.onExport,
   });
 
   @override
@@ -765,6 +789,12 @@ class _TemplateCard extends StatelessWidget {
                         top: 8,
                         right: 8,
                         child: _RoundIconButton(icon: Icons.edit_outlined, tooltip: 'تعديل القالب', onPressed: onEdit!),
+                      ),
+                    if (onExport != null)
+                      Positioned(
+                        top: 56,
+                        right: 8,
+                        child: _RoundIconButton(icon: Icons.file_download_outlined, tooltip: 'تصدير القالب', onPressed: onExport!),
                       ),
                   ],
                 ),
