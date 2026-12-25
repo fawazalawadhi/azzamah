@@ -65,18 +65,14 @@ class _LetterArtPickerState extends State<LetterArtPicker> {
         ),
         if (style != null) ...[
           const SizedBox(height: 14),
-          Row(
+          const Text('الحرف', style: _labelStyle),
+          const SizedBox(height: 6),
+          // زرين بدل الشريط المقسّم عشان يلتفون على الشاشات الضيقة.
+          Wrap(
+            spacing: 8,
             children: [
-              const Expanded(child: Text('الحرف', style: _labelStyle)),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('عربي')),
-                  ButtonSegment(value: true, label: Text('English')),
-                ],
-                selected: {_english},
-                showSelectedIcon: false,
-                onSelectionChanged: (v) => setState(() => _english = v.first),
-              ),
+              for (final (value, label) in const [(false, 'عربي'), (true, 'English')])
+                ChoiceChip(label: Text(label), selected: _english == value, onSelected: (_) => setState(() => _english = value)),
             ],
           ),
           const SizedBox(height: 8),

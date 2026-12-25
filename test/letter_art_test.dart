@@ -4,18 +4,38 @@ import 'package:azzamah/models/overlay_element.dart';
 import 'package:azzamah/models/template_model.dart';
 import 'package:azzamah/services/html_export/invitation_html_generator.dart';
 import 'package:azzamah/models/plan_limits.dart';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('رابط صورة الحرف: عربي وإنجليزي وأشكال الحرف', () {
     expect(letterArtUrl('gold', 'م'), '$kLetterArtBaseUrl/gold/0645.webp');
     expect(letterArtUrl('gold', 'a'), '$kLetterArtBaseUrl/gold/0041.webp');
-    expect(letterArtUrl('gold', 'أ'), letterArtUrl('gold', 'ا'));
+    expect(letterArtUrl('gold', 'أ'), '$kLetterArtBaseUrl/gold/0623.webp');
+    expect(letterArtUrl('gold', 'آ'), letterArtUrl('gold', 'ا'));
     expect(letterArtUrl('gold', 'م', tinted: true), '$kLetterArtBaseUrl/gold-tint/0645.webp');
     // الأسلوب اللي ألوانه جاهزة ما له نسخة تلوين
     expect(letterArtUrl('mihrab-navy', 'م', tinted: true), '$kLetterArtBaseUrl/mihrab-navy/0645.webp');
     expect(letterArtUrl('gold', '7'), isNull);
     expect(letterArtUrl('nope', 'م'), isNull);
+  });
+
+  test('كل أسلوب وحرف له ملف صورة على الموقع', () {
+    final letters = [...kArabicArtLetters, ...kEnglishArtLetters];
+    final missing = <String>[];
+    for (final style in kLetterArtStyles) {
+      final folders = style.variants.isEmpty ? [style.id] : style.variants.map((v) => v.id);
+      for (final folder in folders) {
+        for (final c in letters) {
+          for (final tinted in [false, if (style.tintable) true]) {
+            final path = letterArtUrl(folder, c, tinted: tinted)!.replaceFirst(kLetterArtBaseUrl, 'public/letters');
+            if (!File(path).existsSync()) missing.add(path);
+          }
+        }
+      }
+    }
+    expect(missing, isEmpty);
   });
 
   test('العنصر يحفظ صورة الحرف ولونه، والقديم يبقى بخطه', () {

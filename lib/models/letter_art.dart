@@ -34,14 +34,16 @@ const List<LetterArtStyle> kLetterArtStyles = [
   LetterArtStyle('wreath', 'إكليل ذهبي', tintable: true),
   LetterArtStyle('mihrab', 'محراب', variants: [
     LetterArtVariant('mihrab', 'عنابي', 0xFF5C0818),
-    LetterArtVariant('mihrab-emerald', 'زمردي', 0xFF0F4A35),
-    LetterArtVariant('mihrab-navy', 'كحلي', 0xFF14264D),
+    LetterArtVariant('mihrab-emerald', 'زمردي', 0xFF064634),
+    LetterArtVariant('mihrab-navy', 'كحلي', 0xFF10204E),
+    LetterArtVariant('mihrab-black', 'أسود', 0xFF1A1618),
   ]),
   LetterArtStyle('pearl', 'لؤلؤ وزخرفة', tintable: true),
   LetterArtStyle('seal', 'ختم شمعي', variants: [
-    LetterArtVariant('seal', 'عنابي', 0xFF7A0A20),
-    LetterArtVariant('seal-emerald', 'زمردي', 0xFF125A40),
-    LetterArtVariant('seal-navy', 'كحلي', 0xFF1C3160),
+    LetterArtVariant('seal', 'عنابي', 0xFF860E22),
+    LetterArtVariant('seal-emerald', 'زمردي', 0xFF0A6046),
+    LetterArtVariant('seal-navy', 'كحلي', 0xFF1A2E66),
+    LetterArtVariant('seal-black', 'أسود', 0xFF262224),
   ]),
 ];
 
@@ -58,7 +60,7 @@ const List<int> kLetterArtTints = [
 ];
 
 const List<String> kArabicArtLetters = [
-  'ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', //
+  'ا', 'أ', 'إ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', //
   'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي',
 ];
 
@@ -67,13 +69,13 @@ const List<String> kEnglishArtLetters = [
   'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
 ];
 
-/// أشكال الهمزة والتاء المربوطة والألف المقصورة تاخذ صورة حرفها الأساسي،
+/// أشكال الهمزة (غير أ و إ) والتاء المربوطة والألف المقصورة تاخذ صورة حرفها الأساسي،
 /// والإنجليزي الصغير ياخذ صورة الكبير. null لو الحرف ما له صورة.
 String? letterArtGlyph(String text) {
   final t = text.trim();
   if (t.isEmpty) return null;
   var c = String.fromCharCode(t.runes.first);
-  const same = {'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ة': 'ه', 'ى': 'ي', 'ئ': 'ي', 'ؤ': 'و'};
+  const same = {'آ': 'ا', 'ٱ': 'ا', 'ة': 'ه', 'ى': 'ي', 'ئ': 'ي', 'ؤ': 'و'};
   c = same[c] ?? c.toUpperCase();
   return kArabicArtLetters.contains(c) || kEnglishArtLetters.contains(c) ? c : null;
 }
