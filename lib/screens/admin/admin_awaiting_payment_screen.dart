@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/order_plan.dart';
+import '../../models/template_model.dart' show kRejectedKeepDays;
 import '../../services/invitation_overrides.dart';
 import '../../services/order_service.dart';
 import '../../services/supabase_config.dart';
@@ -163,6 +164,57 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
     }
   }
 
+  /// رفض طلب دعوة ما اندفعت: تطلع من القائمة، وتصميمها يبقى عند صاحبها
+  /// [kRejectedKeepDays] أيام وبعدها ينحذف تلقائياً (phase32).
+  Future<void> _reject(Map<String, dynamic> row) async {
+    final ref = row['reference_code'] as String? ?? '';
+    final id = row['invitation_id'] as String?;
+    if (id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('رفض الدعوة؟'),
+        content: Text(
+          '"${row['invitation_name'] ?? ref}" · رقم مرجعي $ref\n\n'
+          'ينلغي طلبها وتطلع من هالقائمة. التصميم يبقى عند العميل $kRejectedKeepDays أيام، وبعدها ينحذف نهائياً.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('رفض'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _openingId = id);
+    try {
+      await adminRejectInvitation(id);
+      if (!mounted) return;
+      setState(() {
+        _rows.remove(row);
+        _openingId = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('انرفضت، وتصميمها ينحذف بعد $kRejectedKeepDays أيام.'),
+      ));
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() => _openingId = null);
+      final missing = e.code == 'PGRST202' || e.message.contains('admin_reject_invitation');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(missing ? 'شغّل ملف phase32_reject_invitation.sql في Supabase أول.' : 'ما انرفضت: ${e.message}'),
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _openingId = null);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ما انرفضت، تأكد من الاتصال.')));
+    }
+  }
+
   String _ago(String? iso) {
     final t = DateTime.tryParse(iso ?? '');
     if (t == null) return '';
@@ -277,6 +329,13 @@ class _AdminAwaitingPaymentScreenState extends State<AdminAwaitingPaymentScreen>
                     children: [
                       Switch(value: false, onChanged: (_) => _open(row)),
                       Text(upgrade ? 'ترقية' : 'فتح للنشر', style: const TextStyle(fontSize: 11)),
+                      // طلبات الترقية دعوات مدفوعة، فما فيها رفض يحذفها.
+                      if (!upgrade)
+                        TextButton(
+                          onPressed: _openingId == null ? () => _reject(row) : null,
+                          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                          child: const Text('رفض'),
+                        ),
                     ],
                   ),
           ],

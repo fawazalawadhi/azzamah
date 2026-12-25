@@ -441,10 +441,12 @@ body.flow .acct { margin-inline-start: 0; }
 
 /* ---------- دعواتي ---------- */
 .mine { display: grid; gap: 14px; }
-.mine-row { display: flex; align-items: center; gap: 18px; padding: 18px 22px; border-radius: var(--r-md); background: #fff; border: 1px solid var(--line); }
+.mine-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 18px 22px; border-radius: var(--r-md); background: #fff; border: 1px solid var(--line); }
 .mine-row b { font-size: 18px; }
 .mine-row .st { font-size: 13px; font-weight: 700; border-radius: 999px; padding: 3px 12px; background: var(--tint); color: var(--mulberry); }
 .mine-row .st.live { background: #E5F4EC; color: var(--ok); }
+.mine-row .st.no { background: #FBE9E8; color: var(--danger); }
+.mine-row small { flex-basis: 100%; color: var(--danger); font-size: 13px; }
 .mine-row .sp { margin-inline-start: auto; display: flex; gap: 8px; }
 
 /* ردود الضيوف */

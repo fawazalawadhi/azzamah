@@ -1187,6 +1187,8 @@
     state.draft.slug = inv.slug;
     withCustomerText(state.draft);
     return readInvitation(inv.id).then(function (row) {
+      // طلبها السابق مرفوض: اللي يكمّل الحين طلب جديد (نفس مسار الدعوة المحذوفة).
+      if (rejected(row)) { var gone = new Error('rejected'); gone.status = 404; throw gone; }
       inv.ready = !awaiting(row);
       var body = { draft_json: state.draft };
       // الباقة المطلوبة تتغيّر بس قبل تأكيد الدفع.
@@ -1213,10 +1215,20 @@
   }
 
   function readInvitation(id) {
-    return rest('invitations?select=id,slug,reference_code,plan_tier,payment_status,requested_plan_tier,draft_json&id=eq.' + encodeURIComponent(id))
+    // كل الأعمدة: rejected_at (phase32) ممكن ما يكون موجود بقاعدة البيانات.
+    return rest('invitations?select=*&id=eq.' + encodeURIComponent(id))
       .then(function (rows) { if (!rows || !rows[0]) { var e = new Error('missing'); e.status = 404; throw e; } return rows[0]; });
   }
   function awaiting(row) { return row.payment_status === 'pending' && (row.plan_tier || 'free') === 'free'; }
+  // الأدمن رفض طلبها وهي ما اندفعت: تصميمها ينحذف بعد 3 أيام (phase32).
+  var REJECTED_KEEP_DAYS = 3;
+  function rejected(row) { return awaiting(row) && !!row.rejected_at; }
+  function rejectedText(row) {
+    var d = new Date(row.rejected_at);
+    if (isNaN(d)) return 'طلبك انرفض، والتصميم ينحذف بعد ' + REJECTED_KEEP_DAYS + ' أيام';
+    d.setDate(d.getDate() + REJECTED_KEEP_DAYS);
+    return 'طلبك انرفض. التصميم باقي لين ' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear() + ' وبعدها ينحذف';
+  }
   function missingGateColumn(e) { return /requested_gate/.test(JSON.stringify((e && e.body) || '') + String(e && e.message)); }
 
   // ---------------------------------------------------------------- الدفع ثم التطبيق
@@ -1240,6 +1252,15 @@
   function enterPay() {
     var inv = state.invitation;
     if (!inv) { show(state.draft ? 'details' : 'intro', { noHistory: true }); return; }
+    if (session) {
+      readInvitation(inv.id).then(function (row) {
+        if (!rejected(row) || !state.invitation || state.invitation.id !== inv.id) return;
+        state.invitation = null;
+        save();
+        toast('طلبك السابق انرفض، لا تدفع عليه.');
+        show('mine', { noHistory: true });
+      }).catch(function () {});
+    }
     var base = baseOf(inv.tier || orderTier());
     var gate = inv.tier === 'professional' || !!inv.gate;
     var p = plan(base);
@@ -1297,14 +1318,15 @@
         box.innerHTML = rows.map(function (r) {
           var d = r.draft_json || {};
           var live = !awaiting(r) && d.isPublished === true;
-          var st = awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">' + (r.issued_by_partner ? 'ما انرفعت، انشرها من التطبيق' : 'تأكد الدفع، انشرها من التطبيق') + '</span>';
+          var st = rejected(r) ? '<span class="st no">مرفوضة</span>' : awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">' + (r.issued_by_partner ? 'ما انرفعت، انشرها من التطبيق' : 'تأكد الدفع، انشرها من التطبيق') + '</span>';
           // النشر ورابط الضيوف من التطبيق، فالموقع يودّي له بعد الدفع.
           var appBtn = '<a class="btn ghost small" href="' + esc(isAndroid() ? appIntentUrl() : '/download/') + '">' +
             (isAndroid() ? 'افتح في التطبيق' : 'حمّل التطبيق') + '</a>';
-          var act = awaiting(r)
+          var act = rejected(r) ? '' : awaiting(r)
             ? '<button type="button" class="btn primary small" data-resume="' + esc(r.id) + '">الدفع</button>'
             : (live ? '<button type="button" class="btn primary small" data-replies="' + esc(r.id) + '">الردود</button>' : '') + appBtn;
           return '<div class="mine-row"><b>' + esc(d.titleText || 'دعوة') + '</b>' + st +
+            (rejected(r) ? '<small>' + esc(rejectedText(r)) + '.</small>' : '') +
             '<span class="sp">' + act + '</span></div>';
         }).join('');
         box._rows = rows;
