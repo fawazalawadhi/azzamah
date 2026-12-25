@@ -5,6 +5,7 @@ import 'package:azzamah/models/invitation_section.dart';
 import 'package:azzamah/models/order_plan.dart';
 import 'package:azzamah/models/plan_limits.dart';
 import 'package:azzamah/models/program_item.dart';
+import 'package:azzamah/models/template_plan_check.dart';
 import 'package:azzamah/services/html_export/invitation_html_generator.dart';
 import 'package:azzamah/widgets/order_plan_sheet.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +22,7 @@ const simple = PlanLimits(
   maxGalleryImages: 4,
   allowGifts: true,
   allowMusic: true,
-  allowParticles: true,
+  allowParticles: false,
   allowLiveCountdown: true,
   allowVideo: false,
   allowSectionStyles: false,
@@ -42,6 +43,20 @@ InvitationDraft draft({int color = 0xFF8E2A6B}) => InvitationDraft.fromJson({
 
 void main() {
   setUpAll(() => initializeDateFormatting('ar'));
+
+  test('falling effect is for the wedding plan only', () async {
+    final d = draft()
+      ..fallingAnimationEnabled = true
+      ..fallingParticles = ['petal'];
+    final basic = await generateInvitationHtml(d, limits: simple);
+    expect(basic.contains('id="falling-layer"'), isFalse);
+    // المسودة تحتفظ بالتأثير، فيطلع بعد الترقية للزفاف
+    expect(d.fallingAnimationEnabled, isTrue);
+    final wedding = await generateInvitationHtml(d, limits: PlanLimits.professional());
+    expect(wedding.contains('id="falling-layer"'), isTrue);
+    expect(featuresAbovePlan(d, simple), contains('التأثيرات المتساقطة'));
+    expect(lockedFeatures(simple).firstWhere((f) => f.label == 'التأثيرات المتساقطة').unlockTier, 'plus');
+  });
 
   test('order maps to the stored tier', () {
     expect(const OrderChoice('standard').tier, 'standard');

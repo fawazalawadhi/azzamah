@@ -742,7 +742,9 @@ class DesignProvider extends ChangeNotifier {
 
   // --- تأثير العناصر المتساقطة ---
   void setFallingAnimationEnabled(bool value) {
-    if (!planLimits.allowParticles) return;
+    // التأثير لباقة الزفاف وما فوقها. الإطفاء مسموح دايم، عشان الأدمن يقدر
+    // يشيله من قالب يصممه للبسيطة.
+    if (value && !planLimits.allowParticles) return;
     _draft.fallingAnimationEnabled = value;
     notifyListeners();
   }

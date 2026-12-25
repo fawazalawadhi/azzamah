@@ -24,7 +24,7 @@ List<LockedFeature> lockedFeatures(PlanLimits l) => [
       if (l.maxRulesLines != null) LockedFeature('أكثر من ${l.maxRulesLines} تعليمات', 'plus'),
       if (l.maxGalleryImages != null) LockedFeature('أكثر من ${l.maxGalleryImages} صور بالمعرض', 'plus'),
       if (!l.allowMusic) const LockedFeature('الموسيقى', 'standard'),
-      if (!l.allowParticles) const LockedFeature('التأثيرات المتساقطة', 'standard'),
+      if (!l.allowParticles) const LockedFeature('التأثيرات المتساقطة', 'plus'),
       if (!l.allowGifts) const LockedFeature('الهدايا', 'standard'),
       if (!l.hasQrTickets || !l.allowGuardGate) const LockedFeature('تذاكر الباركود والحارس', 'professional'),
     ];

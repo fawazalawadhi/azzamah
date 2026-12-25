@@ -71,12 +71,12 @@
       ['يشتغل حتى بدون نت'], ['تشوف مين دخل وكم باقي']] }
   ];
 
-  // نفس قيم plan_limits في security-fix/phase13_new_pricing.sql. للمعاينة بس:
+  // نفس قيم plan_limits في security-fix (phase13، والتأثير المتساقط phase30). للمعاينة بس:
   // النشر الفعلي يقرأ حدود الباقة من السيرفر.
   var LIMITS = {
     standard: { tier: 'standard', max_guests: 50, max_rsvp: 50, max_qr_tickets: 0, max_program_items: 4,
       max_rules_lines: 5, max_gallery_images: 4, allow_slideshow: false, allow_watermark_removal: false,
-      allow_pdf: false, allow_gifts: true, allow_music: true, allow_particles: true, allow_live_countdown: true,
+      allow_pdf: false, allow_gifts: true, allow_music: true, allow_particles: false, allow_live_countdown: true,
       allow_guard_gate: false, allow_video: false },
     plus: { tier: 'plus', max_guests: 300, max_rsvp: 300, max_qr_tickets: 0, max_program_items: null,
       max_rules_lines: null, max_gallery_images: 4, allow_slideshow: true, allow_watermark_removal: false,
