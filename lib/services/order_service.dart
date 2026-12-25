@@ -42,6 +42,12 @@ Future<bool> requestUpgrade(String invitationId, OrderChoice to) async {
   }
 }
 
+/// للأدمن: يرفض طلب دعوة ما اندفعت (phase32_reject_invitation.sql). التصميم
+/// ينحذف تلقائياً بعد 3 أيام.
+Future<void> adminRejectInvitation(String invitationId) async {
+  await supabase.rpc('admin_reject_invitation', params: {'p_invitation_id': invitationId});
+}
+
 /// للأدمن: يفعّل طلب دعوة (أول دفع أو ترقية) بالباقة والبوابة. يستخدم
 /// admin_activate_order (phase25)، ولو الملف ما انشغّل يرجع للدوال
 /// القديمة: admin_open_invitation ثم تخصيص التذاكر للبسيطة مع البوابة.

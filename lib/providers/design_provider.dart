@@ -108,6 +108,9 @@ class DesignProvider extends ChangeNotifier {
   /// لحد ما الأدمن يأكد الدفع.
   bool awaitingPayment = false;
 
+  /// الدعوة المفتوحة للتعديل طلبها مرفوض: متى ينحذف تصميمها، أو null.
+  DateTime? rejectedDeleteAt;
+
   /// حساب الأدمن: يصمم بكل المميزات (أعلى باقة)، ودعوته تنفتح بنفس الباقة
   /// وقت النشر (راجع publish). يُمرَّر من AuthProvider عبر main.dart.
   bool isAdmin = false;
@@ -280,6 +283,7 @@ class DesignProvider extends ChangeNotifier {
     _draft = draft;
     viewingInvitationId = invitationId;
     awaitingPayment = false;
+    rejectedDeleteAt = null;
     this.planTier = planTier ?? 'free';
     referenceCode = null; // وضع عرض للزوار - لا علاقة له بترقية أي أحد
     adminTemplatePlan = null;
@@ -313,6 +317,7 @@ class DesignProvider extends ChangeNotifier {
     requestedPlanTier = order.tier;
     requestedGate = order.gate;
     awaitingPayment = false;
+    rejectedDeleteAt = null;
     planTier = _newInvitationTier;
     referenceCode = null; // ما فيه رقم مرجعي لحد أول نشر فعلي
     clientName = null;
@@ -369,6 +374,7 @@ class DesignProvider extends ChangeNotifier {
     requestedPlanTier = 'plus';
     requestedGate = false;
     awaitingPayment = false;
+    rejectedDeleteAt = null;
     planTier = _newInvitationTier;
     referenceCode = null;
     clientName = null;
@@ -1059,6 +1065,7 @@ class DesignProvider extends ChangeNotifier {
     _draft.isPublished = !(invitation['issued_by_partner'] == true && !_draft.isPublished);
 
     awaitingPayment = invitationAwaitingPayment(invitation);
+    rejectedDeleteAt = rejectedDeletionTime(invitation);
     if (awaitingPayment) {
       // محفوظة وبانتظار الدفع: نصمم بحدود الباقة المطلوبة، والرابط ما ينفتح
       // للضيوف لحد ما الأدمن يأكد الدفع.
@@ -1139,9 +1146,11 @@ class DesignProvider extends ChangeNotifier {
       if (awaitingPayment) {
         final row = await supabase
             .from('invitations')
-            .select('plan_tier, payment_status, requested_plan_tier')
+            // كل الأعمدة: rejected_at (phase32) ممكن ما يكون موجود.
+            .select()
             .eq('id', editingInvitationId!)
             .single();
+        rejectedDeleteAt = rejectedDeletionTime(row);
         if (invitationAwaitingPayment(row)) {
           // لسه ما تأكد الدفع: نحفظ التصميم بس، بدون صفحة للضيوف.
           _draft.isPublished = false;

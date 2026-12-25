@@ -340,6 +340,8 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
   /// يطلع مربع واضح "باقي X أيام" عشان صاحب الدعوة يحمّل الردود قبلها.
   /// موعد الحذف نفسه ما تغيّر (السيرفر هو اللي يحذف).
   Widget? _deletionNotice(Map invitation) {
+    // المرفوضة لها سطرها الخاص تحت، وما فيها ردود تتحمّل.
+    if (invitationRejected(invitation)) return null;
     final deleteOn = _deletionDate(invitation);
     if (deleteOn == null) return null;
 
@@ -651,8 +653,9 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       );
     }
 
-    final pendingCount = invitations.where((e) => invitationAwaitingPayment(e as Map)).length;
-    final publishedCount = invitations.length - pendingCount;
+    final awaitingCount = invitations.where((e) => invitationAwaitingPayment(e as Map)).length;
+    final pendingCount = awaitingCount - invitations.where((e) => invitationRejected(e as Map)).length;
+    final publishedCount = invitations.length - awaitingCount;
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -679,6 +682,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
 
   Widget _buildInvitationCard(Map invitation, int index) {
     final isPending = invitationAwaitingPayment(invitation);
+    final isRejected = invitationRejected(invitation);
     // انحجزت بطلب باقة وتأكد دفعها، أو دعوة شريك (ما عندها طلب باقة)، بس
     // صفحتها ما انرفعت: الرابط ما انفتح للضيوف بعد.
     final readyToPublish = invitationReadyToPublish(invitation, published: _draftOf(invitation)?['isPublished'] == true);
@@ -718,7 +722,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          _StatusChip(pending: isPending),
+                          _StatusChip(pending: isPending, rejected: isRejected),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -786,32 +790,50 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: isPending ? AppColors.warningBg : AppColors.successBg,
+                color: isRejected
+                    ? AppColors.danger.withOpacity(0.08)
+                    : isPending
+                        ? AppColors.warningBg
+                        : AppColors.successBg,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
                   Icon(
-                    isPending ? Icons.lock_clock_outlined : Icons.verified_outlined,
+                    isRejected
+                        ? Icons.block_rounded
+                        : isPending
+                            ? Icons.lock_clock_outlined
+                            : Icons.verified_outlined,
                     size: 18,
-                    color: isPending ? AppColors.warning : AppColors.success,
+                    color: isRejected
+                        ? AppColors.danger
+                        : isPending
+                            ? AppColors.warning
+                            : AppColors.success,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      isPending
+                      isRejected
+                          ? rejectedNotice(rejectedDeletionTime(invitation))
+                          : isPending
                           ? 'محفوظة، ورابطها ينفتح للضيوف بعد تأكيد الدفع'
                           : partnerIssued
                               ? 'دعوتك محفوظة وما انرفعت صفحتها. افتحها واضغط نشر عشان ينفتح رابطها'
                               : 'تأكد الدفع. افتح الدعوة واضغط نشر عشان ينفتح رابطها',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isPending ? AppColors.warning : AppColors.success,
+                        color: isRejected
+                            ? AppColors.danger
+                            : isPending
+                                ? AppColors.warning
+                                : AppColors.success,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  if (isPending)
+                  if (isPending && !isRejected)
                     TextButton(
                       onPressed: () => Navigator.push(
                         context,
@@ -906,22 +928,35 @@ class _InvitationThumb extends StatelessWidget {
 /// شارة الحالة: منشورة (أخضر) أو بانتظار الدفع (عنبري)
 class _StatusChip extends StatelessWidget {
   final bool pending;
-  const _StatusChip({required this.pending});
+  final bool rejected;
+  const _StatusChip({required this.pending, this.rejected = false});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: pending ? AppColors.warningBg : AppColors.successBg,
+        color: rejected
+            ? AppColors.danger.withOpacity(0.08)
+            : pending
+                ? AppColors.warningBg
+                : AppColors.successBg,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
-        pending ? 'بانتظار الدفع' : 'منشورة',
+        rejected
+            ? 'مرفوضة'
+            : pending
+                ? 'بانتظار الدفع'
+                : 'منشورة',
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: pending ? AppColors.warning : AppColors.success,
+          color: rejected
+              ? AppColors.danger
+              : pending
+                  ? AppColors.warning
+                  : AppColors.success,
         ),
       ),
     );

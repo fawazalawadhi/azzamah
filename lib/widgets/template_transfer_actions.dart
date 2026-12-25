@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../models/invitation_draft.dart';
 import '../models/template_model.dart' show TemplateModel, paidTierAtLeast;
@@ -17,10 +17,10 @@ import '../theme/app_theme.dart';
 /// أزرار تصدير القالب واستيراده (للأدمن). الصلاحية الحقيقية بالسيرفر،
 /// وهنا بس نخفي الأزرار عن غير الأدمن ونعرض التقدم والأخطاء.
 
-/// يصدّر [template] كملف ZIP ويفتح المشاركة/التنزيل.
+/// يصدّر [template] كملف ZIP ويحفظه بالجوال (وبالويب ينزّله).
 Future<void> exportTemplateWithUi(BuildContext context, TemplateModel template) {
   final provider = context.read<TemplateProvider>();
-  return shareZipWithUi(
+  return saveZipWithUi(
     context,
     name: template.name,
     busyText: 'نجهّز ملف القالب...',
@@ -38,7 +38,7 @@ Future<void> exportDraftWithUi(
   required Future<InvitationDraft> Function() loadDraft,
 }) {
   final provider = context.read<TemplateProvider>();
-  return shareZipWithUi(
+  return saveZipWithUi(
     context,
     name: name,
     busyText: 'نجهّز ملف الدعوة...',
@@ -47,8 +47,9 @@ Future<void> exportDraftWithUi(
   );
 }
 
-/// يعرض مؤشر انتظار لين يجهز الملف، وبعدين يفتح المشاركة/الحفظ.
-Future<void> shareZipWithUi(
+/// يعرض مؤشر انتظار لين يجهز الملف، وبعدين يفتح شاشة «حفظ» بالجوال (مو
+/// المشاركة) والاسم جاهز.
+Future<void> saveZipWithUi(
   BuildContext context, {
   required String name,
   required String busyText,
@@ -57,7 +58,6 @@ Future<void> shareZipWithUi(
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context, rootNavigator: true);
-  final box = context.findRenderObject() as RenderBox?;
   showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -74,14 +74,17 @@ Future<void> shareZipWithUi(
   navigator.pop();
   final fileName = templateZipFileName(name);
   try {
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'application/zip', name: fileName)],
-        fileNameOverrides: [fileName],
-        downloadFallbackEnabled: true,
-        sharePositionOrigin: box != null && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null,
-      ),
+    final saved = await FilePicker.saveFile(
+      fileName: fileName,
+      bytes: bytes,
+      mimeType: 'application/zip',
+      dialogTitle: 'حفظ ملف القالب',
     );
+    // بالجوال: null يعني المستخدم لغى. بالويب المتصفح ينزّل الملف ويرجّع null.
+    if (saved == null && !kIsWeb) return;
+    messenger.showSnackBar(SnackBar(
+      content: Text(kIsWeb ? 'نزل الملف «$fileName».' : 'انحفظ الملف «$fileName» في جوالك.'),
+    ));
   } catch (e) {
     _showError(messenger, 'تعذّر حفظ الملف', e);
   }

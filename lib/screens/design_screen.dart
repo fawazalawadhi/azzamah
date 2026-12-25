@@ -662,6 +662,18 @@ class _DesignScreenState extends State<DesignScreen> {
       return;
     }
     if (!context.mounted) return;
+    if (awaitingPayment && design.rejectedDeleteAt != null) {
+      // طلبها مرفوض: ينحفظ التعديل، وما نعرض له الدفع.
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('انحفظ التعديل'),
+          content: Text('${rejectedNotice(design.rejectedDeleteAt)}.'),
+          actions: [ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام'))],
+        ),
+      );
+      return;
+    }
     if (awaitingPayment) {
       _showAwaitingPaymentDialog(context, design.referenceCode, design.order, design.editingInvitationId);
       return;
@@ -1928,6 +1940,16 @@ class _ControlsPanel extends StatelessWidget {
         final auth = context.watch<AuthProvider>();
         final needsPayment = !auth.isAdmin && !auth.isPartner && (design.awaitingPayment || !design.isEditing);
         if (!needsPayment) return const SizedBox.shrink();
+        if (design.rejectedDeleteAt != null) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              '${rejectedNotice(design.rejectedDeleteAt)}.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: AppColors.danger, height: 1.5),
+            ),
+          );
+        }
         return Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(

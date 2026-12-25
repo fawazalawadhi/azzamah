@@ -23,7 +23,7 @@ const draftJson = {
   revealVideoPath: 'https://media.azzamah.com/videos/v.mp4'
 };
 let savedDraft = null;
-let failPatch = null, readMissing = false;
+let failPatch = null, readMissing = false, rejectedAt = null;
 
 function res(status, body, isText) {
   const text = isText ? body : JSON.stringify(body);
@@ -67,11 +67,11 @@ function mockFetch(url, opts = {}) {
   if (url.includes('/rest/v1/invitations?select=') && url.includes('id=eq.inv-1')) {
     if (readMissing) return res(200, []);
     return res(200, [{ id: 'inv-1', slug: savedDraft.slug, reference_code: 'AZ-1234',
-      plan_tier: opened ? 'plus' : 'free', payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft }]);
+      plan_tier: opened ? 'plus' : 'free', payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft, rejected_at: rejectedAt }]);
   }
   if (url.includes('/rest/v1/invitations?select=') && url.includes('order=published_at.desc') && url.includes('owner_user_id=eq.')) {
     return res(200, [{ id: 'inv-1', slug: savedDraft.slug, reference_code: 'AZ-1234', plan_tier: opened ? 'plus' : 'free',
-      payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft }]);
+      payment_status: opened ? 'active' : 'pending', requested_plan_tier: 'plus', draft_json: savedDraft, rejected_at: rejectedAt }]);
   }
   if (url.includes('/rpc/get_rsvp_responses_for_owner')) {
     calls.rsvpBody = JSON.parse(opts.body);
@@ -282,6 +282,26 @@ async function until(fn, ms = 8000) {
   check('deleted invitation is saved again as new', onScreen() === 'pay' &&
     calls.filter((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations')).length === insBefore + 1);
   readMissing = false;
+
+  // الأدمن رفض الطلب: «دعواتي» تقول مرفوضة، بدون زر دفع.
+  rejectedAt = '2027-01-01T12:00:00Z';
+  w.history.pushState({ s: 'mine' }, '', '#mine');
+  w.dispatchEvent(new w.PopStateEvent('popstate', { state: { s: 'mine' } }));
+  await until(() => w.document.querySelector('#mineList .st.no'), 3000);
+  check('rejected invitation is marked, with its delete date and no pay button',
+    !!w.document.querySelector('#mineList .st.no') && w.document.querySelector('#mineList small').textContent.includes('4/1/2027') &&
+    !w.document.querySelector('#mineList [data-resume]'), $('mineList').textContent);
+  // يكمّل من صفحة البيانات بعد الرفض: طلب جديد، مو تعديل المرفوض
+  w.history.pushState({ s: 'details' }, '', '#details');
+  w.dispatchEvent(new w.PopStateEvent('popstate', { state: { s: 'details' } }));
+  await until(() => onScreen() === 'details', 3000);
+  const insBeforeReject = calls.filter((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations')).length;
+  click($('publishBtn'));
+  await until(() => calls.filter((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations')).length > insBeforeReject, 4000);
+  check('publishing after a rejection makes a new request',
+    calls.filter((c) => c.method === 'POST' && c.url.includes('/rest/v1/invitations')).length === insBeforeReject + 1);
+  rejectedAt = null;
+  await sleep(200);
 
   opened = true; savedDraft.isPublished = true; // نشرها من التطبيق
   // ردود الضيوف من «دعواتي»

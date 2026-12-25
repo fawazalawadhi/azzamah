@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../models/template_model.dart' show planTierLabel, invitationAwaitingPayment, invitationShownTier, invitationReadyToPublish;
+import '../models/template_model.dart' show planTierLabel, invitationAwaitingPayment, invitationShownTier, invitationReadyToPublish, invitationRejected, rejectedDeletionTime, rejectedNotice;
 import '../providers/auth_provider.dart';
 import '../providers/design_provider.dart';
 import '../screens/admin/admin_awaiting_payment_screen.dart';
@@ -97,12 +97,18 @@ class _AccountSidebarState extends State<AccountSidebar> {
 
       // كل دعوات المستخدم مع باقة كل وحدة (باقة الحساب القديمة ما عاد
       // لها أي أثر).
-      final invitationRows = await supabase
-          .from('invitations')
-          .select('id, plan_tier, payment_status, requested_plan_tier, reference_code, issued_by_partner, names:draft_json->>closingNamesText, published:draft_json->>isPublished')
-          .eq('owner_user_id', user.id);
+      // rejected_at من phase32: لو الملف ما انشغّل نقرأ بدونه.
+      const columns = 'id, plan_tier, payment_status, requested_plan_tier, reference_code, issued_by_partner, names:draft_json->>closingNamesText, published:draft_json->>isPublished';
+      Future<List<dynamic>> readInvitations(String select) =>
+          supabase.from('invitations').select(select).eq('owner_user_id', user.id);
+      List<dynamic> invitationRows;
+      try {
+        invitationRows = await readInvitations('$columns, rejected_at');
+      } catch (_) {
+        invitationRows = await readInvitations(columns);
+      }
 
-      final rowsList = (invitationRows as List).cast<Map<String, dynamic>>();
+      final rowsList = invitationRows.cast<Map<String, dynamic>>();
       final invitationIds = rowsList.map((row) => row['id'] as String).toList();
       final plans = <_InvitationPlan>[
         for (var i = 0; i < rowsList.length; i++)
@@ -115,12 +121,13 @@ class _AccountSidebarState extends State<AccountSidebar> {
             requestedTier: rowsList[i]['requested_plan_tier'] as String?,
             referenceCode: rowsList[i]['reference_code'] as String?,
             status: _statusOf(rowsList[i]),
+            rejectedDeleteAt: rejectedDeletionTime(rowsList[i]),
           ),
       ];
       const order = ['free', 'standard', 'plus', 'professional'];
       var topTier = 'free';
       for (final p in plans) {
-        if (p.status != _InvitationStatus.awaitingPayment && order.indexOf(p.tier) > order.indexOf(topTier)) topTier = p.tier;
+        if (p.status != _InvitationStatus.awaitingPayment && p.status != _InvitationStatus.rejected && order.indexOf(p.tier) > order.indexOf(topTier)) topTier = p.tier;
       }
 
       int guestsTotal = 0;
@@ -191,6 +198,7 @@ class _AccountSidebarState extends State<AccountSidebar> {
   /// نفس منطق بطاقات "دعواتي": بانتظار الدفع، أو تأكد دفعها وصاحبها لسه
   /// ما ضغط نشر، أو منشورة.
   static _InvitationStatus _statusOf(Map row) {
+    if (invitationRejected(row)) return _InvitationStatus.rejected;
     if (invitationAwaitingPayment(row)) return _InvitationStatus.awaitingPayment;
     if (invitationReadyToPublish(row, published: row['published'] == 'true')) return _InvitationStatus.readyToPublish;
     return _InvitationStatus.published;
@@ -595,7 +603,7 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-enum _InvitationStatus { awaitingPayment, readyToPublish, published }
+enum _InvitationStatus { awaitingPayment, readyToPublish, published, rejected }
 
 class _InvitationPlan {
   final String id;
@@ -604,6 +612,7 @@ class _InvitationPlan {
   final String? requestedTier;
   final String? referenceCode;
   final _InvitationStatus status;
+  final DateTime? rejectedDeleteAt;
   const _InvitationPlan({
     required this.id,
     required this.name,
@@ -611,6 +620,7 @@ class _InvitationPlan {
     required this.requestedTier,
     required this.referenceCode,
     required this.status,
+    this.rejectedDeleteAt,
   });
 }
 
@@ -720,6 +730,13 @@ class _InvitationStatusTile extends StatelessWidget {
           Icons.verified_rounded,
           'تم الدفع',
           'افتحها واضغط نشر عشان ينفتح رابطها',
+        ),
+      _InvitationStatus.rejected => (
+          AppColors.danger.withValues(alpha: .08),
+          AppColors.danger,
+          Icons.block_rounded,
+          'مرفوضة',
+          rejectedNotice(plan.rejectedDeleteAt),
         ),
       _InvitationStatus.published => (
           AppColors.mulberryTint,

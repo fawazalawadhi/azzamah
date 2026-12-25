@@ -141,6 +141,27 @@ String planTierLabel(String tier) => kPlanTierLabels[tier] ?? tier;
 bool invitationAwaitingPayment(Map invitation) =>
     invitation['payment_status'] == 'pending' && ((invitation['plan_tier'] as String?) ?? 'free') == 'free';
 
+/// أيام بقاء تصميم الدعوة بعد رفض طلبها، وبعدها ينحذف تلقائياً (نفس المدة
+/// بـ security-fix/phase32_reject_invitation.sql).
+const int kRejectedKeepDays = 3;
+
+/// الأدمن رفض طلب الدعوة وهي لسه ما اندفعت. لو فتحها بعدين (باقة مدفوعة)
+/// يسقط الرفض.
+bool invitationRejected(Map invitation) =>
+    invitationAwaitingPayment(invitation) && invitation['rejected_at'] != null;
+
+/// متى ينحذف تصميم الدعوة المرفوضة (بتوقيت الجهاز)، أو null لو مو مرفوضة.
+DateTime? rejectedDeletionTime(Map invitation) {
+  if (!invitationRejected(invitation)) return null;
+  final at = DateTime.tryParse('${invitation['rejected_at']}');
+  return at?.toLocal().add(const Duration(days: kRejectedKeepDays));
+}
+
+/// سطر الرفض اللي يشوفه صاحب الدعوة.
+String rejectedNotice(DateTime? deleteAt) => deleteAt == null
+    ? 'طلبك انرفض، والتصميم ينحذف بعد $kRejectedKeepDays أيام'
+    : 'طلبك انرفض. التصميم باقي لين ${deleteAt.day}/${deleteAt.month}/${deleteAt.year} وبعدها ينحذف';
+
 /// الدعوة مفتوحة (مدفوعة أو من حساب شريك) بس صفحة ضيوفها ما انرفعت، فما
 /// لها رابط شغّال لين يضغط صاحبها «نشر» من التطبيق. [published] = قيمة
 /// isPublished المحفوظة بمسودة الدعوة.
