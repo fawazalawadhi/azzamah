@@ -58,6 +58,10 @@ const int lettersMaxCount = 2;
 /// بالتصدير لازم تغيّر هذا الثابت معاه بنفس القيمة بالضبط.
 const double overlayFontReferenceWidth = 480;
 
+/// ضلع صورة الحرف الجاهزة = fontSize × هذا الرقم (الصورة مربعة وفيها زخرفة
+/// حول الحرف، فتحتاج مساحة أكبر من حرف الخط بنفس الحجم).
+const double letterArtSideFactor = 2.2;
+
 /// أنواع الأنيميشن المتاحة لكل عنصر متحرك فوق الفيديو
 enum OverlayAnimationType { fade, slideUp, slideDown, scale, zoom }
 
@@ -96,6 +100,15 @@ class OverlayElement {
   // محتوى صورة (لو type == image) - يفضّل PNG بخلفية شفافة
   String? imagePath;
 
+  // عنصر «الأحرف» بصورة جاهزة (lib/models/letter_art.dart): اسم مجلد الصور،
+  // والحرف في [text]. null = الحرف بخط من [lettersFontFamilies] (الأقدم).
+  String? letterArt;
+
+  /// لون تلوين صورة الحرف (للأساليب اللي تتلوّن). null = لونها الأصلي.
+  int? letterTint;
+
+  bool get isLetterArt => type == OverlayElementType.letters && letterArt != null;
+
   // -------- خصائص خاصة بعنصر "الأحرف" (مونوغرام) --------
   // قلب رأسي (رأس على عقب) وقلب أفقي (اتجاه معاكس/مرآة)
   bool flipVertical;
@@ -133,6 +146,8 @@ class OverlayElement {
     this.fontSize = 22,
     this.colorValue = 0xFFFFFFFF,
     this.imagePath,
+    this.letterArt,
+    this.letterTint,
     this.flipVertical = false,
     this.flipHorizontal = false,
     this.shadowEnabled = false,
@@ -158,6 +173,8 @@ class OverlayElement {
         'fontSize': fontSize,
         'colorValue': colorValue,
         'imagePath': imagePath,
+        'letterArt': letterArt,
+        'letterTint': letterTint,
         'flipVertical': flipVertical,
         'flipHorizontal': flipHorizontal,
         'shadowEnabled': shadowEnabled,
@@ -181,6 +198,8 @@ class OverlayElement {
         fontSize: (json['fontSize'] as num?)?.toDouble() ?? 22,
         colorValue: json['colorValue'] as int? ?? 0xFFFFFFFF,
         imagePath: json['imagePath'] as String?,
+        letterArt: json['letterArt'] as String?,
+        letterTint: (json['letterTint'] as num?)?.toInt(),
         flipVertical: json['flipVertical'] as bool? ?? false,
         flipHorizontal: json['flipHorizontal'] as bool? ?? false,
         shadowEnabled: json['shadowEnabled'] as bool? ?? false,

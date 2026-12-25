@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import '../../models/template_model.dart' show kPlanTierOrder, planTierLabel;
+import 'package:url_launcher/url_launcher.dart';
+import '../../models/event_category.dart';
+import '../../models/invitation_draft.dart';
+import '../../models/template_model.dart' show TemplateModel, kPlanTierOrder, planTierLabel;
 import '../../services/storage_service.dart';
 import '../../services/supabase_config.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/smart_image.dart';
+import '../../widgets/template_transfer_actions.dart';
 
 /// إدارة حسابات الشركاء (المحلات المتفق معها): تحويل حساب لشريك، باقته،
 /// عدد الدعوات المسموح، الإيقاف المؤقت، والظهور بقسم "شركاؤنا" بالموقع.
@@ -139,7 +143,7 @@ class _AdminPartnersScreenState extends State<AdminPartnersScreen> {
                           onRemove: () => _remove(_partners[i]),
                           onShowInvitations: () => Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (_) => _PartnerInvitationsScreen(partner: _partners[i])),
+                            MaterialPageRoute(builder: (_) => _PartnerContentScreen(partner: _partners[i])),
                           ),
                         ),
                       ),
@@ -288,7 +292,7 @@ class _PartnerCard extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onShowInvitations,
                 icon: const Icon(Icons.list_alt_outlined, size: 18),
-                label: const Text('عرض دعواته المنشورة'),
+                label: const Text('دعواته وقوالبه'),
                 style: TextButton.styleFrom(foregroundColor: AppColors.mulberry),
               ),
             ),
@@ -568,73 +572,239 @@ class _PartnerEditorState extends State<_PartnerEditor> {
   }
 }
 
-/// دعوات الشريك المنشورة (الموجودة حالياً، بدون المحذوفة).
-class _PartnerInvitationsScreen extends StatefulWidget {
+/// دعوات الشريك المنشورة (الموجودة حالياً، بدون المحذوفة) وقوالبه الخاصة:
+/// الأدمن يشوفها وينزّلها كملف ZIP، ويحدد حد قوالبه. الصلاحية تتحقق
+/// بالسيرفر (admin_partner_invitations و phase31_partner_templates.sql).
+class _PartnerContentScreen extends StatefulWidget {
   final _Partner partner;
-  const _PartnerInvitationsScreen({required this.partner});
+  const _PartnerContentScreen({required this.partner});
 
   @override
-  State<_PartnerInvitationsScreen> createState() => _PartnerInvitationsScreenState();
+  State<_PartnerContentScreen> createState() => _PartnerContentScreenState();
 }
 
-class _PartnerInvitationsScreenState extends State<_PartnerInvitationsScreen> {
-  late Future<List<Map<String, dynamic>>> _future;
+class _PartnerContentScreenState extends State<_PartnerContentScreen> {
+  late Future<List<Map<String, dynamic>>> _invitations;
+  late Future<Map<String, dynamic>> _templates;
 
   @override
   void initState() {
     super.initState();
-    _future = _fetch();
+    _invitations = _fetchInvitations();
+    _templates = _fetchTemplates();
   }
 
-  Future<List<Map<String, dynamic>>> _fetch() async {
+  Future<List<Map<String, dynamic>>> _fetchInvitations() async {
     final rows = await supabase.rpc('admin_partner_invitations', params: {'p_user_id': widget.partner.userId});
     return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> _fetchTemplates() async {
+    final data = await supabase.rpc('admin_partner_templates', params: {'p_user_id': widget.partner.userId});
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<InvitationDraft> _invitationDraft(String id) async {
+    // سياسة القراءة تسمح للأدمن بس بقراءة دعوة غيره.
+    final row = await supabase.from('invitations').select('draft_json').eq('id', id).single();
+    return InvitationDraft.fromJson(Map<String, dynamic>.from(row['draft_json'] as Map));
+  }
+
+  Future<void> _editTemplateLimit(int current) async {
+    final controller = TextEditingController(text: '$current');
+    final value = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حد القوالب الخاصة'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'كم قالب خاص يقدر يحفظ؟', helperText: 'الافتراضي 3'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          ElevatedButton(
+            onPressed: () {
+              final n = int.tryParse(controller.text.trim());
+              if (n != null && n >= 0 && n <= 1000) Navigator.pop(ctx, n);
+            },
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (value == null || !mounted) return;
+    try {
+      await supabase.rpc('admin_set_partner_template_limit', params: {'p_user_id': widget.partner.userId, 'p_limit': value});
+      if (!mounted) return;
+      setState(() {
+        _templates = _fetchTemplates();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_contentError(e))));
+    }
+  }
+
+  static String _contentError(Object e) {
+    final t = e.toString();
+    if (t.contains('admin_partner_templates') || t.contains('admin_set_partner_template_limit') || t.contains('PGRST202')) {
+      return 'تحتاج تشغيل ملف phase31_partner_templates.sql في Supabase أول.';
+    }
+    return adminPartnerError(e);
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.partner;
-    return Scaffold(
-      backgroundColor: AppColors.pageBg,
-      appBar: AppBar(title: Text(p.displayName.isEmpty ? p.email : p.displayName)),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator(color: AppColors.mulberry));
-          }
-          if (snap.hasError) {
-            return Center(child: Text(adminPartnerError(snap.error!)));
-          }
-          final rows = snap.data ?? const [];
-          if (rows.isEmpty) {
-            return const Center(child: Text('ما نشر أي دعوة بعد.', style: TextStyle(color: AppColors.textMuted)));
-          }
-          final fmt = DateFormat('d MMM y', 'ar');
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (_, i) {
-              final r = rows[i];
-              final published = DateTime.tryParse('${r['published_at'] ?? ''}');
-              return Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                child: ListTile(
-                  title: Text('${r['title'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(
-                    [
-                      'باقة ${planTierLabel('${r['plan_tier'] ?? 'free'}')}',
-                      if (published != null) fmt.format(published.toLocal()),
-                    ].join(' · '),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: AppColors.pageBg,
+        appBar: AppBar(
+          title: Text(p.displayName.isEmpty ? p.email : p.displayName),
+          bottom: const TabBar(tabs: [Tab(text: 'دعواته'), Tab(text: 'قوالبه')]),
+        ),
+        body: TabBarView(children: [_invitationsTab(), _templatesTab()]),
+      ),
+    );
+  }
+
+  Widget _loaded<T>(Future<T> future, Widget Function(T data) builder) {
+    return FutureBuilder<T>(
+      future: future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator(color: AppColors.mulberry));
+        }
+        if (snap.hasError) {
+          return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_contentError(snap.error!), textAlign: TextAlign.center)));
+        }
+        return builder(snap.data as T);
+      },
+    );
+  }
+
+  Widget _invitationsTab() {
+    return _loaded<List<Map<String, dynamic>>>(_invitations, (rows) {
+      if (rows.isEmpty) {
+        return const Center(child: Text('ما نشر أي دعوة بعد.', style: TextStyle(color: AppColors.textMuted)));
+      }
+      final fmt = DateFormat('d MMM y', 'ar');
+      return ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: rows.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (_, i) {
+          final r = rows[i];
+          final published = DateTime.tryParse('${r['published_at'] ?? ''}');
+          final title = '${r['title'] ?? ''}';
+          final slug = '${r['slug'] ?? ''}';
+          final tier = '${r['plan_tier'] ?? 'free'}';
+          return Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: ListTile(
+              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(['باقة ${planTierLabel(tier)}', if (published != null) fmt.format(published.toLocal())].join(' · ')),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'فتح الدعوة',
+                    icon: const Icon(Icons.open_in_new_rounded, color: AppColors.mulberry),
+                    onPressed: () => launchUrl(Uri.parse(StorageService.guestUrlForSlug(slug)), mode: LaunchMode.externalApplication),
                   ),
-                  trailing: Text('${r['slug'] ?? ''}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
-                ),
-              );
-            },
+                  Builder(
+                    builder: (btnContext) => IconButton(
+                      tooltip: 'تنزيل',
+                      icon: const Icon(Icons.download_rounded, color: AppColors.mulberry),
+                      onPressed: () => exportDraftWithUi(
+                        btnContext,
+                        name: title.isEmpty ? slug : title,
+                        requiredPlan: tier,
+                        loadDraft: () => _invitationDraft('${r['id']}'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           );
         },
+      );
+    });
+  }
+
+  Widget _templatesTab() {
+    return _loaded<Map<String, dynamic>>(_templates, (data) {
+      final limit = (data['template_limit'] as num?)?.toInt() ?? 3;
+      final rows = ((data['templates'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: ListTile(
+              leading: const Icon(Icons.tune_rounded, color: AppColors.mulberry),
+              title: Text('حد القوالب الخاصة: $limit', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('المحفوظ حالياً ${rows.length}'),
+              trailing: TextButton(onPressed: () => _editTemplateLimit(limit), child: const Text('تغيير')),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('ما حفظ أي قالب خاص.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
+            ),
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _templateTile(r),
+            ),
+        ],
+      );
+    });
+  }
+
+  Widget _templateTile(Map<String, dynamic> r) {
+    final thumb = (r['thumbnail_image_path'] as String?) ?? '';
+    final template = TemplateModel(
+      id: '${r['id']}',
+      name: '${r['name'] ?? ''}',
+      category: EventCategoryLabel.fromKey('${r['category'] ?? 'general'}'),
+      thumbnailImagePath: thumb,
+      isSystemTemplate: false,
+      ownerUserId: widget.partner.userId,
+      createdAt: DateTime.tryParse('${r['created_at'] ?? ''}') ?? DateTime.now(),
+      requiredPlan: '${r['required_plan'] ?? 'free'}',
+    );
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: ListTile(
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(
+            width: 44,
+            height: 56,
+            child: thumb.isEmpty
+                ? const ColoredBox(color: AppColors.mulberryTint, child: Icon(Icons.image_outlined, color: AppColors.mulberry))
+                : SmartImage(path: thumb, fit: BoxFit.cover),
+          ),
+        ),
+        title: Text(template.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(template.category.arabicLabel),
+        trailing: Builder(
+          builder: (btnContext) => IconButton(
+            tooltip: 'تنزيل',
+            icon: const Icon(Icons.download_rounded, color: AppColors.mulberry),
+            onPressed: () => exportTemplateWithUi(btnContext, template),
+          ),
+        ),
       ),
     );
   }

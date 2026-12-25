@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models/gallery_layout.dart';
 import '../../models/invitation_draft.dart';
 import '../../models/invitation_section.dart';
+import '../../models/letter_art.dart';
 import '../../models/overlay_element.dart';
 import '../../models/plan_limits.dart';
 import '../../models/gate_shapes.dart';
@@ -2427,13 +2428,46 @@ String _buildRevealScript(InvitationDraft draft,
         var coverWidth = overlayLayer.clientWidth || window.innerWidth;
         var fontScale = coverWidth / OVERLAY_FONT_REF_WIDTH;
         overlayNodes.forEach(function (item) {
-          if (item.el.type === 'text' || item.el.type === 'letters') {
+          if (item.el.art) {
+            item.node.style.width = (item.el.artSide * fontScale) + 'px';
+            if (item.el.shadow) {
+              item.node.style.filter = 'drop-shadow(0 0 ' + (item.el.shadowBlur * fontScale) + 'px ' + item.el.shadowColor + ')';
+            }
+          } else if (item.el.type === 'text' || item.el.type === 'letters') {
             item.node.style.fontSize = (item.el.fontSize * fontScale) + 'px';
             if (item.el.shadow) {
               item.node.style.textShadow = '0 0 ' + (item.el.shadowBlur * fontScale) + 'px ' + item.el.shadowColor;
             }
           }
         });
+      }
+      // صورة حرف جاهزة. لو لها لون: نرسمها على canvas ونضرب اللون فيها مع
+      // نفس شفافيتها (نفس BlendMode.modulate بالتطبيق).
+      function __letterArtNode(el) {
+        var img = new Image();
+        if (!el.tint) {
+          img.src = el.art;
+          img.alt = el.text;
+          img.style.width = '100%';
+          img.style.display = 'block';
+          return img;
+        }
+        var canvas = document.createElement('canvas');
+        canvas.width = 480;
+        canvas.height = 480;
+        canvas.style.width = '100%';
+        canvas.style.display = 'block';
+        img.onload = function () {
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, 480, 480);
+          ctx.globalCompositeOperation = 'multiply';
+          ctx.fillStyle = el.tint;
+          ctx.fillRect(0, 0, 480, 480);
+          ctx.globalCompositeOperation = 'destination-in';
+          ctx.drawImage(img, 0, 0, 480, 480);
+        };
+        img.src = el.art;
+        return canvas;
       }
       function __buildOverlay() {
         // كل عنصر يتموضع بمركزه بالضبط عند (x, y) كنسبة خطّية من -1..1
@@ -2451,7 +2485,9 @@ String _buildRevealScript(InvitationDraft draft,
           node.style.left = ((el.x + 1) / 2 * 100) + '%';
           node.style.top = ((el.y + 1) / 2 * 100) + '%';
           node.style.width = (el.w * 100) + '%';
-          if (el.type === 'text' || el.type === 'letters') {
+          if (el.art) {
+            node.appendChild(__letterArtNode(el));
+          } else if (el.type === 'text' || el.type === 'letters') {
             node.style.fontFamily = "'" + el.fontFamily + "', 'Tajawal', sans-serif";
             node.style.fontWeight = '700';
             node.style.color = el.color;
@@ -2526,12 +2562,23 @@ String _overlayElementsJs(List<OverlayElement> elements) {
         'flipH:${e.flipHorizontal},'
         'flipV:${e.flipVertical},'
         'image:${e.imagePath != null && e.imagePath!.isNotEmpty ? '"${_jsEsc(e.imagePath!)}"' : 'null'},'
+        '${_letterArtJs(e)}'
         'x:${e.positionX},y:${e.positionY},w:${e.widthFraction},rot:${e.rotationDegrees},opacity:${e.opacity},'
         'delay:${e.startDelaySeconds},duration:${e.durationSeconds},'
         'anim:"${e.animationType.name}"'
         '}';
   }).join(',');
   return '[$items]';
+}
+
+/// حقول صورة الحرف الجاهزة (فاضية لعنصر بخط أو لغير الأحرف).
+String _letterArtJs(OverlayElement e) {
+  if (!e.isLetterArt) return '';
+  final tinted = e.letterTint != null && (letterArtStyleOf(e.letterArt)?.tintable ?? false);
+  final url = letterArtUrl(e.letterArt!, e.text, tinted: tinted);
+  if (url == null) return '';
+  return 'art:"${_jsEsc(url)}",artSide:${e.fontSize * letterArtSideFactor},'
+      'tint:${tinted ? '"${_toHex(e.letterTint!)}"' : 'null'},';
 }
 
 /// -------- سكربت تأثير التساقط: يبني عناصر عشوائية (إيموجي أو صورة

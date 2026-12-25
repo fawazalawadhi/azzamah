@@ -155,6 +155,19 @@
         ]
       },
       {
+        "source": "/letters/**",
+        "headers": [
+          {
+            "key": "Access-Control-Allow-Origin",
+            "value": "*"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=604800"
+          }
+        ]
+      },
+      {
         "source": "/q/azzamah-generator.js",
         "headers": [
           {

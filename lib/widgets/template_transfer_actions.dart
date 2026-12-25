@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../models/invitation_draft.dart';
 import '../models/template_model.dart' show TemplateModel, paidTierAtLeast;
-import '../models/template_name.dart';
 import '../providers/auth_provider.dart';
 import '../providers/design_provider.dart';
 import '../providers/template_provider.dart';
@@ -18,26 +18,61 @@ import '../theme/app_theme.dart';
 /// وهنا بس نخفي الأزرار عن غير الأدمن ونعرض التقدم والأخطاء.
 
 /// يصدّر [template] كملف ZIP ويفتح المشاركة/التنزيل.
-Future<void> exportTemplateWithUi(BuildContext context, TemplateModel template) async {
-  final messenger = ScaffoldMessenger.of(context);
+Future<void> exportTemplateWithUi(BuildContext context, TemplateModel template) {
   final provider = context.read<TemplateProvider>();
+  return shareZipWithUi(
+    context,
+    name: template.name,
+    busyText: 'نجهّز ملف القالب...',
+    errorTitle: 'تعذّر تصدير القالب',
+    build: () => provider.exportTemplateZip(template),
+  );
+}
+
+/// ينزّل تصميم دعوة منشورة (دعوة شريك مثلاً) كملف ZIP بنفس صيغة القالب،
+/// فيقدر الأدمن يستورده ويشوفه كامل.
+Future<void> exportDraftWithUi(
+  BuildContext context, {
+  required String name,
+  required String requiredPlan,
+  required Future<InvitationDraft> Function() loadDraft,
+}) {
+  final provider = context.read<TemplateProvider>();
+  return shareZipWithUi(
+    context,
+    name: name,
+    busyText: 'نجهّز ملف الدعوة...',
+    errorTitle: 'تعذّر تنزيل الدعوة',
+    build: () async => provider.exportDraftZip(name: name, requiredPlan: requiredPlan, draft: await loadDraft()),
+  );
+}
+
+/// يعرض مؤشر انتظار لين يجهز الملف، وبعدين يفتح المشاركة/الحفظ.
+Future<void> shareZipWithUi(
+  BuildContext context, {
+  required String name,
+  required String busyText,
+  required String errorTitle,
+  required Future<Uint8List> Function() build,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context, rootNavigator: true);
   final box = context.findRenderObject() as RenderBox?;
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const _BusyDialog(text: 'نجهّز ملف القالب...'),
+    builder: (_) => _BusyDialog(text: busyText),
   );
   Uint8List bytes;
   try {
-    bytes = await provider.exportTemplateZip(template);
+    bytes = await build();
   } catch (e) {
     navigator.pop();
-    _showError(messenger, 'تعذّر تصدير القالب', e);
+    _showError(messenger, errorTitle, e);
     return;
   }
   navigator.pop();
-  final fileName = templateZipFileName(template.name);
+  final fileName = templateZipFileName(name);
   try {
     await SharePlus.instance.share(
       ShareParams(

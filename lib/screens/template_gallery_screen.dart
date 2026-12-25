@@ -541,12 +541,15 @@ class _MyTemplatesTab extends StatelessWidget {
             ),
           );
     if (items.isEmpty) {
-      const empty = _EmptyState(
+      // الشريك ممكن يكون له حد أعلى يحدده الأدمن، فما نكتب له رقم.
+      final empty = _EmptyState(
         icon: Icons.dashboard_customize_outlined,
-        message: 'لا توجد قوالب خاصة بعد.\nيمكنك حفظ تصميمك الحالي كقالب من شاشة التصميم (حتى 3 قوالب).',
+        message: context.watch<AuthProvider>().isPartner
+            ? 'لا توجد قوالب خاصة بعد.\nيمكنك حفظ تصميمك الحالي كقالب من شاشة التصميم.'
+            : 'لا توجد قوالب خاصة بعد.\nيمكنك حفظ تصميمك الحالي كقالب من شاشة التصميم (حتى 3 قوالب).',
       );
       if (importBar == null) return empty;
-      return Column(children: [importBar, const Expanded(child: empty)]);
+      return Column(children: [importBar, Expanded(child: empty)]);
     }
 
     final grid = Padding(

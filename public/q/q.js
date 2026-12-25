@@ -1177,7 +1177,8 @@
     }).then(function (rows) {
       var row = rows && rows[0];
       if (!row) throw new Error('insert');
-      state.invitation = { id: row.id, slug: row.slug, ref: row.reference_code, tier: row.requested_plan_tier || orderTier(), gate: wantsGate() };
+      // حساب الشريك: السيرفر يفعّلها على طول، فما عليها دفع.
+      state.invitation = { id: row.id, slug: row.slug, ref: row.reference_code, tier: row.requested_plan_tier || orderTier(), gate: wantsGate(), ready: !awaiting(row) };
     });
   }
 
@@ -1186,6 +1187,7 @@
     state.draft.slug = inv.slug;
     withCustomerText(state.draft);
     return readInvitation(inv.id).then(function (row) {
+      inv.ready = !awaiting(row);
       var body = { draft_json: state.draft };
       // الباقة المطلوبة تتغيّر بس قبل تأكيد الدفع.
       if (awaiting(row)) {
@@ -1249,8 +1251,22 @@
       '\nالباقة: ' + name + ' (' + price + (hasOffer(p) ? ' - ' + OFFER_LABEL : '') + ')' + (title ? '\nالدعوة: ' + title : '') +
       (isIOS() ? '\nجوالي آيفون، أبيكم تنشرون الدعوة لي.' : ''));
     var ios = isIOS();
-    $('iosNext').hidden = !ios;
-    $('appNext').hidden = ios;
+    var ready = !!inv.ready;
+    // دعوة مفعّلة (حساب شريك): ما فيه دفع، بس لازم تنشر من التطبيق عشان
+    // ينرفع رابطها.
+    qsa('.pay-only').forEach(function (el) { el.hidden = ready; });
+    $('readyNext').hidden = !ready;
+    $('iosNext').hidden = ready || !ios;
+    $('appNext').hidden = ready || ios;
+    if (ready) {
+      $('waReady').hidden = !ios;
+      $('waReady').href = waLink('السلام عليكم، حفظت دعوة من حساب الشريك وجوالي آيفون، أبيكم تنشرونها لي.\nالرقم المرجعي: ' + (inv.ref || '') + (title ? '\nالدعوة: ' + title : ''));
+      $('readyText').textContent = ios
+        ? 'رابطها ما ينفتح للضيوف لين تنشر. عندك آيفون؟ أرسل لنا على واتساب وننشرها لك، أو انشرها من تطبيق عزّامة على جوال أندرويد بنفس حسابك.'
+        : 'رابطها ما ينفتح للضيوف لين تنشر. افتح تطبيق عزّامة بنفس حسابك، ومن «دعواتي» اضغط «نشر».';
+      $('readyApp').hidden = ios;
+      $('readyApp').href = isAndroid() ? appIntentUrl() : '/download/';
+    }
     var android = isAndroid();
     $('openApp').hidden = !android;
     if (android) $('openApp').href = appIntentUrl();
@@ -1281,7 +1297,7 @@
         box.innerHTML = rows.map(function (r) {
           var d = r.draft_json || {};
           var live = !awaiting(r) && d.isPublished === true;
-          var st = awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">تأكد الدفع، انشرها من التطبيق</span>';
+          var st = awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">' + (r.issued_by_partner ? 'ما انرفعت، انشرها من التطبيق' : 'تأكد الدفع، انشرها من التطبيق') + '</span>';
           // النشر ورابط الضيوف من التطبيق، فالموقع يودّي له بعد الدفع.
           var appBtn = '<a class="btn ghost small" href="' + esc(isAndroid() ? appIntentUrl() : '/download/') + '">' +
             (isAndroid() ? 'افتح في التطبيق' : 'حمّل التطبيق') + '</a>';
