@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../models/template_model.dart' show planTierLabel, invitationAwaitingPayment, invitationShownTier;
+import '../models/template_model.dart' show planTierLabel, invitationAwaitingPayment, invitationShownTier, invitationReadyToPublish;
 import '../providers/auth_provider.dart';
 import '../providers/design_provider.dart';
 import '../screens/admin/admin_awaiting_payment_screen.dart';
@@ -99,7 +99,7 @@ class _AccountSidebarState extends State<AccountSidebar> {
       // لها أي أثر).
       final invitationRows = await supabase
           .from('invitations')
-          .select('id, plan_tier, payment_status, requested_plan_tier, reference_code, names:draft_json->>closingNamesText, published:draft_json->>isPublished')
+          .select('id, plan_tier, payment_status, requested_plan_tier, reference_code, issued_by_partner, names:draft_json->>closingNamesText, published:draft_json->>isPublished')
           .eq('owner_user_id', user.id);
 
       final rowsList = (invitationRows as List).cast<Map<String, dynamic>>();
@@ -192,7 +192,7 @@ class _AccountSidebarState extends State<AccountSidebar> {
   /// ما ضغط نشر، أو منشورة.
   static _InvitationStatus _statusOf(Map row) {
     if (invitationAwaitingPayment(row)) return _InvitationStatus.awaitingPayment;
-    if (row['requested_plan_tier'] != null && row['published'] != 'true') return _InvitationStatus.readyToPublish;
+    if (invitationReadyToPublish(row, published: row['published'] == 'true')) return _InvitationStatus.readyToPublish;
     return _InvitationStatus.published;
   }
 

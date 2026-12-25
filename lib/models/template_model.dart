@@ -141,6 +141,14 @@ String planTierLabel(String tier) => kPlanTierLabels[tier] ?? tier;
 bool invitationAwaitingPayment(Map invitation) =>
     invitation['payment_status'] == 'pending' && ((invitation['plan_tier'] as String?) ?? 'free') == 'free';
 
+/// الدعوة مفتوحة (مدفوعة أو من حساب شريك) بس صفحة ضيوفها ما انرفعت، فما
+/// لها رابط شغّال لين يضغط صاحبها «نشر» من التطبيق. [published] = قيمة
+/// isPublished المحفوظة بمسودة الدعوة.
+bool invitationReadyToPublish(Map invitation, {required bool published}) =>
+    !invitationAwaitingPayment(invitation) &&
+    !published &&
+    (invitation['requested_plan_tier'] != null || invitation['issued_by_partner'] == true);
+
 /// الباقة اللي تنعرض للدعوة: المطلوبة لو لسه بانتظار الدفع، وإلا الفعلية.
 String invitationShownTier(Map invitation) =>
     ((invitationAwaitingPayment(invitation) ? invitation['requested_plan_tier'] : invitation['plan_tier']) as String?) ??

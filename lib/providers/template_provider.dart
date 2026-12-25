@@ -296,6 +296,18 @@ class TemplateProvider extends ChangeNotifier {
     );
   }
 
+  /// نفس ملف القالب، لكن من مسودة دعوة (للأدمن: تنزيل دعوة شريك).
+  Future<Uint8List> exportDraftZip({
+    required String name,
+    required String requiredPlan,
+    required InvitationDraft draft,
+  }) =>
+      buildTemplateZip(
+        info: TemplateExportInfo(name: name, category: draft.category, requiredPlan: requiredPlan),
+        draft: draft,
+        fetch: _downloadMedia,
+      );
+
   static Future<Uint8List> _downloadMedia(String url) async {
     final response = await http.get(Uri.parse(url));
     if (response.statusCode != 200) {

@@ -679,11 +679,10 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
 
   Widget _buildInvitationCard(Map invitation, int index) {
     final isPending = invitationAwaitingPayment(invitation);
-    // انحجزت بطلب باقة، وتأكد دفعها، بس صاحبها لسه ما ضغط نشر: الرابط ما
-    // انفتح للضيوف بعد.
-    final readyToPublish = !isPending &&
-        invitation['requested_plan_tier'] != null &&
-        _draftOf(invitation)?['isPublished'] != true;
+    // انحجزت بطلب باقة وتأكد دفعها، أو دعوة شريك (ما عندها طلب باقة)، بس
+    // صفحتها ما انرفعت: الرابط ما انفتح للضيوف بعد.
+    final readyToPublish = invitationReadyToPublish(invitation, published: _draftOf(invitation)?['isPublished'] == true);
+    final partnerIssued = invitation['issued_by_partner'] == true;
     final cover = _draftOf(invitation)?['coverImagePath'] as String?;
     final notice = _deletionNotice(invitation);
 
@@ -729,7 +728,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 13, color: AppColors.textSoft),
                       ),
-                      // للأدمن: لو التصميم مسوّى لعميل، يظهر اسمه هنا.
+                      // لو التصميم مسوّى لعميل، يظهر اسمه هنا.
                       if (((invitation['client_name'] as String?) ?? '').trim().isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Container(
@@ -802,7 +801,9 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                     child: Text(
                       isPending
                           ? 'محفوظة، ورابطها ينفتح للضيوف بعد تأكيد الدفع'
-                          : 'تأكد الدفع. افتح الدعوة واضغط نشر عشان ينفتح رابطها',
+                          : partnerIssued
+                              ? 'دعوتك محفوظة وما انرفعت صفحتها. افتحها واضغط نشر عشان ينفتح رابطها'
+                              : 'تأكد الدفع. افتح الدعوة واضغط نشر عشان ينفتح رابطها',
                       style: TextStyle(
                         fontSize: 13,
                         color: isPending ? AppColors.warning : AppColors.success,

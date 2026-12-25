@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/overlay_element.dart';
 import '../theme/app_fonts.dart';
+import 'letter_art_image.dart';
 import 'smart_image.dart';
 
 /// يعرض كل العناصر المتحركة (نص/صورة) فوق الفيديو، بالاعتماد على
@@ -60,8 +61,11 @@ class OverlayElementsLayer extends StatelessWidget {
         break;
     }
 
+    final artSide = el.fontSize * letterArtSideFactor * fontScale;
     Widget content;
-    if (el.type == OverlayElementType.text) {
+    if (el.isLetterArt) {
+      content = LetterArtImage(element: el, side: artSide, fontScale: fontScale);
+    } else if (el.type == OverlayElementType.text) {
       content = Text(
         el.text,
         textAlign: TextAlign.center,
@@ -112,7 +116,7 @@ class OverlayElementsLayer extends StatelessWidget {
     return Positioned(
       left: leftPx,
       top: topPx,
-      width: el.widthFraction * frameSize.width,
+      width: el.isLetterArt ? artSide : el.widthFraction * frameSize.width,
       child: FractionalTranslation(
         translation: const Offset(-0.5, -0.5),
         child: Opacity(

@@ -46,6 +46,8 @@ import '../widgets/smart_image.dart';
 import '../widgets/opening_gate_editor.dart';
 import '../widgets/title_design_picker.dart';
 import '../widgets/guest_page_preview.dart';
+import '../widgets/letter_art_image.dart';
+import '../widgets/letter_art_picker.dart';
 import '../widgets/overlay_elements_layer.dart';
 import '../widgets/video_surface.dart';
 import '../models/particle_shapes.dart';
@@ -623,17 +625,20 @@ class _DesignScreenState extends State<DesignScreen> {
       if (context.mounted && context.read<AuthProvider>().isPartner) {
         context.read<AuthProvider>().refreshPartnerStatus();
       }
-      // للأدمن فقط: حفظ "لمن هذا التصميم" (اسم العميل) بعد النشر.
-      if (context.mounted && context.read<AuthProvider>().isAdmin) {
+      // الأدمن والشريك: حفظ "لمن هذا التصميم" (اسم العميل) بعد النشر.
+      if (context.mounted && (context.read<AuthProvider>().isAdmin || context.read<AuthProvider>().isPartner)) {
         final saved = await design.saveClientName();
         if (!saved && design.clientName != null && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('انتشرت الدعوة، بس اسم العميل ما انحفظ. شغّل ملف phase8_client_name.sql في Supabase أول.'),
+            content: Text('انتشرت الدعوة، بس اسم العميل ما انحفظ. افتحها من «دعواتي» وانشرها مرة ثانية.'),
           ));
         }
       }
     } catch (e) {
       messenger.hideCurrentSnackBar();
+      // الدعوة ممكن انحفظت وفشل رفع صفحتها: نحفظ اسم العميل عشان ما يضيع
+      // لو فتحها بعدين من «دعواتي».
+      if (design.clientName != null) await design.saveClientName();
       // حساب الشريك: السيرفر يرفض الدعوة الجديدة لو وصل للحد أو انوقف.
       final raw = e.toString();
       final partnerMessage = raw.contains('partner_limit_reached')
@@ -1944,9 +1949,10 @@ class _ControlsPanel extends StatelessWidget {
           foregroundColor: AppColors.mulberry,
         ),
       ),
-      if (context.watch<AuthProvider>().isAdmin) ...[
+      // الأدمن والشريك يصممون لغيرهم، فيحددون «لي» أو «لعميل».
+      if (context.watch<AuthProvider>().isAdmin || context.watch<AuthProvider>().isPartner) ...[
         const SizedBox(height: 16),
-        const _ClientChoiceCard(),
+        _ClientChoiceCard(adminOnly: context.watch<AuthProvider>().isAdmin),
       ],
       const SizedBox(height: 16),
       const _InfoLine('الردود ورابط العميل تلقاها في «دعواتي» على بطاقة الدعوة.'),
@@ -2126,10 +2132,12 @@ class _InfoLine extends StatelessWidget {
   }
 }
 
-/// للأدمن فقط: "لمن هذا التصميم؟ لي / لعميل" مع اسم العميل.
+/// للأدمن والشركاء: "لمن هذا التصميم؟ لي / لعميل" مع اسم العميل.
 /// الاسم ينحفظ مع النشر بعمود منفصل (مو داخل محتوى الدعوة).
 class _ClientChoiceCard extends StatefulWidget {
-  const _ClientChoiceCard();
+  /// يعرض شارة «للأدمن فقط» (ما تظهر للشريك).
+  final bool adminOnly;
+  const _ClientChoiceCard({required this.adminOnly});
 
   @override
   State<_ClientChoiceCard> createState() => _ClientChoiceCardState();
@@ -2176,11 +2184,12 @@ class _ClientChoiceCardState extends State<_ClientChoiceCard> {
               const Expanded(
                 child: Text('لمن هذا التصميم؟', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.mulberryDeep)),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(color: AppColors.warningBg, borderRadius: BorderRadius.circular(999)),
-                child: const Text('للأدمن فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.warning)),
-              ),
+              if (widget.adminOnly)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(color: AppColors.warningBg, borderRadius: BorderRadius.circular(999)),
+                  child: const Text('للأدمن فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.warning)),
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -2769,21 +2778,6 @@ class _FontOptionTile extends StatelessWidget {
   }
 }
 
-/// اسم عرض واضح لكل خط من خطوط "الأحرف" (مونوغرام) - بدل عرض اسم الخط
-/// التقني (SirajLetters2...) بقائمة الاختيار، يظهر اسم مفهوم للمستخدم.
-String _lettersFontDisplayName(String fontFamily) {
-  switch (fontFamily) {
-    case 'SirajLetters':
-      return 'الخط الأول (سراج)';
-    case 'SirajLetters2':
-      return 'الخط الثاني';
-    case 'SirajLetters3':
-      return 'الخط الثالث';
-    default:
-      return fontFamily;
-  }
-}
-
 /// أداة اختيار محاذاة نص الشعر/الآية/العبارة - أربعة خيارات (يمين/وسط/يسار/
 /// ضبط) بأيقونات واضحة، مع تظليل الخيار الحالي. القيمة نص عادي ('right'
 /// | 'center' | 'left' | 'justify') بدل TextAlign مباشرة عشان يبقى JSON
@@ -3260,13 +3254,8 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
             onChanged: (v) => _update((e) => e.text = v),
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: el.fontFamily,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'الخط'),
-            items: AppFonts.available.map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
-            onChanged: (v) => _update((e) => e.fontFamily = v!),
-          ),
+          // نفس نافذة اختيار الخط اللي بباقي المحرر: كل خط جنبه «عزامة» بشكله.
+          _FontDropdown(label: 'الخط', value: el.fontFamily, onChanged: (v) => _update((e) => e.fontFamily = v)),
           const SizedBox(height: 8),
           Text('حجم الخط: ${el.fontSize.toStringAsFixed(0)}'),
           Slider(value: el.fontSize.clamp(10.0, 140.0), min: 10, max: 140, onChanged: (v) => _update((e) => e.fontSize = v)),
@@ -3280,63 +3269,26 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
             ),
           ),
         ] else if (el.type == OverlayElementType.letters) ...[
-          const SizedBox(
-            height: 10,
-          ),
-          TextField(
-            controller: _textController,
-            textAlign: TextAlign.center,
-            maxLength: lettersMaxLength,
-            style: const TextStyle(fontSize: 20),
-            decoration: const InputDecoration(labelText: 'الحرف (حرف واحد لهذا العنصر)', counterText: ''),
-            onChanged: (v) => _update((e) => e.text = v),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: lettersFontFamilies.contains(el.fontFamily) ? el.fontFamily : lettersFontFamily,
-            // isExpanded لازم يكون true وإلا الصف الداخلي (معاينة الخط
-            // + اسمه + سهم القائمة) ما يتقيّد بعرض الحقل الفعلي ويطلع
-            // Overflow (كان هذا سبب خطأ "RenderFlex overflowed").
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'خط الأحرف'),
-            items: lettersFontFamilies.map((f) {
-              return DropdownMenuItem(
-                value: f,
-                child: Row(
-                  children: [
-                    // معاينة فعلية لشكل الخط بحرف عربي وحرف إنجليزي
-                    Text('أ A', style: TextStyle(fontFamily: f, fontSize: 18)),
-                    const SizedBox(width: 10),
-                    // اسم واضح ومميّز لكل خط (مو نص واحد مكرر بكل خيار)
-                    Expanded(
-                      child: Text(
-                        _lettersFontDisplayName(f),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-            onChanged: (v) => _update((e) => e.fontFamily = v!),
-          ),
-          Text(
-            'كل هذه الخطوط تدعم الكتابة بالعربي والإنجليزي معاً',
-            style: TextStyle(fontSize: 11.5, color: AppColors.textSoft),
+          const SizedBox(height: 10),
+          LetterArtPicker(
+            element: el,
+            onUpdate: _update,
+            pickCustomColor: (current, onSelected) => _pickColor(context, label: 'لون الحرف', currentValue: current, onSelected: onSelected),
           ),
           const SizedBox(height: 8),
-          Text('حجم الخط: ${el.fontSize.toStringAsFixed(0)}'),
+          Text('الحجم: ${el.fontSize.toStringAsFixed(0)}'),
           Slider(value: el.fontSize.clamp(20.0, 200.0), min: 20, max: 200, onChanged: (v) => _update((e) => e.fontSize = v)),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _LabeledColorDot(
-                label: 'لون الأحرف',
-                color: Color(el.colorValue),
-                onTap: () => _pickColor(context, label: 'لون الأحرف', currentValue: el.colorValue, onSelected: (v) => _update((e) => e.colorValue = v)),
-              ),
+              // حرف بالخط القديم: لونه من هنا. الصور لونها من منتقي الأسلوب.
+              if (!el.isLetterArt)
+                _LabeledColorDot(
+                  label: 'لون الأحرف',
+                  color: Color(el.colorValue),
+                  onTap: () => _pickColor(context, label: 'لون الأحرف', currentValue: el.colorValue, onSelected: (v) => _update((e) => e.colorValue = v)),
+                ),
               if (el.shadowEnabled)
                 _LabeledColorDot(
                   label: 'لون الظل',
@@ -3377,8 +3329,11 @@ class _OverlayEditDialogState extends State<_OverlayEditDialog> {
           const Text('صورة PNG (يفضّل بخلفية شفافة)', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
         ],
         const SizedBox(height: 8),
-        Text('العرض: ${(el.widthFraction * 100).toStringAsFixed(0)}%'),
-        Slider(value: el.widthFraction.clamp(0.1, 1.0), min: 0.1, max: 1.0, onChanged: (v) => _update((e) => e.widthFraction = v)),
+        // صورة الحرف حجمها من «الحجم» فوق، فما لها عرض منفصل.
+        if (!el.isLetterArt) ...[
+          Text('العرض: ${(el.widthFraction * 100).toStringAsFixed(0)}%'),
+          Slider(value: el.widthFraction.clamp(0.1, 1.0), min: 0.1, max: 1.0, onChanged: (v) => _update((e) => e.widthFraction = v)),
+        ],
         Text('الميلان: ${el.rotationDegrees.toStringAsFixed(0)}°'),
         Slider(value: el.rotationDegrees.clamp(-180.0, 180.0), min: -180, max: 180, onChanged: (v) => _update((e) => e.rotationDegrees = v)),
         Text('الشفافية: ${(el.opacity * 100).toStringAsFixed(0)}%'),
@@ -3669,7 +3624,9 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
 
   Widget _buildContent(OverlayElement el, double fontScale) {
     Widget content;
-    if (el.type == OverlayElementType.text) {
+    if (el.isLetterArt) {
+      content = LetterArtImage(element: el, side: el.fontSize * letterArtSideFactor * fontScale, fontScale: fontScale);
+    } else if (el.type == OverlayElementType.text) {
       content = Text(
         el.text.isEmpty ? ' ' : el.text,
         textAlign: TextAlign.center,
@@ -3729,7 +3686,8 @@ class _InteractiveOverlayCanvasState extends State<_InteractiveOverlayCanvas> wi
     return Positioned(
       left: leftPx,
       top: topPx,
-      width: e.widthFraction * _canvasSize.width,
+      // صورة الحرف مربعة وحجمها من fontSize (+ مساحة إطار التحديد).
+      width: e.isLetterArt ? e.fontSize * letterArtSideFactor * fontScale + (ghost ? 0 : 9) : e.widthFraction * _canvasSize.width,
       child: IgnorePointer(
         child: FractionalTranslation(
           translation: const Offset(-0.5, -0.5),

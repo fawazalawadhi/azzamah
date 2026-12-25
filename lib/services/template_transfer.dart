@@ -21,6 +21,7 @@ import '../models/event_category.dart';
 import '../models/gallery_layout.dart';
 import '../models/gate_shapes.dart';
 import '../models/invitation_draft.dart';
+import '../models/letter_art.dart';
 import '../models/overlay_element.dart';
 import '../models/particle_shapes.dart';
 import '../models/section_styles.dart';
@@ -836,6 +837,11 @@ void validateTemplateDraft(Map<String, dynamic> draft) {
         if (!overlayDefaults.containsKey(k)) throw TemplateTransferError('$f.$k', 'حقل غير معروف.');
         final d = overlayDefaults[k];
         final v = e.value;
+        // حقول اختيارية افتراضيها null ونوعها مو نص.
+        if (k == 'letterTint') {
+          if (v != null && v is! int) throw TemplateTransferError('$f.$k', 'نوع القيمة غير صحيح.');
+          continue;
+        }
         if (v == null) {
           if (d != null) throw TemplateTransferError('$f.$k', 'ما يقبل null.');
           continue;
@@ -866,6 +872,10 @@ void validateTemplateDraft(Map<String, dynamic> draft) {
         if (!allowedFonts.contains(font)) {
           throw TemplateTransferError('$f.fontFamily', 'قيمة غير مسموحة "$font". المسموح: ${allowedFonts.join(', ')}.');
         }
+      }
+      final art = o['letterArt'];
+      if (art != null && !kLetterArtFolders.contains(art)) {
+        throw TemplateTransferError('$f.letterArt', 'المسموح: ${kLetterArtFolders.join(', ')}.');
       }
       if (type == 'letters') {
         letters++;

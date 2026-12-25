@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models/event_category.dart';
 import '../models/gallery_layout.dart';
 import '../models/invitation_draft.dart';
+import '../models/letter_art.dart';
 import '../models/particle_shapes.dart';
 import '../models/invitation_section.dart';
 import '../models/overlay_element.dart';
@@ -168,8 +169,8 @@ class DesignProvider extends ChangeNotifier {
   /// المرحلة 5 بخطة تنفيذ نظام الباقات).
   String? referenceCode;
 
-  /// للأدمن فقط: اسم العميل لو هذا التصميم مسوّى لعميل (null = التصميم
-  /// للأدمن نفسه). ينحفظ بعمود منفصل invitations.client_name (ملف
+  /// للأدمن والشركاء: اسم العميل لو هذا التصميم مسوّى لعميل (null = التصميم
+  /// لصاحب الحساب نفسه). ينحفظ بعمود منفصل invitations.client_name (ملف
   /// security-fix/phase8_client_name.sql)، مو داخل draft_json، لأن محتوى
   /// draft_json يوصل لأي أحد عنده رابط الدعوة.
   String? clientName;
@@ -885,6 +886,7 @@ class DesignProvider extends ChangeNotifier {
         type: OverlayElementType.letters,
         text: _defaultLetterChars[slot % _defaultLetterChars.length],
         fontFamily: lettersFontFamily,
+        letterArt: kDefaultLetterArt,
         fontSize: 40,
         widthFraction: 0.28,
         positionX: slotsToAdd > 1 ? _defaultLetterOffsetX[slot % _defaultLetterOffsetX.length] : 0,
@@ -1052,7 +1054,9 @@ class DesignProvider extends ChangeNotifier {
     editingTemplate = null;
 
     _draft.slug = invitation['slug'];
-    _draft.isPublished = true;
+    // دعوة شريك انحفظت وما انرفعت صفحتها (نشر من الموقع أو رفع فشل): نتركها
+    // غير منشورة عشان ما يظهر لها رابط ميت. باقي الدعوات مثل قبل.
+    _draft.isPublished = !(invitation['issued_by_partner'] == true && !_draft.isPublished);
 
     awaitingPayment = invitationAwaitingPayment(invitation);
     if (awaitingPayment) {
@@ -1155,17 +1159,15 @@ class DesignProvider extends ChangeNotifier {
       await _refreshInvitationOverrides();
       await loadPlanLimits();
 
-      _draft.isPublished = true;
-      await supabase
-          .from('invitations')
-          .update({
-        'draft_json': _draft.toJson(),
-      })
-          .eq('id', editingInvitationId!);
+      // نحفظ التصميم أول. علامة «منشورة» تنكتب بعد ما ترتفع الصفحة، فلو
+      // الرفع فشل ما تنعرض كأنها منشورة وهي بدون رابط.
+      final wasPublished = _draft.isPublished;
+      await supabase.from('invitations').update({'draft_json': _draft.toJson()}).eq('id', editingInvitationId!);
 
       // الـ slug ثابت من أول نشر، فنعيد توليد ورفع ملف الـ HTML بنفس
       // الاسم (upsert) عشان أي تعديل يظهر فوراً على رابط الضيف نفسه.
       await _publishHtmlSnapshot();
+      await _markPublished(wasPublished);
 
       notifyListeners();
 
@@ -1238,14 +1240,25 @@ class DesignProvider extends ChangeNotifier {
     }
     await loadPlanLimits();
 
-    _draft.isPublished = true;
-    await supabase.from('invitations').update({'draft_json': _draft.toJson()}).eq('id', editingInvitationId!);
-
+    // الصفحة أول، وبعدين علامة «منشورة» (ونحفظ معها روابط الوسائط المرفوعة).
     await _publishHtmlSnapshot();
+    await _markPublished(false);
 
     notifyListeners();
 
     return (slug: slug, awaitingPayment: false);
+  }
+
+  /// يكتب علامة «منشورة» بعد ما ترتفع صفحة الضيف. [already] = مكتوبة من قبل.
+  Future<void> _markPublished(bool already) async {
+    _draft.isPublished = true;
+    if (already) return;
+    try {
+      await supabase.from('invitations').update({'draft_json': _draft.toJson()}).eq('id', editingInvitationId!);
+    } catch (_) {
+      _draft.isPublished = false;
+      rethrow;
+    }
   }
 
   /// يولّد صفحة الـ HTML الثابتة من [_draft] الحالي ويرفعها لباكت
