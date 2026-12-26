@@ -62,9 +62,9 @@ const List<LetterArtStyle> kLetterArtStyles = [
   ]),
   // الحروف القديمة (من خطوط التطبيق). الأشكال الإضافية فيها كانت على مفاتيح
   // لاتينية، وهي حروف عربية مو إنجليزي.
-  LetterArtStyle.plainSet('siraj1', 'الخط القديم 1', _sirajArabic),
-  LetterArtStyle.plainSet('siraj2', 'الخط القديم 2', '${_sirajArabic}ABCDEFG'),
-  LetterArtStyle.plainSet('siraj3', 'الخط القديم 3', '$_sirajArabic${_latinUpper}abc'),
+  LetterArtStyle.plainSet('siraj1', 'ريشة', _sirajArabic),
+  LetterArtStyle.plainSet('siraj2', 'انسياب', '${_sirajArabic}ABCDEFG'),
+  LetterArtStyle.plainSet('siraj3', 'هلال', '$_sirajArabic${_latinUpper}abc'),
   LetterArtStyle.plainSet('en-21', 'إنجليزي 21', _latinUpper),
   LetterArtStyle.plainSet('en-22', 'إنجليزي 22', _latinUpper),
   LetterArtStyle.plainSet('en-23', 'إنجليزي 23', _latinUpper),

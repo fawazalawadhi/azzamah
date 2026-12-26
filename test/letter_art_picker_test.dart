@@ -22,8 +22,8 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('الحروف القديمة'), findsOneWidget);
-    await tester.tap(find.text('الخط القديم 1'));
+    expect(find.text('حروف مزخرفة'), findsOneWidget);
+    await tester.tap(find.text('ريشة'));
     await tester.pump();
     expect(el.letterArt, 'siraj1');
     expect(el.text, 'م');
