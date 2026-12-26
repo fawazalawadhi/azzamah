@@ -21,10 +21,35 @@ void main() {
     expect(letterArtUrl('nope', 'م'), isNull);
   });
 
+  test('الحروف القديمة والإنجليزي الإضافي: كل شكل بحرفه وبدون مجلد تلوين', () {
+    expect(letterArtUrl('siraj3', 'a'), '$kLetterArtBaseUrl/siraj3/0061.webp');
+    expect(letterArtUrl('siraj3', 'A'), '$kLetterArtBaseUrl/siraj3/0041.webp');
+    expect(letterArtUrl('siraj1', 'ة', tinted: true), '$kLetterArtBaseUrl/siraj1/0629.webp');
+    expect(letterArtUrl('en-25', 'q'), '$kLetterArtBaseUrl/en-25/0051.webp');
+    expect(letterArtUrl('siraj1', 'A'), isNull);
+    expect(letterArtUrl('en-25', 'م'), isNull);
+    final siraj3 = letterArtStyleOf('siraj3')!;
+    final gold = letterArtStyleOf('gold')!;
+    final en = letterArtStyleOf('en-21')!;
+    // الشكل اللي على مفتاح لاتيني حرف عربي، ما يصير A إنجليزي
+    expect(letterArtTextFor('a', siraj3, gold), 'ح');
+    expect(letterArtTextFor('م', siraj3, gold), 'م');
+    expect(letterArtTextFor('A', gold, siraj3), 'ح');
+    expect(letterArtTextFor('م', gold, en), 'A');
+    expect(letterArtTextFor('K', gold, en), 'K');
+  });
+
   test('كل أسلوب وحرف له ملف صورة على الموقع', () {
     final letters = [...kArabicArtLetters, ...kEnglishArtLetters];
     final missing = <String>[];
     for (final style in kLetterArtStyles) {
+      if (style.plain) {
+        for (final rune in style.glyphs.runes) {
+          final path = letterArtUrl(style.id, String.fromCharCode(rune))!.replaceFirst(kLetterArtBaseUrl, 'public/letters');
+          if (!File(path).existsSync()) missing.add(path);
+        }
+        continue;
+      }
       final folders = style.variants.isEmpty ? [style.id] : style.variants.map((v) => v.id);
       for (final folder in folders) {
         for (final c in letters) {
@@ -55,6 +80,15 @@ void main() {
     final html = await generateInvitationHtml(draft, limits: PlanLimits.professional());
     expect(html, contains('art:"$kLetterArtBaseUrl/gold-tint/0645.webp"'));
     expect(html, contains('tint:"#4a6fd0"'));
+  });
+
+  test('صفحة الضيف تلوّن الحرف القديم من صورته نفسها', () async {
+    final draft = InvitationDraft(primaryColorValue: 0xFF8E2A6B, secondaryColorValue: 0xFFC9A24B, backgroundColorValue: 0xFFFFFFFF)
+      ..coverImagePath = 'https://media.azzamah.com/covers/a.jpg'
+      ..overlayElements.add(OverlayElement(id: '1', type: OverlayElementType.letters, text: 'b', letterArt: 'siraj3', letterTint: 0xFFCCA24E));
+    final html = await generateInvitationHtml(draft, limits: PlanLimits.professional());
+    expect(html, contains('art:"$kLetterArtBaseUrl/siraj3/0062.webp"'));
+    expect(html, contains('tint:"#cca24e"'));
   });
 
   test('دعوة الشريك اللي ما انرفعت صفحتها تطلع «جاهزة للنشر»', () {
