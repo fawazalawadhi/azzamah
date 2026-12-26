@@ -242,13 +242,13 @@ class _AccountSidebarState extends State<AccountSidebar> {
   }
 
   Future<void> _openSupport() async {
-    final uri = Uri.parse('mailto:support@azzamah.com');
+    final uri = Uri.parse('https://wa.me/$kAzzamahWhatsapp');
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذّر فتح تطبيق البريد')),
+        const SnackBar(content: Text('تعذّر فتح واتساب')),
       );
     }
   }

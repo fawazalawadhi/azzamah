@@ -48,7 +48,7 @@ for (const page of ['privacy', 'faq', 'terms']) {
   });
   check(`${page}: every local link exists (${local.length})`, missing.length === 0 || console.log('  missing', missing));
   const external = links.filter((h) => !h.startsWith('/'));
-  check(`${page}: only WhatsApp and support email outside the site`, external.every((h) => h === 'https://wa.me/967783092182' || h.startsWith('https://wa.me/967783092182?text=') || h === 'mailto:support@azzamah.com'));
+  check(`${page}: support and contact go to WhatsApp only`, external.every((h) => h === 'https://wa.me/967783092182' || h.startsWith('https://wa.me/967783092182?text=')));
   check(`${page}: no em dash`, !html.includes('—'));
 }
 
