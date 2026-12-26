@@ -163,10 +163,10 @@ class _LetterArtPickerState extends State<LetterArtPicker> {
         if (style == null)
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
-            child: Text('هذا الحرف بالخط القديم. اختر أسلوب صورة بداله.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            child: Text('هذا الحرف مكتوب بخط عادي. اختر أسلوب صورة بداله.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
         _styleRow('الأسلوب', [for (final s in kLetterArtStyles) if (!s.plain) s], style),
-        _styleRow('الحروف القديمة', [for (final s in kLetterArtStyles) if (s.isOldFontSet) s], style),
+        _styleRow('حروف مزخرفة', [for (final s in kLetterArtStyles) if (s.isOldFontSet) s], style),
         _styleRow('إنجليزي', [for (final s in kLetterArtStyles) if (s.isEnglishSet) s], style),
         if (style != null) ...[
           const SizedBox(height: 4),
