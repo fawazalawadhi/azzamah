@@ -20,24 +20,142 @@ class LetterArtPicker extends StatefulWidget {
 }
 
 class _LetterArtPickerState extends State<LetterArtPicker> {
-  late bool _english = kEnglishArtLetters.contains(letterArtGlyph(widget.element.text));
+  late bool _english = !(letterArtStyleOf(widget.element.letterArt)?.plain ?? false) &&
+      kEnglishArtLetters.contains(letterArtGlyph(widget.element.text));
 
   static const _labelStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mulberryDeep);
+  static const _dark = Color(0xFF3A1A2A);
 
   void _setStyle(LetterArtStyle style) {
+    final from = letterArtStyleOf(widget.element.letterArt);
     widget.onUpdate((e) {
       e.letterArt = style.variants.isEmpty ? style.id : style.variants.first.id;
       if (!style.tintable) e.letterTint = null;
-      if (letterArtGlyph(e.text) == null) e.text = _english ? 'A' : 'ح';
+      e.text = letterArtTextFor(e.text, from, style, english: _english);
     });
+  }
+
+  /// صف أساليب يتمرر أفقياً. كل مربع يعرض الحرف الحالي لو المجموعة فيها شكله.
+  Widget _styleRow(String title, List<LetterArtStyle> styles, LetterArtStyle? selected) {
+    final el = widget.element;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: _labelStyle),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final s in styles)
+                _StyleTile(
+                  label: s.label,
+                  url: letterArtUrl(
+                    identical(s, selected) ? el.letterArt! : (s.variants.isEmpty ? s.id : s.variants.first.id),
+                    letterArtTextFor(el.text, selected, s, english: _english),
+                  )!,
+                  selected: identical(s, selected),
+                  onTap: () => _setStyle(s),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+    );
+  }
+
+  /// أشكال المجموعة البيضاء كصور، كل حرف لحاله.
+  Widget _glyphGrid(LetterArtStyle style) {
+    final current = letterArtGlyph(widget.element.text, style.id);
+    return Directionality(
+      textDirection: style.isEnglishSet ? TextDirection.ltr : TextDirection.rtl,
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final rune in style.glyphs.runes)
+            InkWell(
+              key: ValueKey('glyph-${style.id}-$rune'),
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => widget.onUpdate((e) => e.text = String.fromCharCode(rune)),
+              child: Container(
+                width: 52,
+                height: 52,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: _dark,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: String.fromCharCode(rune) == current ? AppColors.goldLogo : Colors.transparent, width: 2.5),
+                ),
+                child: SmartImage(
+                  path: letterArtUrl(style.id, String.fromCharCode(rune))!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_) => const Icon(Icons.image_not_supported_outlined, color: Colors.white38, size: 18),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// أزرار الحروف (عربي/إنجليزي) للأساليب الملوّنة.
+  Widget _letterButtons() {
+    final el = widget.element;
+    final letters = _english ? kEnglishArtLetters : kArabicArtLetters;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // زرين بدل الشريط المقسّم عشان يلتفون على الشاشات الضيقة.
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (value, label) in const [(false, 'عربي'), (true, 'English')])
+              ChoiceChip(label: Text(label), selected: _english == value, onSelected: (_) => setState(() => _english = value)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Directionality(
+          textDirection: _english ? TextDirection.ltr : TextDirection.rtl,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final c in letters)
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => widget.onUpdate((e) => e.text = c),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c == letterArtGlyph(el.text) ? AppColors.mulberry : AppColors.mulberryTint,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      c,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: c == letterArtGlyph(el.text) ? Colors.white : AppColors.mulberryDeep,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final el = widget.element;
     final style = letterArtStyleOf(el.letterArt);
-    final glyph = letterArtGlyph(el.text) ?? (_english ? 'A' : 'ح');
-    final letters = _english ? kEnglishArtLetters : kArabicArtLetters;
+    final plain = style?.plain ?? false;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,66 +165,14 @@ class _LetterArtPickerState extends State<LetterArtPicker> {
             padding: EdgeInsets.only(bottom: 8),
             child: Text('هذا الحرف بالخط القديم. اختر أسلوب صورة بداله.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
-        const Text('الأسلوب', style: _labelStyle),
-        const SizedBox(height: 6),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final s in kLetterArtStyles)
-                _StyleTile(
-                  label: s.label,
-                  url: letterArtUrl(identical(s, style) ? el.letterArt! : s.id, glyph)!,
-                  selected: identical(s, style),
-                  onTap: () => _setStyle(s),
-                ),
-            ],
-          ),
-        ),
+        _styleRow('الأسلوب', [for (final s in kLetterArtStyles) if (!s.plain) s], style),
+        _styleRow('الحروف القديمة', [for (final s in kLetterArtStyles) if (s.isOldFontSet) s], style),
+        _styleRow('إنجليزي', [for (final s in kLetterArtStyles) if (s.isEnglishSet) s], style),
         if (style != null) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 4),
           const Text('الحرف', style: _labelStyle),
           const SizedBox(height: 6),
-          // زرين بدل الشريط المقسّم عشان يلتفون على الشاشات الضيقة.
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final (value, label) in const [(false, 'عربي'), (true, 'English')])
-                ChoiceChip(label: Text(label), selected: _english == value, onSelected: (_) => setState(() => _english = value)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Directionality(
-            textDirection: _english ? TextDirection.ltr : TextDirection.rtl,
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final c in letters)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => widget.onUpdate((e) => e.text = c),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: c == letterArtGlyph(el.text) ? AppColors.mulberry : AppColors.mulberryTint,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        c,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: c == letterArtGlyph(el.text) ? Colors.white : AppColors.mulberryDeep,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          if (plain) _glyphGrid(style) else _letterButtons(),
           const SizedBox(height: 14),
           const Text('اللون', style: _labelStyle),
           const SizedBox(height: 8),
@@ -117,11 +183,11 @@ class _LetterArtPickerState extends State<LetterArtPicker> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ChoiceChip(
-                  label: const Text('الأصلي'),
+                  label: Text(plain ? 'أبيض' : 'الأصلي'),
                   selected: el.letterTint == null,
                   onSelected: (_) => widget.onUpdate((e) => e.letterTint = null),
                 ),
-                for (final tint in kLetterArtTints)
+                for (final tint in plain ? kPlainLetterTints : kLetterArtTints)
                   _Swatch(color: tint, selected: el.letterTint == tint, onTap: () => widget.onUpdate((e) => e.letterTint = tint)),
                 IconButton(
                   tooltip: 'لون آخر',

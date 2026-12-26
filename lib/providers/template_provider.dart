@@ -49,6 +49,84 @@ class TemplateProvider extends ChangeNotifier {
 
   List<TemplateModel> get all => List.unmodifiable(_templates);
 
+  // ---------------- المفضلة (security-fix/phase33_template_favorites.sql)
+  final Set<String> _favorites = {};
+  Map<String, int> _likeCounts = {};
+  String? _favoritesKey;
+
+  /// مفضلة المستخدم المسجّل انقرأت (الجدول موجود)، فنقدر نعرض القلوب.
+  bool favoritesReady = false;
+
+  bool isFavorite(String templateId) => _favorites.contains(templateId);
+
+  /// عدد الإعجابات: ينعبّى للأدمن بس.
+  int likeCount(String templateId) => _likeCounts[templateId] ?? 0;
+
+  /// يقرأ مفضلة المستخدم الحالي (والأعداد للأدمن). ما يكرر القراءة إلا لو تغيّر
+  /// الحساب أو انعاد تحميل القوالب.
+  Future<void> syncFavorites({String? userId, bool isAdmin = false}) async {
+    final key = '$userId/$isAdmin';
+    if (key == _favoritesKey) return;
+    _favoritesKey = key;
+    _favorites.clear();
+    _likeCounts = {};
+    favoritesReady = false;
+    if (userId != null) {
+      try {
+        final rows = await supabase.from('template_favorites').select('template_id').eq('user_id', userId);
+        if (key != _favoritesKey) return; // تغيّر الحساب أثناء القراءة
+        _favorites.addAll((rows as List).map((r) => (r as Map)['template_id'] as String));
+        favoritesReady = true;
+        if (isAdmin) {
+          final counts = await supabase.rpc('admin_template_like_counts');
+          if (key != _favoritesKey) return;
+          _likeCounts = {for (final r in (counts as List).cast<Map>()) r['template_id'] as String: (r['likes'] as num).toInt()};
+        }
+      } catch (_) {
+        // الجدول مو موجود للحين أو ما فيه اتصال: القلوب تبقى مخفية.
+      }
+    }
+    notifyListeners();
+  }
+
+  /// يضيف القالب للمفضلة أو يشيله. يرجّع false لو ما انحفظ.
+  Future<bool> toggleFavorite(String templateId, String userId) async {
+    final adding = !_favorites.contains(templateId);
+    void apply(bool add) {
+      add ? _favorites.add(templateId) : _favorites.remove(templateId);
+      if (_likeCounts.isNotEmpty || add) {
+        final n = (_likeCounts[templateId] ?? 0) + (add ? 1 : -1);
+        _likeCounts[templateId] = n < 0 ? 0 : n;
+      }
+      notifyListeners();
+    }
+
+    apply(adding);
+    try {
+      final table = supabase.from('template_favorites');
+      if (adding) {
+        await table.upsert({'user_id': userId, 'template_id': templateId}, onConflict: 'user_id,template_id', ignoreDuplicates: true);
+      } else {
+        await table.delete().eq('user_id', userId).eq('template_id', templateId);
+      }
+      return true;
+    } catch (_) {
+      apply(!adding);
+      return false;
+    }
+  }
+
+  @visibleForTesting
+  void setFavoritesForTest(Set<String> ids, {Map<String, int> counts = const {}, String key = 'null/false'}) {
+    _favorites
+      ..clear()
+      ..addAll(ids);
+    _likeCounts = Map.of(counts);
+    _favoritesKey = key;
+    favoritesReady = true;
+    notifyListeners();
+  }
+
   /// للاختبارات فقط: يعبّي القوالب بدون اتصال.
   @visibleForTesting
   void setTemplatesForTest(List<TemplateModel> list) {
@@ -77,6 +155,7 @@ class TemplateProvider extends ChangeNotifier {
   Future<void> loadTemplates({String? userId}) async {
     isLoading = true;
     lastErrorMessage = null;
+    _favoritesKey = null; // تنقرأ المفضلة والأعداد من جديد مع القوالب
     notifyListeners();
     try {
       // ترتيب بالأحدث أولاً - نفس الترتيب المستخدم بالضبط بالصفحة الرئيسية

@@ -303,6 +303,7 @@
     var inn = !!(session && session.access_token);
     $('loginBtn').hidden = inn;
     $('logoutBtn').hidden = !inn;
+    if (templates && current === 'templates') renderTemplates();
   }
 
   // ---------------------------------------------------------------- الشبكة
@@ -571,8 +572,46 @@
       .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
   }
   var wantTemplate = null;
+
+  // ---------------------------------------------------------------- المفضلة
+  // قلب على القالب يحفظه في حساب العميل (security-fix/phase33_template_favorites.sql).
+  var favs = {};
+  var favsReady = false;
+  var favsOwner = null;
+  var favsLoad = null;
+  function ownerId() { return session && session.user ? session.user.id : null; }
+  function loadFavorites() {
+    var id = ownerId();
+    if (id === favsOwner) return favsLoad || Promise.resolve();
+    favsOwner = id; favs = {}; favsReady = false; favsLoad = null;
+    if (!id) return Promise.resolve();
+    favsLoad = rest('template_favorites?select=template_id&user_id=eq.' + encodeURIComponent(id)).then(function (rows) {
+      if (favsOwner !== id) return;
+      (rows || []).forEach(function (r) { favs[r.template_id] = true; });
+      favsReady = true;
+      if (templates) renderTemplates();
+    }).catch(function () { /* الجدول مو موجود أو ما فيه اتصال: القلوب تبقى مخفية */ });
+    return favsLoad;
+  }
+  function toggleFavorite(tplId) {
+    if (!ownerId()) {
+      openAuth(function () { loadFavorites().then(function () { if (favsReady && !favs[tplId]) toggleFavorite(tplId); }); },
+        'سجّل دخولك عشان تحفظ القالب في المفضلة.');
+      return;
+    }
+    var id = ownerId();
+    var add = !favs[tplId];
+    function apply(on) { if (on) favs[tplId] = true; else delete favs[tplId]; renderTemplates(); }
+    apply(add);
+    var req = add
+      ? rest('template_favorites?on_conflict=user_id,template_id', { method: 'POST', body: { user_id: id, template_id: tplId }, prefer: 'resolution=ignore-duplicates,return=minimal' })
+      : rest('template_favorites?user_id=eq.' + encodeURIComponent(id) + '&template_id=eq.' + encodeURIComponent(tplId), { method: 'DELETE' });
+    req.catch(function () { apply(!add); toast('تعذّر حفظ المفضلة، حاول مرة ثانية'); });
+  }
+
   function loadTemplates() {
     if (tplFilter === null) tplFilter = state.occasion || 'all';
+    loadFavorites();
     if (templates) { renderTemplates(); return; }
     $('tplGrid').innerHTML = new Array(8).join('<div class="tcard skeleton"><div class="shot"></div></div>');
     rest('templates?select=id,name,category,thumbnail_image_path,required_plan&is_system_template=eq.true&order=created_at.desc')
@@ -601,13 +640,19 @@
     var cats = ['all'].concat(OCCASIONS.map(function (o) { return o.id; }).filter(function (c) {
       return templates.some(function (t) { return (t.category || 'general') === c; });
     }));
+    if (ownerId() !== favsOwner) loadFavorites();
+    // الزائر يشوف القلب (ويُطلب منه الدخول)، والمسجّل يشوفه لما تنقرأ مفضلته.
+    var hearts = !ownerId() || favsReady;
+    if (hearts) cats.splice(1, 0, 'fav');
     if (cats.indexOf(tplFilter) < 0) tplFilter = 'all';
     $('tplFilter').innerHTML = cats.map(function (c) {
-      return '<button type="button" role="tab" data-cat="' + c + '" aria-selected="' + (c === tplFilter) + '">' + (c === 'all' ? 'كل القوالب' : esc(catLabel(c))) + '</button>';
+      var label = c === 'all' ? 'كل القوالب' : c === 'fav' ? '♥ المفضلة' : esc(catLabel(c));
+      return '<button type="button" role="tab" data-cat="' + c + '" aria-selected="' + (c === tplFilter) + '">' + label + '</button>';
     }).join('');
     var q = normAr(tplQuery);
     var inCat = templates.filter(function (t) {
-      return (tplFilter === 'all' || (t.category || 'general') === tplFilter) && (!q || normAr(t.name).indexOf(q) >= 0);
+      var inTab = tplFilter === 'all' || (tplFilter === 'fav' ? !!favs[t.id] : (t.category || 'general') === tplFilter);
+      return inTab && (!q || normAr(t.name).indexOf(q) >= 0);
     });
     var list = inCat;
     var more = '';
@@ -616,14 +661,19 @@
     if (!list.length) {
       $('tplGrid').innerHTML = more || (q
         ? '<div class="empty">ما فيه قوالب تطابق بحثك. <button type="button" class="link-btn" id="tplClear">امسح البحث</button></div>'
-        : '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>');
+        : tplFilter === 'fav'
+          ? '<div class="empty">' + (ownerId() ? 'مفضلتك فاضية. اضغط القلب على أي قالب يعجبك.' : 'سجّل دخولك عشان تحفظ القوالب في المفضلة.') + '</div>'
+          : '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>');
       return;
     }
     $('tplGrid').innerHTML = list.map(function (t) {
       var img = t.thumbnail_image_path ? '<img loading="lazy" alt="" src="' + esc(t.thumbnail_image_path) + '">' : '';
-      return '<button type="button" class="tcard" data-id="' + esc(t.id) + '">' +
+      var on = !!favs[t.id];
+      var heart = hearts ? '<button type="button" class="fav" data-fav="' + esc(t.id) + '" aria-pressed="' + on + '" aria-label="' +
+        (on ? 'إزالة من المفضلة' : 'أضف للمفضلة') + '">' + (on ? '♥' : '♡') + '</button>' : '';
+      return '<div class="tbox"><button type="button" class="tcard" data-id="' + esc(t.id) + '">' +
         '<span class="shot">' + img + '<span class="use">استخدم القالب</span></span>' +
-        '<b>' + esc(t.name || 'قالب') + '</b><small>' + esc(catLabel(t.category)) + '</small></button>';
+        '<b>' + esc(t.name || 'قالب') + '</b><small>' + esc(catLabel(t.category)) + '</small></button>' + heart + '</div>';
     }).join('') + more;
   }
   function normTier(t) { return rank(t) >= 1 ? t : 'standard'; }
@@ -1463,6 +1513,7 @@
       renderTemplates();
     });
     $('tplGrid').addEventListener('click', function (e) {
+      var f = e.target.closest('[data-fav]'); if (f) { toggleFavorite(f.getAttribute('data-fav')); return; }
       var b = e.target.closest('.tcard[data-id]'); if (b) chooseTemplate(b.getAttribute('data-id'));
     });
 

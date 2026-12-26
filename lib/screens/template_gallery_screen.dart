@@ -16,6 +16,7 @@ import '../widgets/template_transfer_actions.dart';
 import 'design_screen.dart';
 import 'main_shell.dart';
 import 'my_invitations_screen.dart';
+import 'auth/login_screen.dart';
 
 class TemplateGalleryScreen extends StatefulWidget {
   const TemplateGalleryScreen({super.key});
@@ -28,6 +29,7 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
   EventCategory? _filter; // null = عرض الكل
   String _query = '';
   String? _plan; // null = كل الباقات
+  bool _favoritesOnly = false;
   late final TabController _tabController;
 
   // ما فيه نشر مجاني: الحساب العادي يفتح أي قالب ويصمم ويعاين، والدفع
@@ -53,6 +55,11 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
     final templates = context.watch<TemplateProvider>();
     final auth = context.watch<AuthProvider>();
     final userId = auth.userId;
+    final isAdmin = auth.isAdmin;
+    // بعد الرسم: القراءة تنادي notifyListeners.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) templates.syncFavorites(userId: userId, isAdmin: isAdmin);
+    });
 
     return Scaffold(
       // الهوية الجديدة (نموذج "توتي وذهبي"): خلفية فاتحة موحّدة بدل صورة
@@ -109,7 +116,17 @@ class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> with Sing
         children: [
           SystemTemplatesTab(
             filter: _filter,
-            onFilterChanged: (c) => setState(() => _filter = c),
+            onFilterChanged: (c) => setState(() {
+              _filter = c;
+              _favoritesOnly = false;
+            }),
+            favoritesOnly: _favoritesOnly,
+            onFavorites: () => setState(() {
+              _filter = null;
+              _favoritesOnly = true;
+            }),
+            userId: userId,
+            isAdmin: isAdmin,
             query: _query,
             onQueryChanged: (q) => setState(() => _query = q),
             plan: _plan,
@@ -252,6 +269,10 @@ class SystemTemplatesTab extends StatelessWidget {
   final TemplateProvider templates;
   final String? userPlanTier;
   final VoidCallback onStartBlank;
+  final bool favoritesOnly;
+  final VoidCallback? onFavorites;
+  final String? userId;
+  final bool isAdmin;
   const SystemTemplatesTab({
     required this.filter,
     required this.onFilterChanged,
@@ -262,11 +283,18 @@ class SystemTemplatesTab extends StatelessWidget {
     required this.templates,
     required this.userPlanTier,
     required this.onStartBlank,
+    this.favoritesOnly = false,
+    this.onFavorites,
+    this.userId,
+    this.isAdmin = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final inCategory = filter == null ? templates.systemTemplates() : templates.byCategory(filter!);
+    // الزائر يشوف القلب (ويُطلب منه الدخول)، والمسجّل يشوفه لما تنقرأ مفضلته.
+    final showHearts = onFavorites != null && (userId == null || templates.favoritesReady);
+    final base = filter == null ? templates.systemTemplates() : templates.byCategory(filter!);
+    final inCategory = favoritesOnly ? base.where((t) => templates.isFavorite(t.id)).toList() : base;
     final q = normalizeArabicSearch(query);
     final items = inCategory
         .where((t) => q.isEmpty || normalizeArabicSearch(t.name).contains(q))
@@ -297,9 +325,17 @@ class SystemTemplatesTab extends StatelessWidget {
                       label: 'الكل',
                       icon: Icons.apps_rounded,
                       tint: AppColors.surface,
-                      selected: filter == null,
+                      selected: filter == null && !favoritesOnly,
                       onTap: () => onFilterChanged(null),
                     ),
+                    if (onFavorites != null)
+                      _CategoryCircle(
+                        label: 'المفضلة',
+                        icon: Icons.favorite_rounded,
+                        tint: AppColors.surface,
+                        selected: favoritesOnly,
+                        onTap: onFavorites!,
+                      ),
                     ...EventCategory.values.map((c) => _CategoryCircle(
                           label: c.arabicLabel,
                           icon: _categoryIcon(c),
@@ -389,7 +425,12 @@ class SystemTemplatesTab extends StatelessWidget {
                           ),
                         ],
                       )
-                    : const _EmptyState(icon: Icons.category_outlined, message: 'لا توجد قوالب في هذا التصنيف بعد'),
+                    : favoritesOnly
+                        ? _EmptyState(
+                            icon: Icons.favorite_border_rounded,
+                            message: userId == null ? 'سجّل الدخول عشان تحفظ القوالب في المفضلة.' : 'مفضلتك فاضية. اضغط القلب على أي قالب يعجبك.',
+                          )
+                        : const _EmptyState(icon: Icons.category_outlined, message: 'لا توجد قوالب في هذا التصنيف بعد'),
               )
             else
               SliverPadding(
@@ -405,6 +446,9 @@ class SystemTemplatesTab extends StatelessWidget {
                         categoryLabel: t.category.arabicLabel,
                         onTap: () => _openInDesigner(context, t),
                         onPreview: () => _openPreview(context, t),
+                        favorite: showHearts ? templates.isFavorite(t.id) : null,
+                        onFavorite: showHearts ? () => _toggleFavorite(context, templates, t.id, userId) : null,
+                        likes: isAdmin && templates.favoritesReady ? templates.likeCount(t.id) : null,
                       );
                     },
                     childCount: items.length,
@@ -415,6 +459,17 @@ class SystemTemplatesTab extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+Future<void> _toggleFavorite(BuildContext context, TemplateProvider templates, String templateId, String? userId) async {
+  if (userId == null) {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+    return;
+  }
+  final messenger = ScaffoldMessenger.of(context);
+  if (!await templates.toggleFavorite(templateId, userId)) {
+    messenger.showSnackBar(const SnackBar(content: Text('تعذّر حفظ المفضلة، تأكد من الاتصال وحاول مرة أخرى.')));
   }
 }
 
@@ -734,6 +789,11 @@ class _TemplateCard extends StatelessWidget {
   final VoidCallback? onEdit;
   /// الأدمن: تصدير القالب كملف ZIP.
   final VoidCallback? onExport;
+  /// قلب المفضلة (null = ما يظهر).
+  final bool? favorite;
+  final VoidCallback? onFavorite;
+  /// عدد الإعجابات، للأدمن بس.
+  final int? likes;
   const _TemplateCard({
     required this.name,
     required this.categoryLabel,
@@ -743,6 +803,9 @@ class _TemplateCard extends StatelessWidget {
     this.onDelete,
     this.onEdit,
     this.onExport,
+    this.favorite,
+    this.onFavorite,
+    this.likes,
   });
 
   @override
@@ -787,6 +850,17 @@ class _TemplateCard extends StatelessWidget {
                         left: 8,
                         child: _RoundIconButton(icon: Icons.delete_outline, tooltip: 'حذف', onPressed: onDelete!, danger: true),
                       ),
+                    if (onFavorite != null)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: _RoundIconButton(
+                          icon: favorite == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          tooltip: favorite == true ? 'إزالة من المفضلة' : 'أضف للمفضلة',
+                          onPressed: onFavorite!,
+                          danger: favorite == true,
+                        ),
+                      ),
                     if (onEdit != null)
                       Positioned(
                         top: 8,
@@ -824,6 +898,11 @@ class _TemplateCard extends StatelessWidget {
                             style: const TextStyle(fontSize: 12, color: AppColors.textSoft),
                           ),
                         ),
+                        if (likes != null) ...[
+                          const Icon(Icons.favorite_rounded, size: 13, color: AppColors.mulberry),
+                          const SizedBox(width: 3),
+                          Text('$likes', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mulberry)),
+                        ],
                       ],
                     ),
                   ],
