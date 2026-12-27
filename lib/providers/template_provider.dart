@@ -296,6 +296,8 @@ class TemplateProvider extends ChangeNotifier {
     final coverUrl = snapshot.coverImagePath ?? '';
     final oldCover = template.draftSnapshot?.coverImagePath ?? '';
     var thumbnailPath = template.thumbnailImagePath;
+    // انلغت صورة الغلاف: ما تبقى مصغّرتها على بطاقة القالب.
+    if (coverUrl.isEmpty && oldCover.isNotEmpty) thumbnailPath = '';
     if (coverUrl.isNotEmpty && (coverUrl != oldCover || thumbnailPath.isEmpty)) {
       try {
         thumbnailPath = await StorageService.generateAndUploadThumbnail(coverUrl);

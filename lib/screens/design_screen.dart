@@ -1700,6 +1700,14 @@ class _ControlsPanel extends StatelessWidget {
     ];
   }
 
+  /// زر صغير تحت زر الاختيار يشيل الملف المختار من التصميم.
+  Widget _removeMediaButton(String label, VoidCallback onPressed) => TextButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.delete_outline, size: 18),
+        label: Text(label),
+        style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+      );
+
   /// تبويب "الوسائط": الغلاف والفيديو، العناصر المتحركة، الموسيقى، الصور.
   List<Widget> _mediaTab(BuildContext context, DesignProvider design, InvitationDraft draft) {
     return [
@@ -1724,6 +1732,22 @@ class _ControlsPanel extends StatelessWidget {
               ),
             ],
           ),
+          if ((draft.coverImagePath ?? '').isNotEmpty || (draft.revealVideoPath ?? '').isNotEmpty)
+            Row(
+              children: [
+                Expanded(
+                  child: (draft.coverImagePath ?? '').isEmpty
+                      ? const SizedBox.shrink()
+                      : _removeMediaButton('إلغاء الصورة', design.clearCoverImage),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: (draft.revealVideoPath ?? '').isEmpty
+                      ? const SizedBox.shrink()
+                      : _removeMediaButton('إلغاء الفيديو', design.clearRevealVideo),
+                ),
+              ],
+            ),
           const SizedBox(height: 6),
           if (!design.planLimits.allowVideo && (draft.revealVideoPath ?? '').isNotEmpty) ...[
             Text(

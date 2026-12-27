@@ -65,7 +65,14 @@ class _LivePreviewState extends State<LivePreview> with TickerProviderStateMixin
     // على الويب الفيديو يُعرض بـ WebVideoSurface مباشرة (شوف _CoverHeader)،
     // فما نحتاج مشغّل video_player هناك.
     if (kIsWeb) return;
-    if (path == null || path == _loadedVideoPath) return;
+    // انلغى الفيديو: نشيل المشغّل القديم، وإلا تبقى المعاينة تعرضه.
+    if (path == null || path.isEmpty) {
+      _videoController?.dispose();
+      _videoController = null;
+      _loadedVideoPath = null;
+      return;
+    }
+    if (path == _loadedVideoPath) return;
     _videoController?.dispose();
     _loadedVideoPath = path;
     // على الويب، image_picker يرجّع مسار "blob:" يُعامل كرابط شبكة

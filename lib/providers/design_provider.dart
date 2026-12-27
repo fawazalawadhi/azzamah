@@ -426,6 +426,18 @@ class DesignProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearCoverImage() {
+    PendingUploadCache.discard(_draft.coverImagePath);
+    _draft.coverImagePath = null;
+    notifyListeners();
+  }
+
+  void clearRevealVideo() {
+    PendingUploadCache.discard(_draft.revealVideoPath);
+    _draft.revealVideoPath = null;
+    notifyListeners();
+  }
+
   void setBackgroundImage(String path) {
     _draft.backgroundImagePath = path;
     notifyListeners();
