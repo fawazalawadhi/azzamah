@@ -309,7 +309,7 @@
       busy(false);
       if (quiet) return;
       show(authView);
-      setPinMsg('ما فيه اتصال بالإنترنت. حاول مرة ثانية.');
+      setPinMsg('مافي اتصال بالإنترنت. حاول مرة ثانية.');
     });
   }
 
@@ -328,7 +328,7 @@
       authView = 'pinView'; showAuth(); setPinMsg(failText(res));
     }).catch(function () {
       busy(false);
-      setMsg('setMsg', 'ما فيه اتصال بالإنترنت. حاول مرة ثانية.');
+      setMsg('setMsg', 'مافي اتصال بالإنترنت. حاول مرة ثانية.');
     });
   }
 
@@ -384,7 +384,7 @@
       if (!guestStatus(res)) return;
       if (res.status !== 'ok' || !res.allowed) { $('gateTab').hidden = true; setSection('replies'); return; }
       gate = res; renderGate();
-    }).catch(function () { $('gateMsg').className = 'msg err'; $('gateMsg').textContent = 'ما فيه اتصال بالإنترنت. حاول مرة ثانية.'; });
+    }).catch(function () { $('gateMsg').className = 'msg err'; $('gateMsg').textContent = 'مافي اتصال بالإنترنت. حاول مرة ثانية.'; });
   }
 
   function renderGate() {
@@ -404,7 +404,7 @@
       $('gateMsg').textContent = 'تغيّر الرمز. أرسل الرمز الجديد للحارس.';
     }).catch(function () {
       $('gateChangeBtn').disabled = false;
-      $('gateMsg').className = 'msg err'; $('gateMsg').textContent = 'ما فيه اتصال بالإنترنت. حاول مرة ثانية.';
+      $('gateMsg').className = 'msg err'; $('gateMsg').textContent = 'مافي اتصال بالإنترنت. حاول مرة ثانية.';
     });
   }
 
@@ -413,7 +413,7 @@
     rpc('owner_guests_view', { p_token: token, p_pin: pin }).then(function (res) {
       if (!guestStatus(res)) return;
       guests = res; renderGuests();
-    }).catch(function () { $('gMsg').className = 'msg err'; $('gMsg').textContent = 'ما فيه اتصال بالإنترنت. حاول مرة ثانية.'; });
+    }).catch(function () { $('gMsg').className = 'msg err'; $('gMsg').textContent = 'مافي اتصال بالإنترنت. حاول مرة ثانية.'; });
   }
 
   function renderGuests() {
@@ -428,7 +428,7 @@
     list.innerHTML = '';
     if (!rows.length) {
       var e = document.createElement('div'); e.className = 'empty';
-      e.textContent = 'ما فيه ضيوف بالقائمة للحين. أضف أول ضيف من فوق.';
+      e.textContent = 'مافي ضيوف بالقائمة للحين. أضف أول ضيف من فوق.';
       list.appendChild(e);
     }
     rows.forEach(function (g) {
@@ -485,7 +485,7 @@
       if (res.status === 'bad_name') { gMsg('اكتب اسم الضيف (80 حرف بالأكثر).'); return; }
       $('gName').value = ''; gNum = 1; $('gNum').textContent = '1'; $('gName').focus();
       loadGuests();
-    }).catch(function () { $('gAddBtn').disabled = false; gMsg('ما فيه اتصال بالإنترنت. حاول مرة ثانية.'); });
+    }).catch(function () { $('gAddBtn').disabled = false; gMsg('مافي اتصال بالإنترنت. حاول مرة ثانية.'); });
   }
 
   function removeGuest(g) {
@@ -494,7 +494,7 @@
       if (!guestStatus(res)) return;
       if (res.status === 'checked_in') { gMsg('هذا الضيف دخل المناسبة، فما ينحذف.'); return; }
       gMsg(''); loadGuests();
-    }).catch(function () { gMsg('ما فيه اتصال بالإنترنت. حاول مرة ثانية.'); });
+    }).catch(function () { gMsg('مافي اتصال بالإنترنت. حاول مرة ثانية.'); });
   }
 
   function exportGuests() {
@@ -535,7 +535,7 @@
     if (!rows.length) {
       var e = document.createElement('div');
       e.className = 'empty';
-      e.textContent = (data.responses || []).length ? 'ما فيه نتائج' : 'ما وصل أي رد للحين';
+      e.textContent = (data.responses || []).length ? 'مافي نتائج' : 'ما وصل أي رد للحين';
       list.appendChild(e);
     }
     rows.forEach(function (r) {

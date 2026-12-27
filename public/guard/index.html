@@ -231,7 +231,7 @@
       var snap = store(c).snapshot();
       if (saved === c && snap.at) { enter(c, false); return; }
       $('loginBtn').disabled = false;
-      setMsg(msg, 'ما فيه اتصال بالإنترنت. حاول مرة ثانية.', 'err');
+      setMsg(msg, 'مافي اتصال بالإنترنت. حاول مرة ثانية.', 'err');
     });
   }
 
@@ -379,7 +379,7 @@
     }).catch(function () {
       cur.offline = true;
       var local = cache.lookup(token);
-      if (!local) return showResult('warn', 'ما فيه اتصال، وهذا الباركود مو موجود بالنسخة المحلية المحمّلة مسبقاً', null, null, false);
+      if (!local) return showResult('warn', 'مافي اتصال، وهذا الباركود مو موجود بالنسخة المحلية المحمّلة مسبقاً', null, null, false);
       if (local.remaining <= 0) return showResult('bad', 'تم استخدام هذا الباركود مسبقاً (حسب آخر نسخة محلية)', local.name, null, false);
       cur.name = local.name; cur.allowed = local.allowed; cur.remaining = local.remaining; cur.n = local.remaining;
       showResult('warn', 'بدون اتصال - حسب النسخة المحلية', cur.name, 'المتبقي ' + cur.remaining + ' من ' + cur.allowed, true);
