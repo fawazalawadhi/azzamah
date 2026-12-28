@@ -21,22 +21,23 @@ Future<String> _html(Map<String, dynamic> extra) =>
 void main() {
   setUpAll(() => initializeDateFormatting('ar'));
 
-  test('الكاميرا تاخذ غلاف الدعوة وكتابته', () async {
+  test('الكاميرا: زوايا الغلاف، وأسطر الغلاف بالصورة تحت', () async {
     final html = await _html({
       'coverImagePath': 'https://media.azzamah.com/c.jpg',
+      'locationText': 'قاعة النخيل',
       'photoCover': true,
       'photoCoverLines': [
         {'text': 'قاعة الماسة', 'icon': 'place'},
       ],
     });
-    expect(html, contains('var COVER = {base:{"src":"https://media.azzamah.com/c.jpg","edge":0.9,"centre":0.2'));
-    expect(html, contains('"lines":["قاعة الماسة"]'));
+    expect(html, contains('var COVER = {"src":"https://media.azzamah.com/c.jpg","cornerW":0.4,"cornerH":0.22,"lines":["قاعة الماسة"]};'));
     expect(html, contains('function azCameraCover'));
     expect(html, contains("img.crossOrigin = 'anonymous'"));
   });
 
-  test('بدون صورة غلاف: الإطار العادي', () async {
-    expect(await _html({}), contains('var COVER = null;'));
+  test('بدون غلاف ولا أسطر: نفس الإطار والمكان تحت', () async {
+    final html = await _html({'locationText': 'قاعة النخيل'});
+    expect(html, contains('var COVER = {"src":"","cornerW":0.4,"cornerH":0.22,"lines":["قاعة النخيل"]};'));
   });
 
   test('كتابة العميل ما تكسر السكربت', () async {
