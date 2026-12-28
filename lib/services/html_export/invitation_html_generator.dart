@@ -1292,28 +1292,24 @@ String _gateCss(InvitationDraft d) => '''
 ''';
 
 /// -------- كاميرا الفلتر للضيف (الباقات الكبيرة): يفتح كاميرا الجوال
-/// وفوق الصورة غلاف الدعوة شفاف (invitation_camera_cover.dart)، ولو ما فيه
-/// غلاف: إطار بلون الدعوة واسم صاحب المناسبة والتاريخ والمكان.
+/// وفوق الصورة زاويتين من غلاف الدعوة وتحت تدرّج أسود عليه الكتابة
+/// (invitation_camera_cover.dart).
 /// الصورة تنحفظ بجوال الضيف أو يشاركها، وما تنرفع ولا تنحفظ عندنا أبداً.
 bool _hasFilterCamera(InvitationDraft d, PlanLimits limits) => d.filterCamera && limits.allowPdf;
 
 String _buildFilterCamera(InvitationDraft d) {
   final names = d.closingNamesText.trim().isNotEmpty ? d.closingNamesText.trim() : d.titleText.trim();
   final date = d.eventDate == null ? '' : DateFormat('EEEE d MMMM yyyy', 'ar').format(d.eventDate!);
-  final venue = (d.locationText ?? '').trim();
   final cfg = jsonEncode({
     'names': names,
     'date': date,
-    'venue': venue,
-    'accent': _toHex(d.primaryColorValue),
-    'accent2': _toHex(d.accentDetailColorValue),
     'namesFont': _cssFontStack(d.namesFontFamily),
     'bodyFont': _cssFontStack(d.bodyFontFamily),
   });
   final coverCfg = _cameraCoverConfig(d);
   return '''
   <div class="fc" id="fc" hidden>
-    <canvas class="fc-canvas" id="fc-canvas" width="1080" height="1440"></canvas>
+    <canvas class="fc-canvas" id="fc-canvas" width="1080" height="1920"></canvas>
     <img class="fc-shot" id="fc-shot" alt="" hidden>
     <button type="button" class="fc-x" id="fc-x" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div class="fc-bar" id="fc-live">
@@ -1375,24 +1371,24 @@ $_cameraCoverJs
       var ua = navigator.userAgent || '';
       var inApp = /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|Line\\/|; wv\\)/i.test(ua) && !window.AzPreview;
       var W = cv.width, H = cv.height, video = null, stream = null, facing = 'user', raf = 0, blob = null;
-      // الإطار يتجهّز عند أول فتح للكاميرا: غلاف الدعوة (1080×1920) أو الإطار العادي.
+      // الإطار يتجهّز عند أول فتح للكاميرا.
       var layer = null, ready = null, prepared = false;
-      function size(w, h) { W = cv.width = w; H = cv.height = h; }
       function prepare() {
         if (ready) return ready;
-        if (COVER) size(1080, 1920);
-        // ما ننتظر الشبكة للأبد: بعد 8 ثواني نكمل بالإطار العادي.
-        var slow = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 8000); });
-        ready = (COVER ? Promise.race([azCameraCover(COVER, C), slow]) : Promise.resolve(null)).then(function (l) {
+        // ما ننتظر الشبكة للأبد: بعد 8 ثواني نكمل بدون زوايا الغلاف.
+        var slow = new Promise(function (resolve) {
+          setTimeout(function () {
+            if (!prepared) azCameraCover({ src: '', lines: COVER.lines }, C).then(resolve);
+          }, 8000);
+        });
+        ready = Promise.race([azCameraCover(COVER, C), slow]).then(function (l) {
           layer = l;
-          if (!layer) size(1080, 1440);
           prepared = true;
         });
         return ready;
       }
       function paint() {
-        if (!prepared) return;
-        if (layer) ctx.drawImage(layer, 0, 0); else frame();
+        if (layer) ctx.drawImage(layer, 0, 0);
       }
 
       function cover(src, sw, sh, mirror) {
@@ -1401,22 +1397,6 @@ $_cameraCoverJs
         if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
         ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
         ctx.restore();
-      }
-      // الإطار: خط أبيض رفيع وتحته خط بلون الدعوة، وتدرّج غامق تحت عليه
-      // الأسماء والتاريخ والمكان، وعلامة عزّامة صغيرة.
-      function frame() {
-        var g = ctx.createLinearGradient(0, H * 0.58, 0, H);
-        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.62)');
-        ctx.fillStyle = g; ctx.fillRect(0, H * 0.58, W, H * 0.42);
-        ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 3; ctx.strokeRect(34, 34, W - 68, H - 68);
-        ctx.strokeStyle = C.accent2; ctx.globalAlpha = .9; ctx.lineWidth = 2; ctx.strokeRect(48, 48, W - 96, H - 96); ctx.globalAlpha = 1;
-        ctx.textAlign = 'center'; ctx.direction = 'rtl'; ctx.fillStyle = '#fff';
-        ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 12;
-        if (C.names) { ctx.font = '600 86px ' + C.namesFont; ctx.fillText(C.names, W / 2, H - 260, W - 160); }
-        ctx.shadowBlur = 0;
-        if (C.date) { ctx.font = '500 38px ' + C.bodyFont; ctx.fillText(C.date, W / 2, H - 186, W - 160); }
-        if (C.venue) { ctx.globalAlpha = .85; ctx.font = '400 32px ' + C.bodyFont; ctx.fillText(C.venue, W / 2, H - 134, W - 160); ctx.globalAlpha = 1; }
-        ctx.globalAlpha = .7; ctx.font = '600 24px ' + C.bodyFont; ctx.fillText('عزّامة', W / 2, H - 82); ctx.globalAlpha = 1;
       }
       function loop() {
         if (video && video.readyState >= 2) { cover(video, video.videoWidth, video.videoHeight, facing === 'user'); paint(); }
