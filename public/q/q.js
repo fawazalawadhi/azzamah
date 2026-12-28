@@ -68,7 +68,7 @@
       ['برنامج ومعرض وقواعد بدون حدود'], ['قائمة ضيوف حتى 300 وتصديرها'], ['تذاكر الباركود والحارس', false]] },
     { tier: 'professional', name: 'الزفاف + البوابة', price: 13000, priceSar: 100, tagline: 'الزفاف ومعه ضبط الباب', features: [
       ['كل مزايا الزفاف'], ['تذكرة باركود لكل ضيف (حتى 300)'], ['الحارس من أي عدد جوالات على الباب'],
-      ['يشتغل حتى بدون نت'], ['تشوف مين دخل وكم باقي']] }
+      ['يشتغل حتى بدون نت'], ['تشوف من دخل وكم باقي']] }
   ];
 
   // نفس قيم plan_limits في security-fix (phase13، والتأثير المتساقط phase30). للمعاينة بس:
@@ -532,7 +532,7 @@
       '<label class="ga-row"><span class="ga-ic" aria-hidden="true">' + svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M10 10v4M13 10v4M16 10v4"/>') + '</span>' +
       '<span class="ga-txt"><b>أضف بوابة الحارس والتذاكر</b><em>' + addonText(state.plan) + '</em></span>' +
       '<input type="checkbox" id="gateToggle" role="switch"' + (g ? ' checked' : '') + ' aria-label="أضف بوابة الحارس والتذاكر"><span class="ga-sw" aria-hidden="true"></span></label>' +
-      '<ul><li>تذكرة باركود لكل ضيف (حتى ' + GATE_TICKETS[state.plan] + ')</li><li>الحارس يمسحها على الباب من أي جوال</li><li>يشتغل حتى بدون نت، وتشوف مين دخل</li></ul>';
+      '<ul><li>تذكرة باركود لكل ضيف (حتى ' + GATE_TICKETS[state.plan] + ')</li><li>الحارس يمسحها على الباب من أي جوال</li><li>يشتغل حتى بدون نت، وتشوف من دخل</li></ul>';
     $('gateToggle').onchange = function () { pickGate(this.checked); };
     $('planTotal').innerHTML = '<span>' + esc(orderName(state.plan, g)) + '</span><strong>' + orderPrice(state.plan, g) + '</strong>';
     $('planNext').textContent = state.draft && !state.needTemplate ? 'كمّل للبيانات' : 'اختر القالب';
@@ -660,10 +660,10 @@
     if (state.helped) $('tplHelped').innerHTML = esc(whySuggested()) + '. اختر القالب اللي يعجبك، وتقدر تغيّر الباقة بعده.';
     if (!list.length) {
       $('tplGrid').innerHTML = more || (q
-        ? '<div class="empty">ما فيه قوالب تطابق بحثك. <button type="button" class="link-btn" id="tplClear">امسح البحث</button></div>'
+        ? '<div class="empty">مافي قوالب تطابق بحثك. <button type="button" class="link-btn" id="tplClear">امسح البحث</button></div>'
         : tplFilter === 'fav'
           ? '<div class="empty">' + (ownerId() ? 'مفضلتك فاضية. اضغط القلب على أي قالب يعجبك.' : 'سجّل دخولك عشان تحفظ القوالب في المفضلة.') + '</div>'
-          : '<div class="empty">ما فيه قوالب بهذا التصنيف حالياً.</div>');
+          : '<div class="empty">مافي قوالب بهذا التصنيف حالياً.</div>');
       return;
     }
     $('tplGrid').innerHTML = list.map(function (t) {
@@ -1453,7 +1453,7 @@
   function renderReplies() {
     var all = replies.rows, list = $('repliesList');
     if (!all.length) {
-      list.innerHTML = '<div class="empty">ما فيه ردود للحين. شارك رابط الدعوة مع ضيوفك.</div>';
+      list.innerHTML = '<div class="empty">مافي ردود للحين. شارك رابط الدعوة مع ضيوفك.</div>';
       return;
     }
     var yes = all.filter(function (r) { return r.attending === true; });
@@ -1473,7 +1473,7 @@
       if (!q) return true;
       return String(r.guest_name || '').toLowerCase().indexOf(q) >= 0 || String(r.guest_phone || '').indexOf(q) >= 0;
     });
-    if (!shown.length) { list.innerHTML = '<div class="empty">ما فيه ردود تطابق البحث.</div>'; return; }
+    if (!shown.length) { list.innerHTML = '<div class="empty">مافي ردود تطابق البحث.</div>'; return; }
     list.innerHTML = shown.map(function (r) {
       var ok = r.attending === true;
       var st = ok ? '<span class="st live">سيحضر' + ((+r.guest_count || 1) > 1 ? ' · ' + (+r.guest_count) : '') + '</span>' : '<span class="st no">اعتذر</span>';

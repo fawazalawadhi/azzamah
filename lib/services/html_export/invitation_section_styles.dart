@@ -232,7 +232,7 @@ String _rulesGrid(List<String> rules, _Sty st) {
         no: '$_iconRsvpNo<span>أعتذر عن الحضور</span>',
       );
     case 'question':
-      return (yes: '<span>إي، بحضر</span>', no: '<span>ما أقدر</span>');
+      return (yes: '<span>ايوه، بحضر</span>', no: '<span>ما أقدر</span>');
     default:
       return (
         yes: '$_iconRsvpYes<span>سأحضر</span>',
