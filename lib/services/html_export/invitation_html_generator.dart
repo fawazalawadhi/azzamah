@@ -16,6 +16,7 @@ import '../../theme/font_catalog.dart';
 import '../public_endpoints.dart';
 import 'local_font_loader.dart';
 
+part 'invitation_camera_cover.dart';
 part 'invitation_section_styles.dart';
 part 'invitation_program_path.dart';
 
@@ -1291,7 +1292,8 @@ String _gateCss(InvitationDraft d) => '''
 ''';
 
 /// -------- كاميرا الفلتر للضيف (الباقات الكبيرة): يفتح كاميرا الجوال
-/// وفوق الصورة إطار أنيق بلون الدعوة واسم صاحب المناسبة والتاريخ والمكان.
+/// وفوق الصورة غلاف الدعوة شفاف (invitation_camera_cover.dart)، ولو ما فيه
+/// غلاف: إطار بلون الدعوة واسم صاحب المناسبة والتاريخ والمكان.
 /// الصورة تنحفظ بجوال الضيف أو يشاركها، وما تنرفع ولا تنحفظ عندنا أبداً.
 bool _hasFilterCamera(InvitationDraft d, PlanLimits limits) => d.filterCamera && limits.allowPdf;
 
@@ -1308,6 +1310,7 @@ String _buildFilterCamera(InvitationDraft d) {
     'namesFont': _cssFontStack(d.namesFontFamily),
     'bodyFont': _cssFontStack(d.bodyFontFamily),
   });
+  final coverCfg = _cameraCoverConfig(d);
   return '''
   <div class="fc" id="fc" hidden>
     <canvas class="fc-canvas" id="fc-canvas" width="1080" height="1440"></canvas>
@@ -1361,6 +1364,8 @@ String _buildFilterCamera(InvitationDraft d) {
   <script>
     (function () {
       var C = $cfg;
+      var COVER = $coverCfg;
+$_cameraCoverJs
       var box = document.getElementById('fc'), cv = document.getElementById('fc-canvas'), ctx = cv.getContext('2d');
       var shot = document.getElementById('fc-shot'), file = document.getElementById('fc-file');
       var live = document.getElementById('fc-live'), after = document.getElementById('fc-after');
@@ -1370,6 +1375,25 @@ String _buildFilterCamera(InvitationDraft d) {
       var ua = navigator.userAgent || '';
       var inApp = /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|Line\\/|; wv\\)/i.test(ua) && !window.AzPreview;
       var W = cv.width, H = cv.height, video = null, stream = null, facing = 'user', raf = 0, blob = null;
+      // الإطار يتجهّز عند أول فتح للكاميرا: غلاف الدعوة (1080×1920) أو الإطار العادي.
+      var layer = null, ready = null, prepared = false;
+      function size(w, h) { W = cv.width = w; H = cv.height = h; }
+      function prepare() {
+        if (ready) return ready;
+        if (COVER) size(1080, 1920);
+        // ما ننتظر الشبكة للأبد: بعد 8 ثواني نكمل بالإطار العادي.
+        var slow = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 8000); });
+        ready = (COVER ? Promise.race([azCameraCover(COVER, C), slow]) : Promise.resolve(null)).then(function (l) {
+          layer = l;
+          if (!layer) size(1080, 1440);
+          prepared = true;
+        });
+        return ready;
+      }
+      function paint() {
+        if (!prepared) return;
+        if (layer) ctx.drawImage(layer, 0, 0); else frame();
+      }
 
       function cover(src, sw, sh, mirror) {
         var s = Math.max(W / sw, H / sh), dw = sw * s, dh = sh * s;
@@ -1395,7 +1419,7 @@ String _buildFilterCamera(InvitationDraft d) {
         ctx.globalAlpha = .7; ctx.font = '600 24px ' + C.bodyFont; ctx.fillText('عزّامة', W / 2, H - 82); ctx.globalAlpha = 1;
       }
       function loop() {
-        if (video && video.readyState >= 2) { cover(video, video.videoWidth, video.videoHeight, facing === 'user'); frame(); }
+        if (video && video.readyState >= 2) { cover(video, video.videoWidth, video.videoHeight, facing === 'user'); paint(); }
         raf = requestAnimationFrame(loop);
       }
       function stop() {
@@ -1429,7 +1453,8 @@ String _buildFilterCamera(InvitationDraft d) {
       }
       function start() {
         showLive();
-        ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H); frame();
+        prepare();
+        ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H); paint();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showDeny(null); return; }
         navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1920 } }, audio: false })
           .then(function (s) {
@@ -1459,7 +1484,14 @@ String _buildFilterCamera(InvitationDraft d) {
         stop(); box.hidden = true; document.documentElement.style.overflow = '';
       };
       document.getElementById('fc-flip').onclick = function () { stop(); facing = facing === 'user' ? 'environment' : 'user'; start(); };
-      document.getElementById('fc-snap').onclick = function () { cancelAnimationFrame(raf); stop(); done(); };
+      document.getElementById('fc-snap').onclick = function () {
+        // لو ضغط قبل ما يجهز الإطار، ننتظره عشان ما تطلع الصورة بدونه.
+        if (!prepared) { ready.then(document.getElementById('fc-snap').onclick); return; }
+        if (!stream || !video || video.readyState < 2) return;
+        cancelAnimationFrame(raf);
+        cover(video, video.videoWidth, video.videoHeight, facing === 'user'); paint();
+        stop(); done();
+      };
       document.getElementById('fc-again').onclick = start;
       document.getElementById('fc-retry').onclick = start;
       document.getElementById('fc-pick').onclick = function () { file.click(); };
@@ -1468,7 +1500,11 @@ String _buildFilterCamera(InvitationDraft d) {
         var f = file.files && file.files[0];
         if (!f) return;
         var img = new Image();
-        img.onload = function () { cover(img, img.naturalWidth, img.naturalHeight, false); frame(); URL.revokeObjectURL(img.src); done(); };
+        img.onload = function () {
+          prepare().then(function () {
+            cover(img, img.naturalWidth, img.naturalHeight, false); paint(); URL.revokeObjectURL(img.src); done();
+          });
+        };
         img.src = URL.createObjectURL(f);
         file.value = '';
       };
