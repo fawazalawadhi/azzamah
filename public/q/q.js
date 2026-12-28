@@ -913,6 +913,16 @@
     var th = $('coverThumb');
     th.style.backgroundImage = src ? 'url("' + src.replace(/"/g, '%22') + '")' : '';
     th.classList.toggle('has', !!src);
+    $('coverRemove').hidden = !src;
+  }
+
+  function removeCover() {
+    state.coverData = null;
+    state.coverDirty = false;
+    if (state.draft) state.draft.coverImagePath = null;
+    renderCover();
+    save();
+    refreshPreview();
   }
 
   // نصغّر الصورة بالمتصفح (أقصى ضلع 1600) قبل أي شي، فتبقى خفيفة بالمعاينة
@@ -1522,6 +1532,7 @@
     $('progGroup').addEventListener('click', onProgramClick);
     $('form').addEventListener('submit', function (e) { e.preventDefault(); });
     $('coverFile').addEventListener('change', onCover);
+    $('coverRemove').addEventListener('click', removeCover);
     $('publishBtn').addEventListener('click', publish);
 
     $('copyRef').addEventListener('click', function () { if (state.invitation) copy(state.invitation.ref || '', 'نسخنا الرقم المرجعي'); });
