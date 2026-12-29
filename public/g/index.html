@@ -315,8 +315,9 @@
     $('qr').classList.toggle('used', usedUp);
     $('qrHint').hidden = usedUp;
     $('badge').className = 'badge' + (usedUp ? ' used' : '');
+    // «ما بقي فيها دخول» تصح لو دخلوا كلهم أو الضيف نزّل العدد لصفر.
     $('badge').textContent = usedUp
-      ? 'تم استخدام هذا الباركود بالكامل'
+      ? 'هذي البطاقة ما بقي فيها دخول'
       : countText(state.remaining);
     $('countBox').hidden = usedUp;
 
@@ -352,6 +353,8 @@
   });
   $('save').addEventListener('click', function () {
     var n = state.selected;
+    // الصفر يلغي التذكرة وما يرجع (السيرفر يسمح بالنقصان بس).
+    if (n === 0 && !window.confirm('تأكيد إنكم ما راح تحضرون؟ التذكرة بتوقف وما ترجع.')) return;
     $('save').disabled = true;
     $('note').className = 'note';
     $('note').textContent = '';

@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../services/csv_export.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customer_plan_bar.dart';
+import '../widgets/plan_lock_widget.dart';
 
 /// شاشة "الردود" — يفتحها صاحب الدعوة (بعد النشر) ليشوف مين أكّد حضوره ومين
 /// اعتذر، وعدد المرافقين الإجمالي. تعتمد على سياسة RLS "owner can view rsvp"
@@ -22,6 +24,7 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
   List<Map<String, dynamic>> _responses = [];
   int _totalResponses = 0; // العدد الحقيقي الكامل (كل الردود تُقبل دائماً بدون حد)
   String? _invitationTitle; // أسماء الدعوة، لاسم ملف التصدير فقط
+  String? _invitationId; // لزر الترقية بشريط الردود المخفية
   /// دعوة صممها الأدمن لعميل: ردودها للعميل على رابطه، وهنا الأعداد بس
   /// (owner_rsvp_summary في security-fix/phase18_client_privacy.sql).
   Map<String, dynamic>? _clientSummary;
@@ -92,6 +95,7 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
       setState(() {
         _clientSummary = null;
         _invitationTitle = invitationRow['names'] as String?;
+        _invitationId = invitationId;
         _responses = cast;
         // لو الدالة ما ترجع عمود total_responses (نسخة أقدم بقاعدة البيانات)
         // نستخدم عدد الصفوف بدل ما تطيح الشاشة.
@@ -192,7 +196,17 @@ class _RsvpResponsesScreenState extends State<RsvpResponsesScreen> {
               _SummaryRow(attending: attendingCount, declined: declinedCount, totalGuests: totalGuests),
               if (_totalResponses > _responses.length) ...[
                 const SizedBox(height: 12),
-                _HiddenResponsesBanner(hiddenCount: _totalResponses - _responses.length),
+                _HiddenResponsesBanner(
+                  hiddenCount: _totalResponses - _responses.length,
+                  onUpgrade: () async {
+                    if (isPartnerAccount(context)) {
+                      await showPartnerContactDialog(context, body: kPartnerFeatureLockedMessage);
+                      return;
+                    }
+                    await openPayOrUpgrade(context, _invitationId!);
+                    if (mounted) _load();
+                  },
+                ),
               ],
               const SizedBox(height: 16),
               for (final r in _responses) _ResponseTile(response: r),
@@ -257,7 +271,8 @@ class _ClientCountsView extends StatelessWidget {
 /// ما يقدر يديرها).
 class _HiddenResponsesBanner extends StatelessWidget {
   final int hiddenCount;
-  const _HiddenResponsesBanner({required this.hiddenCount});
+  final VoidCallback onUpgrade;
+  const _HiddenResponsesBanner({required this.hiddenCount, required this.onUpgrade});
 
   @override
   Widget build(BuildContext context) {
@@ -278,6 +293,12 @@ class _HiddenResponsesBanner extends StatelessWidget {
               'عندك $hiddenCount رد إضافي وصلوا فعلاً ومحفوظين بأمان، بس محتاج ترقية الباقة عشان تشوفهم وتديرهم.',
               style: const TextStyle(fontSize: 12.5, color: AppColors.textDark, fontWeight: FontWeight.w600),
             ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.pinkDeep),
+            onPressed: onUpgrade,
+            child: Text(isPartnerAccount(context) ? 'تواصل' : 'ترقية', style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),

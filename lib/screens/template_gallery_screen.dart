@@ -354,12 +354,17 @@ class SystemTemplatesTab extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(color: AppColors.warningBg, borderRadius: BorderRadius.circular(12)),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 18),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text('تعذّر الاتصال بقاعدة البيانات، نعرض قوالب مؤقتة.', style: TextStyle(fontSize: 12, color: AppColors.ink)),
+                        const Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 18),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text('تعذّر تحميل القوالب، نعرض قوالب مؤقتة. تأكد من الاتصال.', style: TextStyle(fontSize: 12, color: AppColors.ink)),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: AppColors.mulberry),
+                          onPressed: () => templates.loadTemplates(userId: userId),
+                          child: const Text('إعادة المحاولة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                         ),
                       ],
                     ),
@@ -429,6 +434,7 @@ class SystemTemplatesTab extends StatelessWidget {
                         ? _EmptyState(
                             icon: Icons.favorite_border_rounded,
                             message: userId == null ? 'سجّل الدخول عشان تحفظ القوالب في المفضلة.' : 'مفضلتك فاضية. اضغط القلب على أي قالب يعجبك.',
+                            action: userId == null ? const _LoginButton() : null,
                           )
                         : const _EmptyState(icon: Icons.category_outlined, message: 'لا توجد قوالب في هذا التصنيف بعد'),
               )
@@ -577,6 +583,7 @@ class _MyTemplatesTab extends StatelessWidget {
       return const _EmptyState(
         icon: Icons.lock_outline_rounded,
         message: 'سجّل الدخول لعرض وحفظ قوالبك الخاصة.',
+        action: _LoginButton(),
       );
     }
     if (templates.isLoading) return const Center(child: CircularProgressIndicator(color: AppColors.gold));
@@ -653,7 +660,9 @@ class _MyTemplatesTab extends StatelessWidget {
 class _EmptyState extends StatelessWidget {
   final IconData icon;
   final String message;
-  const _EmptyState({required this.icon, required this.message});
+  /// زر تحت النص (مثلاً «تسجيل الدخول») بدل رسالة بلا خطوة تالية.
+  final Widget? action;
+  const _EmptyState({required this.icon, required this.message, this.action});
 
   @override
   Widget build(BuildContext context) {
@@ -670,9 +679,25 @@ class _EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.black.withOpacity(0.55), fontSize: 13.5, height: 1.5),
             ),
+            if (action != null) ...[
+              const SizedBox(height: 14),
+              action!,
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LoginButton extends StatelessWidget {
+  const _LoginButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+      child: const Text('تسجيل الدخول'),
     );
   }
 }

@@ -343,13 +343,15 @@ class _ManualPaymentScreenState extends State<ManualPaymentScreen> {
               title: 'بعد التحويل',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
-                    '١. أرسل صورة إيصال التحويل على واتساب عزّامة مع الرقم المرجعي لدعوتك (تجده أعلى شاشة التصميم بعد النشر).',
-                    style: TextStyle(height: 1.6),
+                    widget.referenceCode != null
+                        ? '١. أرسل صورة إيصال التحويل على واتساب عزّامة مع الرقم المرجعي لدعوتك (فوق بهذي الصفحة).'
+                        : '١. أرسل صورة إيصال التحويل على واتساب عزّامة مع الرقم المرجعي لدعوتك (تلقاه بزر «الدفع» على دعوتك في «دعواتي»).',
+                    style: const TextStyle(height: 1.6),
                   ),
-                  Text('٢. مراجعة وتفعيل الباقة خلال 12 ساعة كحد أقصى.', style: TextStyle(height: 1.6)),
-                  Text('٣. تصلك رسالة تأكيد عبر واتساب أو البريد الإلكتروني عند التفعيل.', style: TextStyle(height: 1.6)),
+                  const Text('٢. مراجعة وتفعيل الباقة خلال 12 ساعة كحد أقصى.', style: TextStyle(height: 1.6)),
+                  const Text('٣. تصلك رسالة تأكيد عبر واتساب أو البريد الإلكتروني عند التفعيل.', style: TextStyle(height: 1.6)),
                 ],
               ),
             ),
@@ -496,9 +498,25 @@ class _DueCard extends StatelessWidget {
 class _BigEventNote extends StatelessWidget {
   const _BigEventNote();
 
+  Future<void> _contact(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final uri = Uri.parse(
+      'https://wa.me/${_ManualPaymentScreenState._whatsappNumber}?text=${Uri.encodeComponent('السلام عليكم، حفلي أكثر من 300 ضيف وأبي ترتيب مع عزّامة.')}',
+    );
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened) messenger.showSnackBar(const SnackBar(content: Text('تعذّر فتح واتساب')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('تعذّر فتح واتساب')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => _contact(context),
+      child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -515,8 +533,10 @@ class _BigEventNote extends StatelessWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.mulberryDeep),
             ),
           ),
+          Icon(Icons.chevron_right_rounded, color: AppColors.goldOnLight, size: 20),
         ],
       ),
+    ),
     );
   }
 }

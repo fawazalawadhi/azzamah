@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/order_plan.dart';
+import '../models/template_model.dart' show invitationAwaitingPayment;
 import '../models/template_plan_check.dart';
 import '../providers/auth_provider.dart';
 import '../providers/design_provider.dart';
 import '../screens/manual_payment_screen.dart';
 import '../services/order_service.dart';
+import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
 import 'order_plan_sheet.dart';
 
@@ -41,6 +43,38 @@ Future<void> startUpgradeFlow(
       ),
     ),
   );
+}
+
+/// من خارج المحرر (قائمة الضيوف، الردود): دعوة ما اندفعت تفتح الدفع بباقتها
+/// المطلوبة، والمدفوعة ترقية بالفرق بس.
+Future<void> openPayOrUpgrade(BuildContext context, String invitationId) async {
+  Map<String, dynamic>? row;
+  try {
+    row = await supabase.from('invitations').select().eq('id', invitationId).maybeSingle();
+  } catch (e) {
+    debugPrint('openPayOrUpgrade: $e');
+  }
+  if (!context.mounted) return;
+  if (row == null) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح صفحة الدفع، حاول مرة ثانية')));
+    return;
+  }
+  final referenceCode = row['reference_code'] as String?;
+  if (invitationAwaitingPayment(row)) {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ManualPaymentScreen(
+          referenceCode: referenceCode,
+          initialTier: row!['requested_plan_tier'] as String?,
+          initialGate: row['requested_gate'] == true,
+          invitationId: invitationId,
+        ),
+      ),
+    );
+    return;
+  }
+  await startUpgradeFlow(context, invitationId: invitationId, referenceCode: referenceCode, current: OrderChoice.activeFromRow(row));
 }
 
 /// يغيّر باقة التصميم المفتوح: قبل الدفع بحرية، وبعده ترقية بالفرق.

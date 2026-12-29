@@ -180,7 +180,7 @@
       screen: 'intro', occasion: null, guestsIdx: 1, gate: 'no', extras: ['music', 'countdown'],
       plan: null, planTouched: false, templateId: null, templateName: null, templateTier: 'standard',
       draft: null, coverData: null, coverDirty: false, date: '', time: '',
-      invitation: null, pendingPublish: false
+      invitation: null, pendingPublish: false, fresh: false, authReturn: null
     };
   }
   function load() {
@@ -297,12 +297,14 @@
     afterAuth = null;
     toast('أهلاً فيك');
     if (then) then();
+    else if ((current === 'mine' || current === 'replies') && enterHooks[current]) enterHooks[current]();
   }
 
   function renderAccount() {
     var inn = !!(session && session.access_token);
     $('loginBtn').hidden = inn;
     $('logoutBtn').hidden = !inn;
+    $('mineBtn').hidden = !inn;
     if (templates && current === 'templates') renderTemplates();
   }
 
@@ -378,7 +380,12 @@
 
   document.addEventListener('click', function (e) {
     var go = e.target.closest('[data-go]');
-    if (go && !go.disabled) { show(go.getAttribute('data-go')); return; }
+    if (go && !go.disabled) {
+      // «ابدأ دعوتك» و«ساعدني أختار» = دعوة جديدة، مو تعديل المحفوظة.
+      if (go.hasAttribute('data-fresh')) { state.fresh = true; save(); }
+      show(go.getAttribute('data-go'));
+      return;
+    }
     var ar = e.target.closest('.arrow');
     if (ar) {
       var deck = $(ar.getAttribute('data-deck'));
@@ -880,6 +887,7 @@
       var m = String(d.eventDate).match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
       if (m) { f.elements.date.value = m[1]; f.elements.time.value = m[2]; }
     } else { f.elements.date.value = state.date || ''; f.elements.time.value = state.time || ''; }
+    f.elements.date.min = todayIso();
     renderCover();
     renderPublishPlan();
   }
@@ -966,7 +974,9 @@
     $('publishPlan').innerHTML = '<div><b>' + esc(orderName(b, g)) + '</b> <button type="button" id="changePlan">تغيير</button></div><span>' + orderPrice(b, g) + '</span>';
     $('changePlan').onclick = function () { show('plan'); };
     var btn = $('publishBtn');
-    btn.textContent = state.invitation ? 'احفظ التعديلات وكمّل للدفع' : 'احفظ الدعوة وكمّل للدفع';
+    var editing = state.invitation && !(state.fresh && state.invitation.ready);
+    btn.textContent = !editing ? 'احفظ الدعوة وكمّل للدفع'
+      : state.invitation.ready ? 'احفظ التعديلات' : 'احفظ التعديلات وكمّل للدفع';
   }
 
   function enterDetails() {
@@ -1102,8 +1112,15 @@
     // العنوان الرئيسي (الأسماء) اختياري: الدعوة تنشر بدونه.
     if (!d.coverImagePath) return 'أضف صورة الغلاف';
     if (!d.eventDate) return 'اختر تاريخ المناسبة';
+    // تاريخ فات (غالباً تاريخ القالب التجريبي): ما ينحفظ.
+    if (String(d.eventDate).slice(0, 10) < todayIso()) return 'تاريخ المناسبة فات، اختر التاريخ الصحيح';
     if (!String(d.locationText || '').trim()) return 'اكتب اسم المكان';
     return null;
+  }
+
+  function todayIso() {
+    var n = new Date();
+    return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2);
   }
 
   function showFormError(msg) {
@@ -1141,6 +1158,7 @@
         throw e;
       });
     }).then(function () {
+      state.fresh = false;
       save();
       show('pay');
     }).catch(function (e) {
@@ -1249,7 +1267,10 @@
     return readInvitation(inv.id).then(function (row) {
       // طلبها السابق مرفوض: اللي يكمّل الحين طلب جديد (نفس مسار الدعوة المحذوفة).
       if (rejected(row)) { var gone = new Error('rejected'); gone.status = 404; throw gone; }
+      // بدأ دعوة جديدة والمحفوظة مدفوعة: ما نكتب فوقها، ننشئ وحدة ثانية.
+      if (state.fresh && !awaiting(row)) { var other = new Error('fresh'); other.status = 404; throw other; }
       inv.ready = !awaiting(row);
+      inv.live = isLive(row);
       var body = { draft_json: state.draft };
       // الباقة المطلوبة تتغيّر بس قبل تأكيد الدفع.
       if (awaiting(row)) {
@@ -1280,6 +1301,7 @@
       .then(function (rows) { if (!rows || !rows[0]) { var e = new Error('missing'); e.status = 404; throw e; } return rows[0]; });
   }
   function awaiting(row) { return row.payment_status === 'pending' && (row.plan_tier || 'free') === 'free'; }
+  function isLive(row) { return !awaiting(row) && !!(row.draft_json && row.draft_json.isPublished === true); }
   // الأدمن رفض طلبها وهي ما اندفعت: تصميمها ينحذف بعد 3 أيام (phase32).
   var REJECTED_KEEP_DAYS = 3;
   function rejected(row) { return awaiting(row) && !!row.rejected_at; }
@@ -1309,12 +1331,27 @@
       ';S.browser_fallback_url=' + encodeURIComponent(DOWNLOAD_URL) + ';end';
   }
 
+  function waPublishLink(ref, title) {
+    return waLink('السلام عليكم، جوالي آيفون وأبيكم تنشرون دعوتي.\nالرقم المرجعي: ' + (ref || '') + (title ? '\nالدعوة: ' + title : ''));
+  }
+
   function enterPay() {
     var inv = state.invitation;
     if (!inv) { show(state.draft ? 'details' : 'intro', { noHistory: true }); return; }
     if (session) {
       readInvitation(inv.id).then(function (row) {
-        if (!rejected(row) || !state.invitation || state.invitation.id !== inv.id) return;
+        if (!state.invitation || state.invitation.id !== inv.id) return;
+        if (!rejected(row)) {
+          // تأكد الدفع أو انتشرت من التطبيق: ما نرجع نطلب منه يدفع.
+          var ready = !awaiting(row), live = isLive(row);
+          if (ready !== !!state.invitation.ready || live !== !!state.invitation.live) {
+            state.invitation.ready = ready;
+            state.invitation.live = live;
+            save();
+            if (current === 'pay') enterPay();
+          }
+          return;
+        }
         state.invitation = null;
         save();
         toast('طلبك السابق انرفض، لا تدفع عليه.');
@@ -1341,8 +1378,12 @@
     $('appNext').hidden = ready || ios;
     if (ready) {
       $('waReady').hidden = !ios;
-      $('waReady').href = waLink('السلام عليكم، حفظت دعوة من حساب الشريك وجوالي آيفون، أبيكم تنشرونها لي.\nالرقم المرجعي: ' + (inv.ref || '') + (title ? '\nالدعوة: ' + title : ''));
-      $('readyText').textContent = ios
+      $('waReady').href = waPublishLink(inv.ref, title);
+      $('readyTitle').textContent = inv.live ? 'باقي خطوة: انشر التعديلات' : 'باقي خطوة: انشر دعوتك';
+      $('readyText').textContent = inv.live
+        ? (ios ? 'دعوتك منشورة. عشان تطلع التعديلات للضيوف أرسل لنا على واتساب وننشرها لك.'
+          : 'دعوتك منشورة. عشان تطلع التعديلات للضيوف على نفس الرابط، افتح تطبيق عزّامة ومن «دعواتي» افتحها واضغط «نشر».')
+        : ios
         ? 'رابطها ما ينفتح للضيوف لين تنشر. عندك آيفون؟ أرسل لنا على واتساب وننشرها لك، أو انشرها من تطبيق عزّامة على جوال أندرويد بنفس حسابك.'
         : 'رابطها ما ينفتح للضيوف لين تنشر. افتح تطبيق عزّامة بنفس حسابك، ومن «دعواتي» اضغط «نشر».';
       $('readyApp').hidden = ios;
@@ -1374,18 +1415,23 @@
     rest('invitations?select=*' + (uid ? '&owner_user_id=eq.' + encodeURIComponent(uid) : '') + '&order=published_at.desc&limit=30')
       .then(function (rows) {
         rows = rows || [];
-        if (!rows.length) { box.innerHTML = '<div class="empty">ما عندك دعوات للحين. <button type="button" class="link-btn" data-go="templates">ابدأ دعوتك</button></div>'; return; }
+        if (!rows.length) { box.innerHTML = '<div class="empty">ما عندك دعوات للحين. <button type="button" class="link-btn" data-go="templates" data-fresh>ابدأ دعوتك</button></div>'; return; }
         box.innerHTML = rows.map(function (r) {
           var d = r.draft_json || {};
-          var live = !awaiting(r) && d.isPublished === true;
-          var st = rejected(r) ? '<span class="st no">مرفوضة</span>' : awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">' + (r.issued_by_partner ? 'ما انرفعت، انشرها من التطبيق' : 'تأكد الدفع، انشرها من التطبيق') + '</span>';
+          var live = isLive(r);
+          var ios = isIOS();
+          var name = d.titleText || d.closingNamesText || 'دعوة';
+          var st = rejected(r) ? '<span class="st no">مرفوضة</span>' : awaiting(r) ? '<span class="st">بانتظار الدفع</span>' : live ? '<span class="st live">منشورة</span>' : '<span class="st">' + (ios ? 'جاهزة، ننشرها لك' : r.issued_by_partner ? 'ما انرفعت، انشرها من التطبيق' : 'تأكد الدفع، انشرها من التطبيق') + '</span>';
           // النشر ورابط الضيوف من التطبيق، فالموقع يودّي له بعد الدفع.
-          var appBtn = '<a class="btn ghost small" href="' + esc(isAndroid() ? appIntentUrl() : '/download/') + '">' +
-            (isAndroid() ? 'افتح في التطبيق' : 'حمّل التطبيق') + '</a>';
+          // الآيفون ما له تطبيق: بدل «حمّل التطبيق» يطلب مننا ننشرها.
+          var appBtn = ios
+            ? (live ? '' : '<a class="btn whatsapp small" target="_blank" rel="noopener" href="' + esc(waPublishLink(r.reference_code, d.titleText)) + '">أرسل لنا ننشرها</a>')
+            : '<a class="btn ghost small" href="' + esc(isAndroid() ? appIntentUrl() : '/download/') + '">' +
+              (isAndroid() ? 'افتح في التطبيق' : 'حمّل التطبيق') + '</a>';
           var act = rejected(r) ? '' : awaiting(r)
             ? '<button type="button" class="btn primary small" data-resume="' + esc(r.id) + '">الدفع</button>'
             : (live ? '<button type="button" class="btn primary small" data-replies="' + esc(r.id) + '">الردود</button>' : '') + appBtn;
-          return '<div class="mine-row"><b>' + esc(d.titleText || 'دعوة') + '</b>' + st +
+          return '<div class="mine-row"><b>' + esc(name) + '</b>' + st +
             (rejected(r) ? '<small>' + esc(rejectedText(r)) + '.</small>' : '') +
             '<span class="sp">' + act + '</span></div>';
         }).join('');
@@ -1401,6 +1447,13 @@
     var gate = awaiting(r) ? r.requested_gate === true : (r.max_qr_tickets_override || 0) > 0;
     state.invitation = { id: r.id, slug: r.slug, ref: r.reference_code, tier: tier, gate: gate || tier === 'professional' };
     state.draft = r.draft_json;
+    // هذي دعوة محفوظة نكمّلها: ننسى صورة وموعد أي مسودة ثانية.
+    state.fresh = false;
+    state.needTemplate = false;
+    state.coverData = null;
+    state.coverDirty = false;
+    state.date = '';
+    state.time = '';
     // برنامجها وتعليماتها كتبها العميل، فتبقى لو غيّر القالب.
     state.edited = { program: true, rules: true };
     if (tier) setOrderFromTier(tier, gate);
@@ -1537,6 +1590,7 @@
 
     $('copyRef').addEventListener('click', function () { if (state.invitation) copy(state.invitation.ref || '', 'نسخنا الرقم المرجعي'); });
     $('editAgain').addEventListener('click', function () {
+      state.fresh = false;
       if (!state.templateId && state.draft) state.templateId = state.draft.baseTemplateId || 'saved';
       show('details');
     });
@@ -1593,6 +1647,7 @@
     });
     $('googleBtn').addEventListener('click', function () {
       if (afterAuth) state.pendingPublish = state.pendingPublish || current === 'details';
+      state.authReturn = current;
       try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
       location.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + '/q/');
     });
@@ -1610,6 +1665,16 @@
         : authFetch('signup?redirect_to=' + encodeURIComponent(location.origin + '/q/'), { email: email, password: pw });
       call.then(function (d) {
         if (d.access_token) { setSession(sessionFrom(d)); authDone(); return; }
+        // البريد مسجّل من قبل: Supabase يرد بنجاح بدون هويات، وما يرسل أي رسالة.
+        var ids = d.identities || (d.user && d.user.identities);
+        if (Array.isArray(ids) && !ids.length) {
+          setAuthMode('in');
+          errBox.textContent = 'هذا البريد مسجّل من قبل. سجّل دخولك، أو اضغط «نسيت كلمة المرور؟» (ولو سجّلت بجوجل، ادخل بزر جوجل).';
+          errBox.hidden = false;
+          return;
+        }
+        state.authReturn = current;
+        save();
         // التسجيل يحتاج تأكيد البريد أول.
         setAuthMode('in');
         $('authOk').textContent = 'أرسلنا لك رسالة تأكيد على بريدك. اضغط الرابط اللي فيها وترجع هنا داخل حسابك. لو ما لقيتها شيّك على الرسائل غير المرغوبة (Spam).';
@@ -1643,10 +1708,15 @@
       var params = new URLSearchParams(location.search);
       var wanted = (location.hash || '').slice(1);
       var target = 'intro';
+      // جاي من الصفحة الرئيسية بقالب أو باقة = دعوة جديدة.
+      if (params.get('template') || params.get('plan')) state.fresh = true;
       if (back && state.pendingPublish && state.draft) {
         target = 'details';
       } else if (SCREENS_ORDER.indexOf(wanted) >= 0) {
         target = wanted;
+      } else if (back && state.authReturn && ['templates', 'mine', 'replies', 'pay', 'details', 'plan'].indexOf(state.authReturn) >= 0) {
+        // رجع من جوجل أو من رابط التأكيد: نرجّعه للشاشة اللي كان فيها.
+        target = state.authReturn;
       } else if (params.get('template')) {
         // جاي من بطاقة قالب بالصفحة الرئيسية: نفتح القوالب ونختاره أول ما تتحمّل.
         wantTemplate = params.get('template');
@@ -1661,6 +1731,7 @@
       if ((target === 'details' || target === 'plan') && !state.draft) target = 'templates';
       if ((target === 'pay' || target === 'done') && !state.invitation) target = 'intro';
       if (target === 'done') target = 'pay';
+      if (back) state.authReturn = null;
       try { history.replaceState({ s: target }, '', '#' + target); } catch (e) {}
       show(target, { noHistory: true });
       if (back) {

@@ -35,6 +35,7 @@
     </ol>
     <div class="acct">
       <button type="button" class="chip-btn gold" id="loginBtn">تسجيل الدخول</button>
+      <button type="button" class="chip-btn" id="mineBtn" data-go="mine" hidden>دعواتي</button>
       <button type="button" class="chip-btn" id="logoutBtn" hidden>خروج</button>
     </div>
   </div>
@@ -54,8 +55,8 @@
         <h1>دعوتك الإلكترونية<br><em>جاهزة من الموقع</em></h1>
         <p>اختر القالب اللي يعجبك، بعدها باقتك، اكتب الأسماء والموعد، وشوف دعوتك كاملة قبل ما تدفع.</p>
         <div class="intro-actions">
-          <button type="button" class="btn gold big" data-go="templates">ابدأ دعوتك</button>
-          <button type="button" class="btn ghost big" data-go="q-occasion">ساعدني أختار</button>
+          <button type="button" class="btn gold big" data-go="templates" data-fresh>ابدأ دعوتك</button>
+          <button type="button" class="btn ghost big" data-go="q-occasion" data-fresh>ساعدني أختار</button>
           <button type="button" class="btn ghost big" id="resumeBtn" hidden>كمّل من حيث وقفت</button>
         </div>
         <ul class="intro-points">
@@ -310,7 +311,7 @@
       <div class="pay-card">
         <span class="eyebrow dark">انحفظت دعوتك في حسابك</span>
         <div class="app-next" id="readyNext" hidden>
-          <b>باقي خطوة: انشر دعوتك</b>
+          <b id="readyTitle">باقي خطوة: انشر دعوتك</b>
           <p id="readyText"></p>
           <div class="pay-actions">
             <a class="btn primary" id="readyApp" href="/download/">افتح في التطبيق</a>

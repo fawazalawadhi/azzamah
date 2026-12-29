@@ -85,7 +85,7 @@ String _programIcon(_Sty st, String label) {
 
 String _venueActions(InvitationDraft draft, _Sty st) {
   final parts = <String>[];
-  final mapUrl = (draft.locationMapUrl ?? '').trim();
+  final mapUrl = _mapLink(draft.locationMapUrl);
   if (mapUrl.isNotEmpty) {
     parts.add('<a class="map-button va-fill" href="${_esc(mapUrl)}" target="_blank" rel="noopener">'
         '${_ico(st, _iconMap, '🗺️')} الخريطة</a>');
@@ -262,7 +262,7 @@ String _floatingBar(
   final cameraItem = hasCamera ? item('fb-camera', '__openCamera()', _iconCamera, 'صورة') : null;
   if (rsvpItem != null) items.add(rsvpItem);
   if (hasWhatsapp) {
-    final digits = draft.whatsappNumber!.replaceAll(RegExp(r'[^0-9]'), '');
+    final digits = _whatsappDigits(draft.whatsappNumber);
     items.add('<a class="fb-item fb-whatsapp" href="https://wa.me/$digits" target="_blank" rel="noopener">'
         '<span class="fb-ic">$_iconWhatsappLine</span><span class="fb-label">واتساب</span></a>');
   }

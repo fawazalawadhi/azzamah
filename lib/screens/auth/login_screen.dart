@@ -477,6 +477,25 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ],
+                        const SizedBox(height: 8),
+                        // مخرج من الشاشة: بعد تسجيل الخروج ما كان فيه طريقة للرجوع للقوالب.
+                        TextButton(
+                          onPressed: () {
+                            if (Navigator.canPop(context)) {
+                              Navigator.pop(context);
+                              return;
+                            }
+                            Navigator.pushAndRemoveUntil(
+                              context,
+                              MaterialPageRoute(builder: (_) => const MainShell()),
+                              (route) => false,
+                            );
+                          },
+                          child: Text(
+                            Navigator.canPop(context) ? 'رجوع' : 'تصفّح القوالب بدون حساب',
+                            style: const TextStyle(color: AppColors.textSoft, fontWeight: FontWeight.w600),
+                          ),
+                        ),
                       ],
                     ),
                   ),
