@@ -318,13 +318,29 @@
           </div>
         </div>
         <h2 class="pay-only">ادفع وأرسل لنا الإيصال</h2>
-        <p class="pay-only">حوّل قيمة الباقة، وأرسل الإيصال مع الرقم المرجعي على واتساب.</p>
+        <p class="pay-only">حوّل قيمة الباقة على واحد من الحسابات اللي تحت، وأرسل الإيصال مع الرقم المرجعي على واتساب.</p>
         <div class="ref pay-only">
           <span class="ref-label">الرقم المرجعي</span>
           <strong class="ref-code" id="refCode" dir="ltr">—</strong>
           <button type="button" class="chip-btn" id="copyRef">نسخ</button>
         </div>
         <div class="pay-sum pay-only" id="paySum"></div>
+        <!-- نفس أرقام شاشة الدفع بالتطبيق (lib/screens/manual_payment_screen.dart). لو تغيّر رقم، غيّره بالمكانين. -->
+        <div class="pay-accounts pay-only" id="payAccounts">
+          <b>حوّل على أحد الحسابات التالية</b>
+          <div class="pay-acct">
+            <div><span class="pay-acct-name">كريمي (سعودي)</span><strong class="pay-acct-num" dir="ltr">3094132672</strong></div>
+            <button type="button" class="chip-btn" data-copy="3094132672" data-copied="نسخنا رقم كريمي السعودي" aria-label="نسخ رقم كريمي السعودي">نسخ</button>
+          </div>
+          <div class="pay-acct">
+            <div><span class="pay-acct-name">كريمي (يمني)</span><strong class="pay-acct-num" dir="ltr">3094132737</strong></div>
+            <button type="button" class="chip-btn" data-copy="3094132737" data-copied="نسخنا رقم كريمي اليمني" aria-label="نسخ رقم كريمي اليمني">نسخ</button>
+          </div>
+          <div class="pay-acct">
+            <div><span class="pay-acct-name">محفظة جيب</span><strong class="pay-acct-num" dir="ltr">966552901337</strong></div>
+            <button type="button" class="chip-btn" data-copy="966552901337" data-copied="نسخنا رقم محفظة جيب" aria-label="نسخ رقم محفظة جيب">نسخ</button>
+          </div>
+        </div>
         <a class="btn whatsapp big pay-only" id="waPay" target="_blank" rel="noopener">
           <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.4.7 4.6 1.9 6.5L4 29l7.7-1.9c1.3.6 2.8.9 4.3.9 6.6 0 12-5.4 12-12S22.6 3 16 3Zm0 21.8c-2 0-3.9-.6-5.4-1.5l-.4-.2-4.6 1.1 1.1-4.5-.2-.4A9.7 9.7 0 0 1 5.3 15C5.3 9.1 10.1 4.3 16 4.3S26.8 9.1 26.8 15 21.9 24.8 16 24.8Z"/></svg>
           أرسل الإيصال والرقم المرجعي على واتساب

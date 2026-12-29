@@ -429,9 +429,16 @@ body.flow .acct { margin-inline-start: 0; }
 .ref .chip-btn { margin-inline-start: auto; }
 .pay-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 4px 0; font-size: 15px; }
 .pay-sum b { font-family: var(--display); font-size: 26px; color: var(--mulberry); }
+.pay-accounts { display: flex; flex-direction: column; gap: 10px; }
+.pay-accounts > b { font-size: 17px; color: var(--mulberry-deep); }
+.pay-acct { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 18px; border: 1px solid var(--line); }
+.pay-acct-name { display: block; font-size: 14px; color: var(--ink-soft); font-weight: 600; }
+.pay-acct-num { display: block; font-size: 22px; font-weight: 700; color: var(--mulberry-deep); letter-spacing: 1px; text-align: right; }
+.pay-acct .chip-btn { flex: 0 0 auto; }
 .wait { display: flex; align-items: center; gap: 12px; color: var(--ink-soft); font-weight: 600; }
 .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 0 rgba(242,195,91,.7); animation: pulse 1.8s infinite; }
 @keyframes pulse { 70% { box-shadow: 0 0 0 14px rgba(242,195,91,0); } 100% { box-shadow: 0 0 0 0 rgba(242,195,91,0); } }
+#waPay { height: auto; min-height: 58px; padding: 12px 20px; white-space: normal; text-align: center; line-height: 1.5; }
 .pay-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .app-next { display: flex; flex-direction: column; gap: 10px; padding: 20px 22px; border-radius: 20px; border: 1.5px dashed rgba(142,42,107,.35); }
 .app-next b { font-size: 17px; color: var(--mulberry-deep); line-height: 1.6; }

@@ -1536,6 +1536,9 @@
     $('publishBtn').addEventListener('click', publish);
 
     $('copyRef').addEventListener('click', function () { if (state.invitation) copy(state.invitation.ref || '', 'نسخنا الرقم المرجعي'); });
+    $('payAccounts').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-copy]'); if (b) copy(b.getAttribute('data-copy'), b.getAttribute('data-copied'));
+    });
     $('editAgain').addEventListener('click', function () {
       if (!state.templateId && state.draft) state.templateId = state.draft.baseTemplateId || 'saved';
       show('details');
