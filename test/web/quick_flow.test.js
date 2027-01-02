@@ -210,7 +210,7 @@ async function until(fn, ms = 8000) {
   // نشر بدون تاريخ: خطأ
   click($('publishBtn'));
   check('date required', !$('formError').hidden && $('formError').textContent.includes('تاريخ'));
-  type('date', '2027-02-12');
+  type('date', '2099-02-12');
   type('time', '21:30');
 
   // صورة جديدة
@@ -242,7 +242,7 @@ async function until(fn, ms = 8000) {
   const insBody = JSON.parse(ins.body);
   check('inserted pending with wedding + gate', insBody.payment_status === 'pending' && insBody.requested_plan_tier === 'professional' && insBody.owner_user_id === 'user-1');
   check('saved draft uses uploaded cover', insBody.draft_json.coverImagePath === 'https://media.azzamah.com/covers/new.jpg');
-  check('saved draft has date', insBody.draft_json.eventDate === '2027-02-12T21:30:00.000');
+  check('saved draft has date', insBody.draft_json.eventDate === '2099-02-12T21:30:00.000');
   check('saved program in app format', JSON.stringify(insBody.draft_json.programItems.map((x) => [x.label, x.time])) === JSON.stringify([['الاستقبال', '09:00 م']]) && !!insBody.draft_json.programItems[0].id);
   check('saved rules without empty lines', JSON.stringify(insBody.draft_json.rulesList) === JSON.stringify(['يمنع التدخين', 'يمنع التصوير']));
   check('program section turned on', insBody.draft_json.sections.some((x) => x.type === 'sectionD' && x.enabled === true));

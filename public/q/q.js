@@ -304,7 +304,6 @@
     var inn = !!(session && session.access_token);
     $('loginBtn').hidden = inn;
     $('logoutBtn').hidden = !inn;
-    $('mineBtn').hidden = !inn;
     if (templates && current === 'templates') renderTemplates();
   }
 
