@@ -8,6 +8,7 @@ import '../../services/storage_service.dart';
 import '../../services/supabase_config.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/smart_image.dart';
+import 'admin_awaiting_payment_screen.dart';
 import 'print_admin_common.dart';
 
 const _site = 'https://azzamah.com/prints/';
@@ -332,6 +333,36 @@ class _OrderScreenState extends State<_OrderScreen> {
                         Expanded(child: Text(o.itemsSummary, style: const TextStyle(fontWeight: FontWeight.w800))),
                       ],
                     ),
+                    if (o.digitalPlans.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration:
+                            BoxDecoration(color: AppColors.mulberryTint, borderRadius: BorderRadius.circular(14)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'الطلب فيه دعوة إلكترونية: ${o.digitalPlans.map(digitalPlanLabel).join('، ')}',
+                              style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.mulberryDeep),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'لما يرسل لك رقمها المرجعي، فعّلها من «بانتظار الدفع» بنفس الباقة.',
+                              style: TextStyle(fontSize: 12.5, color: AppColors.textSoft),
+                            ),
+                            TextButton.icon(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const AdminAwaitingPaymentScreen()),
+                              ),
+                              icon: const Icon(Icons.lock_open_rounded),
+                              label: const Text('افتح «بانتظار الدفع»'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const Divider(height: 22),
                     _line('العميل', o.customerName),
                     _line('الواتساب', o.phone),

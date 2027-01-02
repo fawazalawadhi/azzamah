@@ -30,6 +30,25 @@
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>'
   };
 
+  // باقات الدعوة الإلكترونية اللي تنضم لعرض (نفس أسماء عزّامة)
+  var PLANS = { standard: 'البسيطة', standard_gate: 'البسيطة + البوابة', plus: 'الزفاف', plus_gate: 'الزفاف + البوابة' };
+
+  // باقات المنتج: ضمن السعر، أو إضافة، أو هدية
+  function hasDigital(p) {
+    var o = p.offer || {};
+    return !!(PLANS[p.digital] ||
+      (p.addons || []).some(function (a) { return PLANS[a.digital]; }) ||
+      (o.active && (o.gifts || []).some(function (g) { return PLANS[g.digital]; })));
+  }
+
+  // الدعوات الإلكترونية في طلب محفوظ
+  function orderDigital(o) {
+    var list = [o.digital].concat((o.addons || []).map(function (a) { return a.digital; }), o.gift ? [o.gift.digital] : []);
+    return list.filter(function (code) { return PLANS[code]; });
+  }
+
+  function giftLabel(g) { return PLANS[g.digital] ? g.name : fmt(g.count) + ' ' + g.name; }
+
   // ---------------------------------------------------------------- حساب السعر
   function unitLabel(p) { return p && p.is_package ? 'باكج' : 'حبة'; }
 
@@ -61,8 +80,9 @@
     var addons = [];
     (p.addons || []).forEach(function (a) {
       if (!sel.addons || sel.addons[a.id] === undefined) return;
-      var count = a.per === 'unit' ? Math.min(Math.max(1, Math.floor(sel.addons[a.id]) || 1), MAX_QTY) : 1;
-      addons.push({ id: a.id, name: a.name, per: a.per, count: count, price: a.price, total: a.price * count });
+      var per = a.per === 'unit' && !a.digital ? 'unit' : 'order';
+      var count = per === 'unit' ? Math.min(Math.max(1, Math.floor(sel.addons[a.id]) || 1), MAX_QTY) : 1;
+      addons.push({ id: a.id, name: a.name, per: per, count: count, price: a.price, total: a.price * count, digital: a.digital });
     });
     var offer = offerOf(p), gift = null;
     if (offer && qty >= offer.from) {
@@ -90,7 +110,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { quote: quote, unitPrice: unitPrice, clampQty: clampQty, minDate: minDate, fmt: fmt };
+    module.exports = { quote: quote, unitPrice: unitPrice, clampQty: clampQty, minDate: minDate, fmt: fmt, hasDigital: hasDigital, orderDigital: orderDigital };
   }
   if (typeof document === 'undefined') return;
 
@@ -189,7 +209,8 @@
 
   function productCard(p) {
     var offer = offerOf(p);
-    var badge = offer ? '<span class="badge">' + ic('gift') + ' هدية من ' + fmt(offer.from) + '</span>'
+    var badge = PLANS[p.digital] ? '<span class="badge pack">ورقية + إلكترونية</span>'
+      : offer ? '<span class="badge">' + ic('gift') + ' هدية من ' + fmt(offer.from) + '</span>'
       : p.is_package ? '<span class="badge pack">' + ic('box') + ' باكج</span>' : '';
     return '<a class="card prod" href="#p=' + esc(p.id) + '"><div class="ph">' + img((p.images || [])[0], p.name, '', true) + badge +
       '</div><div class="tx"><b>' + esc(p.name) + '</b>' + priceLine(p) + '</div></a>';
@@ -198,7 +219,8 @@
   function listProducts() {
     return data.products.filter(function (p) {
       if (filter.section === 'pack' && !p.is_package) return false;
-      if (filter.section !== 'all' && filter.section !== 'pack' && p.category_id !== filter.section) return false;
+      if (filter.section === 'digital' && !hasDigital(p)) return false;
+      if (['all', 'pack', 'digital'].indexOf(filter.section) < 0 && p.category_id !== filter.section) return false;
       if (filter.occasion && (p.occasions || []).length && p.occasions.indexOf(filter.occasion) < 0) return false;
       return true;
     });
@@ -225,6 +247,7 @@
       return data.products.some(function (p) { return p.category_id === s.id; });
     }));
     if (data.products.some(function (p) { return p.is_package; })) chips.push({ id: 'pack', name: 'الباكجات' });
+    if (data.products.some(hasDigital)) chips.splice(1, 0, { id: 'digital', name: 'مع دعوة إلكترونية' });
     if (!chips.some(function (c) { return c.id === filter.section; })) filter.section = 'all';
     var occ = data.occasions.length
       ? '<label class="occasion"><span>المناسبة:</span><select id="occ"><option value="">كل المناسبات</option>' +
@@ -286,21 +309,23 @@
         var sel = q.gift.id === g.id;
         return '<label class="opt' + (sel ? ' sel' : '') + '"><input type="radio" name="gift" value="' + esc(g.id) + '"' + (sel ? ' checked' : '') + '>' +
           (safeUrl(g.image) ? img(g.image, '', 'th', true) : '') +
-          '<span class="tx"><b>' + fmt(g.count) + ' ' + esc(g.name) + '</b></span><span class="free">مجاناً</span></label>';
+          '<span class="tx"><b>' + esc(giftLabel(g)) + '</b></span><span class="free">مجاناً</span></label>';
       }).join('') + '</div>';
   }
 
   function sumHtml(p, q) {
     if (q.total == null) {
       return '<div class="card sum"><div class="r tot"><span>السعر</span><span>حسب الطلب</span></div>' +
+        (PLANS[p.digital] ? '<div class="r ok"><span>دعوة إلكترونية (' + PLANS[p.digital] + ')</span><b>ضمن العرض</b></div>' : '') +
         '<div class="muted">ترسل العدد وتفاصيلك، ونرد عليك بالسعر قبل أي دفع.</div></div>';
     }
     var rows = '<div class="r"><span>' + fmt(q.qty) + ' ' + unitLabel(p) + ' × ' + fmt(q.unit) + '</span><b>' + fmt(q.base) + '</b></div>';
     q.addons.forEach(function (a) {
       rows += '<div class="r"><span>' + esc(a.name) + (a.per === 'unit' ? ' × ' + fmt(a.count) : '') + '</span><b>' + fmt(a.total) + '</b></div>';
     });
+    if (PLANS[p.digital]) rows += '<div class="r ok"><span>دعوة إلكترونية (' + PLANS[p.digital] + ')</span><b>ضمن السعر</b></div>';
     if (q.designFee) rows += '<div class="r"><span>تصميم خاص</span><b>' + fmt(q.designFee) + '</b></div>';
-    if (q.gift) rows += '<div class="r ok"><span>الهدية: ' + fmt(q.gift.count) + ' ' + esc(q.gift.name) + '</span><b>مجاناً</b></div>';
+    if (q.gift) rows += '<div class="r ok"><span>الهدية: ' + esc(giftLabel(q.gift)) + '</span><b>مجاناً</b></div>';
     if (q.saved > 0) rows += '<div class="r ok"><span>وفّرت</span><b>' + fmt(q.saved) + '</b></div>';
     rows += '<div class="r"><span>التوصيل داخل صنعاء</span><b>' + (q.delivery == null ? 'يتحدد بالواتساب' : q.delivery === 0 ? 'مجاني' : fmt(q.delivery)) + '</b></div>';
     return '<div class="card sum">' + rows + '<div class="r tot"><span>الإجمالي</span><span>' + fmt(q.grand) + ' ريال قديم</span></div></div>';
@@ -317,15 +342,17 @@
     var addons = (p.addons || []).length ? '<h2 class="sec">زيادات <small>(اختياري)</small></h2><div id="addons">' + p.addons.map(function (a) {
       var on = cart.addons[a.id] !== undefined;
       return '<label class="opt' + (on ? ' sel' : '') + '"><input type="checkbox" value="' + esc(a.id) + '"' + (on ? ' checked' : '') + '>' +
-        '<span class="tx"><b>' + esc(a.name) + '</b><span>' + (a.per === 'unit' ? 'لكل حبة، وتختار عددها' : 'على الطلبية كلها') + '</span></span>' +
+        '<span class="tx"><b>' + esc(a.name) + '</b><span>' + (PLANS[a.digital] ? 'رابط دعوة يوصل لضيوفك' : a.per === 'unit' ? 'لكل حبة، وتختار عددها' : 'على الطلبية كلها') + '</span></span>' +
         '<span class="price">+' + fmt(a.price) + '</span></label>' +
-        (a.per === 'unit' ? '<div class="addon-count" data-addon="' + esc(a.id) + '"' + (on ? '' : ' hidden') + '>' + stepper('a:' + a.id, on ? cart.addons[a.id] : 10, 'حبة') + '</div>' : '');
+        (a.per === 'unit' && !a.digital ? '<div class="addon-count" data-addon="' + esc(a.id) + '"' + (on ? '' : ' hidden') + '>' + stepper('a:' + a.id, on ? cart.addons[a.id] : 10, 'حبة') + '</div>' : '');
     }).join('') + '</div>' : '';
 
     app.innerHTML = '<div class="product">' + media + '<div class="info"><h1>' + esc(p.name) + '</h1>' +
       (p.description ? '<p class="muted desc">' + esc(p.description) + '</p>' : '') +
       (p.is_package && p.package_contents ? '<p class="desc"><b>داخل الباكج:</b> ' + esc(p.package_contents) + '</p>' : '') +
       '<div style="margin-top:8px">' + priceLine(p) + '</div><div id="tiers"></div>' +
+      (PLANS[p.digital] ? '<div class="card digital"><b>ومعها دعوة إلكترونية، باقة ' + PLANS[p.digital] + '</b>' +
+        '<p>رابط دعوة ترسله لضيوفك، داخل في سعر العرض.</p><a href="/#pricing" target="_blank" rel="noopener">وش تشمل الباقة؟</a></div>' : '') +
       '<h2 class="sec">كم تشتي؟</h2><div class="qchips">' + quickQty(p).map(function (n) {
         return '<button type="button" data-qty="' + n + '">' + fmt(n) + '</button>';
       }).join('') + '</div>' + stepper('qty', cart.qty, unitLabel(p)) +
@@ -450,7 +477,8 @@
       var q = quote(p, cart, data.delivery);
       var parts = [fmt(q.qty) + ' ' + unitLabel(p)];
       q.addons.forEach(function (a) { parts.push(a.name + (a.per === 'unit' ? ' × ' + fmt(a.count) : '')); });
-      if (q.gift) parts.push('هدية: ' + fmt(q.gift.count) + ' ' + q.gift.name);
+      if (PLANS[p.digital]) parts.push('دعوة إلكترونية (' + PLANS[p.digital] + ')');
+      if (q.gift) parts.push('هدية: ' + giftLabel(q.gift));
       $('mini').innerHTML = img((p.images || [])[0], p.name, 'th') + '<div><b>' + esc(p.name) + '</b><div class="muted">' + esc(parts.join(' + ')) + '</div>' +
         '<div class="price">' + (q.grand == null ? 'السعر حسب الطلب' : fmt(q.grand) + ' ريال قديم') + '</div></div>';
     }
@@ -594,11 +622,17 @@
       ? '<div class="card hello"><b>وصلنا طلبك.</b> أرسل لنا رسالة على الواتساب عشان نأكده بسرعة، واحفظ رابط هذي الصفحة للمتابعة.' +
         (fresh.fileFailed ? ' الملف ما انرفع، أرسله لنا على الواتساب.' : '') + '</div>' : '';
     var extras = (o.addons || []).map(function (a) { return a.name + (a.per === 'unit' ? ' × ' + fmt(a.count) : ''); });
-    if (o.gift) extras.push('هدية: ' + fmt(o.gift.count) + ' ' + o.gift.name);
+    if (PLANS[o.digital]) extras.push('دعوة إلكترونية (' + PLANS[o.digital] + ')');
+    if (o.gift) extras.push('هدية: ' + giftLabel(o.gift));
+    var digital = orderDigital(o);
+    var invite = digital.length && o.status !== 'cancelled'
+      ? '<div class="card digital"><b>طلبك فيه دعوة إلكترونية: باقة ' + digital.map(function (c) { return PLANS[c]; }).join('، ') + '</b>' +
+        '<p>صمّمها من هنا، ولا تدفع لها: أرسل لنا رقمها المرجعي على الواتساب ونفتحها لك ضمن طلبك.</p>' +
+        '<a class="btn btn-gold" href="/q/" target="_blank" rel="noopener">صمّم دعوتك الإلكترونية</a></div>' : '';
     app.innerHTML = '<div class="wrap narrow"><div class="head-row"><h1>طلب رقم ' + esc(o.order_no) + '</h1><span class="state ' + st[1] + '">' + st[0] + '</span></div>' +
       '<p class="muted">' + esc(o.product_name) + ' · ' + fmt(o.quantity) + ' ' + esc(o.unit_label) + ' · ' + total + '</p>' +
       (extras.length ? '<p class="muted">' + esc(extras.join(' + ')) + '</p>' : '') +
-      (o.deposit_yer ? '<p class="muted">العربون الواصل: ' + fmt(o.deposit_yer) + ' ريال</p>' : '') + hello +
+      (o.deposit_yer ? '<p class="muted">العربون الواصل: ' + fmt(o.deposit_yer) + ' ريال</p>' : '') + hello + invite +
       (o.status === 'cancelled' ? '<div class="card sum">هذا الطلب ملغي. لو عندك سؤال كلّمنا.</div>' : timeline(o)) +
       '<div class="stack"><a class="btn ' + (hello ? 'btn-pri' : 'btn-line') + '" target="_blank" rel="noopener" href="' +
       esc(waLink('السلام عليكم، بخصوص طلب المطبوعات رقم ' + o.order_no)) + '">كلّمنا على واتساب</a>' +

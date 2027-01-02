@@ -1,6 +1,6 @@
 // حساب سعر المطبوعات (public/prints/prints.js). التشغيل: node test/web/prints.test.js
 const path = require('path');
-const { quote, minDate } = require(path.join(__dirname, '..', '..', 'public', 'prints', 'prints.js'));
+const { quote, minDate, hasDigital, orderDigital } = require(path.join(__dirname, '..', '..', 'public', 'prints', 'prints.js'));
 let failures = 0;
 function check(name, cond) { console.log((cond ? 'PASS ' : 'FAIL ') + name); if (!cond) failures++; }
 
@@ -23,5 +23,11 @@ check('delivery added to the grand total', q({ qty: 10 }, 500).grand === 1500 &&
 check('price on request', quote(Object.assign({}, p, { price_yer: null }), { qty: 50, addons: {} }, 500).grand === null);
 check('quantity is kept inside the limits', quote(Object.assign({}, p, { min_qty: 50 }), { qty: 3, addons: {} }).qty === 50 && q({ qty: 999999 }).qty === 5000);
 check('earliest date is a week ahead in Sanaa', minDate(Date.parse('2027-01-01T22:00:00Z')) === '2027-01-09');
+
+const combo = Object.assign({}, p, { digital: null, addons: [{ id: 'd', name: 'دعوة إلكترونية', price: 5000, per: 'unit', digital: 'plus' }], offer: {} });
+check('a digital add-on is charged once, not per piece', quote(combo, { qty: 150, addons: { d: 150 } }).total === 20000);
+check('products with a digital invitation are found', hasDigital(combo) && hasDigital({ digital: 'plus_gate' }) && !hasDigital(p) &&
+  hasDigital({ offer: { active: true, gifts: [{ digital: 'standard' }] } }) && !hasDigital({ offer: { active: false, gifts: [{ digital: 'standard' }] } }));
+check('digital plans of a saved order', orderDigital({ digital: 'plus', addons: [{ digital: 'standard' }, {}], gift: { digital: 'x' } }).join() === 'plus,standard');
 
 process.exit(failures ? 1 : 0);

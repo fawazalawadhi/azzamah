@@ -43,6 +43,40 @@ void main() {
     expect(p.priceSummary, 'السعر حسب الطلب · مخفي');
   });
 
+  test('عرض ورقية + إلكترونية: ضمن السعر وإضافة وهدية، ورمز غلط يتجاهل', () {
+    final p = PrintProduct.fromJson({
+      'name': 'عرض الزفاف',
+      'digital': 'plus_gate',
+      'is_package': true,
+      'addons': [
+        {'id': 'a', 'name': 'دعوة', 'price': 5000, 'per': 'unit', 'digital': 'standard'},
+      ],
+      'offer': {
+        'active': true,
+        'from': 100,
+        'gifts': [
+          {'id': 'g', 'name': 'دعوة', 'count': 7, 'digital': 'plus'},
+        ],
+      },
+    });
+    final row = p.toRow();
+    expect(row['digital'], 'plus_gate');
+    expect((row['addons'] as List).single['per'], 'order');
+    expect((row['offer'] as Map)['gifts'].single['count'], 1);
+    expect(p.priceSummary, 'السعر حسب الطلب · مع إلكترونية · فيه عرض');
+    expect(PrintProduct.fromJson({'digital': 'gold'}).digital, isNull);
+
+    final o = PrintOrder.fromJson({
+      'product_name': 'عرض',
+      'quantity': 1,
+      'unit_label': 'باكج',
+      'digital': 'plus',
+      'gift': {'name': 'دعوة إلكترونية (البسيطة)', 'count': 1, 'digital': 'standard'},
+    });
+    expect(o.digitalPlans, ['plus', 'standard']);
+    expect(o.itemsSummary, 'عرض · 1 باكج + هدية: دعوة إلكترونية (البسيطة)');
+  });
+
   test('الطلب: ملخص ورقم واتساب ومجموع مع التوصيل', () {
     final o = PrintOrder.fromJson({
       'id': 1001,

@@ -136,6 +136,11 @@ main { min-height: 60vh; padding-bottom: 40px; }
 .bar { height: 8px; border-radius: 99px; background: #EFE3C4; margin: 10px 0; overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(270deg, #F2C35B, #C9931F); transition: width .25s ease; }
 
+.digital { margin-top: 14px; padding: 14px; background: var(--tint); border-color: #E3C6D8; }
+.digital b { color: var(--mul-d); }
+.digital p { font-size: 13.5px; color: var(--soft); }
+.digital a:not(.btn) { color: var(--mul); font-weight: 700; font-size: 13.5px; text-decoration: underline; }
+.digital .btn { margin-top: 10px; }
 .sum { padding: 14px; margin-top: 18px; }
 .sum .r { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; }
 .sum .r b { white-space: nowrap; }

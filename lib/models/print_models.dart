@@ -29,6 +29,18 @@ int? parsePrintNumber(String text) {
 String formatPrintNumber(num n) =>
     n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
+/// باقات الدعوة الإلكترونية اللي تنضم لعرض مطبوعات، بنفس أسمائها في عزّامة.
+const Map<String, String> kDigitalPlans = {
+  'standard': 'البسيطة',
+  'standard_gate': 'البسيطة + البوابة',
+  'plus': 'الزفاف',
+  'plus_gate': 'الزفاف + البوابة',
+};
+
+String digitalPlanLabel(String code) => kDigitalPlans[code] ?? code;
+
+String? _plan(Object? v) => v is String && kDigitalPlans.containsKey(v) ? v : null;
+
 /// قسم (دعوات، توزيعات...) أو مناسبة (زفاف، تخرج...).
 class PrintGroup {
   final String? id;
@@ -66,8 +78,15 @@ class PrintAddon {
   final String name;
   final int price;
   final bool perUnit;
-  const PrintAddon({required this.id, required this.name, required this.price, required this.perUnit});
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'price': price, 'per': perUnit ? 'unit' : 'order'};
+  final String? digital; // دعوة إلكترونية بسعر (مرة للطلبية)
+  const PrintAddon({required this.id, required this.name, required this.price, required this.perUnit, this.digital});
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'price': price,
+        'per': perUnit && digital == null ? 'unit' : 'order',
+        if (digital != null) 'digital': digital,
+      };
 }
 
 /// هدية من هدايا العرض المجاني، بعدد ثابت.
@@ -76,8 +95,15 @@ class PrintGift {
   final String name;
   final int count;
   final String? image;
-  const PrintGift({required this.id, required this.name, required this.count, this.image});
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'count': count, if (image != null) 'image': image};
+  final String? digital; // الهدية دعوة إلكترونية
+  const PrintGift({required this.id, required this.name, required this.count, this.image, this.digital});
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'count': digital != null ? 1 : count,
+        if (image != null) 'image': image,
+        if (digital != null) 'digital': digital,
+      };
 }
 
 class PrintOffer {
@@ -95,6 +121,7 @@ class PrintOffer {
                   name: _str(g['name']),
                   count: _int(g['count']) ?? 0,
                   image: g['image'] as String?,
+                  digital: _plan(g['digital']),
                 ))
             .toList(),
       );
@@ -119,6 +146,7 @@ class PrintProduct {
   final String packageContents;
   final bool visible;
   final int sortOrder;
+  final String? digital; // دعوة إلكترونية ضمن السعر
 
   const PrintProduct({
     this.id,
@@ -137,6 +165,7 @@ class PrintProduct {
     this.packageContents = '',
     this.visible = true,
     this.sortOrder = 0,
+    this.digital,
   });
 
   String get unitLabel => isPackage ? 'باكج' : 'حبة';
@@ -159,6 +188,7 @@ class PrintProduct {
                   name: _str(a['name']),
                   price: _int(a['price']) ?? 0,
                   perUnit: a['per'] == 'unit',
+                  digital: _plan(a['digital']),
                 ))
             .toList(),
         offer: PrintOffer.fromJson(j['offer'] is Map ? Map<String, dynamic>.from(j['offer'] as Map) : const {}),
@@ -167,6 +197,7 @@ class PrintProduct {
         packageContents: _str(j['package_contents']),
         visible: j['visible'] != false,
         sortOrder: _int(j['sort_order']) ?? 0,
+        digital: _plan(j['digital']),
       );
 
   Map<String, dynamic> toRow() => {
@@ -185,12 +216,18 @@ class PrintProduct {
         'package_contents': packageContents.trim(),
         'visible': visible,
         'sort_order': sortOrder,
+        'digital': digital,
       };
 
   /// وصف قصير للقائمة.
   String get priceSummary {
     final price = priceYer == null ? 'السعر حسب الطلب' : '${formatPrintNumber(priceYer!)} لل$unitLabel';
-    return [price, if (offer.active) 'فيه عرض', if (!visible) 'مخفي'].join(' · ');
+    return [
+      price,
+      if (digital != null) 'مع إلكترونية',
+      if (offer.active) 'فيه عرض',
+      if (!visible) 'مخفي',
+    ].join(' · ');
   }
 }
 
@@ -219,6 +256,8 @@ class PrintOrder {
   final List<Map<String, dynamic>> addons;
   final String? giftName;
   final int? giftCount;
+  final String? giftDigital;
+  final String? digital;
   final String designChoice;
   final int? totalYer;
   final int? deliveryFeeYer;
@@ -246,6 +285,8 @@ class PrintOrder {
     this.addons = const [],
     this.giftName,
     this.giftCount,
+    this.giftDigital,
+    this.digital,
     this.designChoice = 'same',
     this.totalYer,
     this.deliveryFeeYer,
@@ -276,6 +317,8 @@ class PrintOrder {
       addons: _maps(j['addons']),
       giftName: gift == null ? null : _str(gift['name']),
       giftCount: gift == null ? null : _int(gift['count']),
+      giftDigital: gift == null ? null : _plan(gift['digital']),
+      digital: _plan(j['digital']),
       designChoice: _str(j['design_choice']),
       totalYer: _int(j['total_yer']),
       deliveryFeeYer: _int(j['delivery_fee_yer']),
@@ -305,8 +348,16 @@ class PrintOrder {
   String get itemsSummary => [
         '$productName · ${formatPrintNumber(quantity)} $unitLabel',
         for (final a in addons) '${_str(a['name'])}${a['per'] == 'unit' ? ' × ${_int(a['count']) ?? 0}' : ''}',
-        if (giftName != null) 'هدية: ${giftCount ?? ''} $giftName',
+        if (giftName != null) giftDigital != null ? 'هدية: $giftName' : 'هدية: ${giftCount ?? ''} $giftName',
       ].join(' + ');
+
+  /// باقات الدعوة الإلكترونية اللي لازم تتفعّل مع هذا الطلب.
+  List<String> get digitalPlans => [
+        if (digital != null) digital!,
+        for (final a in addons)
+          if (_plan(a['digital']) != null) _plan(a['digital'])!,
+        if (giftDigital != null) giftDigital!,
+      ];
 
   /// السعر المحسوب مع التوصيل (قبل أي اتفاق).
   int? get quotedTotal => totalYer == null ? null : totalYer! + (deliveryFeeYer ?? 0);

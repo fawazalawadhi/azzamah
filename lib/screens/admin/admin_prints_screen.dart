@@ -142,6 +142,13 @@ class _AdminPrintsScreenState extends State<AdminPrintsScreen> {
                                 : '${formatPrintNumber(_deliveryFee!)} ريال قديم داخل صنعاء',
                         onTap: _editDelivery,
                       ),
+                      const SizedBox(height: 8),
+                      _ShortcutCard(
+                        icon: Icons.auto_awesome_outlined,
+                        title: 'عرض جديد: ورقية + إلكترونية',
+                        subtitle: 'مطبوعات ومعها دعوة إلكترونية بسعر واحد',
+                        onTap: () => _edit(const PrintProduct(isPackage: true, digital: 'plus')),
+                      ),
                       const SizedBox(height: 16),
                       if (_products.isEmpty)
                         const PrintEmpty(

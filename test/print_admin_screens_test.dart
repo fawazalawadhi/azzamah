@@ -92,6 +92,65 @@ void main() {
     expect(row['design_fee_yer'], 2000);
   });
 
+  testWidgets('عرض ورقية + إلكترونية: ينضاف من الاختصار بسعر واحد', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(host(const AdminPrintsScreen()));
+    await settle(tester);
+    await tapText(tester, 'عرض جديد: ورقية + إلكترونية');
+    await tester.enterText(field('اسم المنتج'), 'عرض الزفاف');
+    await tapText(tester, 'الزفاف + البوابة');
+    await tester.enterText(field('سعر الباكج'), '25000');
+    await tapText(tester, 'حفظ المنتج');
+
+    final write = writes.singleWhere((w) => w.table == 'print_products');
+    expect(write.method, 'POST');
+    final row = write.body as Map;
+    expect(row['digital'], 'plus_gate');
+    expect(row['is_package'], true);
+    expect(row['price_yer'], 25000);
+  });
+
+  testWidgets('دعوة إلكترونية كإضافة وكهدية، وتنشال', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(host(const AdminPrintProductScreen()));
+    await settle(tester);
+    await tester.enterText(field('اسم المنتج'), 'دعوة');
+
+    await tapText(tester, 'أضف إضافة');
+    await tester.tap(find.text('لا، شي مطبوع'));
+    await settle(tester);
+    await tester.tap(find.text('باقة الزفاف').last);
+    await settle(tester);
+    await tester.enterText(field('سعرها'), '4000');
+
+    await tapText(tester, 'شغّل العرض');
+    await tester.tap(find.text('لا، شي مطبوع'));
+    await settle(tester);
+    await tester.tap(find.text('باقة البسيطة').last);
+    await settle(tester);
+    expect(field('عددها'), findsNothing);
+    await tapText(tester, 'حفظ المنتج');
+
+    final row = writes.singleWhere((w) => w.table == 'print_products').body as Map;
+    expect((row['addons'] as List).single,
+        containsPair('digital', 'plus'));
+    expect((row['addons'] as List).single['name'], 'دعوة إلكترونية (الزفاف)');
+    expect((row['addons'] as List).single['per'], 'order');
+    expect(((row['offer'] as Map)['gifts'] as List).single, containsPair('digital', 'standard'));
+    expect(row['digital'], isNull);
+  });
+
+  testWidgets('طلب فيه دعوة إلكترونية يبيّنها للأدمن', (tester) async {
+    phone(tester);
+    tables['print_orders']!.first['digital'] = 'plus';
+    await tester.pumpWidget(host(const AdminPrintOrdersScreen()));
+    await settle(tester);
+    await tester.tap(find.text('#1002 · أبو محمد'));
+    await settle(tester);
+    expect(find.text('الطلب فيه دعوة إلكترونية: الزفاف'), findsOneWidget);
+    expect(find.text('افتح «بانتظار الدفع»'), findsOneWidget);
+  });
+
   testWidgets('الأقسام: إضافة قسم', (tester) async {
     phone(tester);
     await tester.pumpWidget(host(const AdminPrintGroupsScreen()));

@@ -73,6 +73,11 @@ create table if not exists public.print_products (
 );
 create index if not exists print_products_category_idx on public.print_products(category_id);
 
+-- عرض ورقية مع إلكترونية: باقة الدعوة الإلكترونية الداخلة في سعر المنتج
+-- (فاضي = بدون). نفس الرموز تنكتب داخل الإضافة أو الهدية في حقل digital.
+alter table public.print_products add column if not exists digital text
+  check (digital in ('standard', 'standard_gate', 'plus', 'plus_gate'));
+
 -- المنتج يطلع للناس؟ (ظاهر، وقسمه مو مخفي)
 create or replace function public.print_product_public(p_visible boolean, p_category uuid)
 returns boolean
@@ -166,6 +171,8 @@ create table if not exists public.print_orders (
 );
 create index if not exists print_orders_status_idx on public.print_orders(status, created_at desc);
 create index if not exists print_orders_phone_idx on public.print_orders(phone, created_at);
+-- الدعوة الإلكترونية الداخلة في سعر المنتج وقت الطلب
+alter table public.print_orders add column if not exists digital text;
 
 -- العميل ما يلمس الجدول مباشرة: كل شي عن طريق الدوال تحت. الأدمن يقرأ ويعدّل.
 alter table public.print_orders enable row level security;
@@ -292,7 +299,8 @@ begin
       continue;
     end if;
     v_price := (v_item ->> 'price')::int;
-    if v_item ->> 'per' = 'unit' then
+    -- الدعوة الإلكترونية مرة وحدة للطلبية، مو لكل حبة
+    if v_item ->> 'per' = 'unit' and coalesce(v_item ->> 'digital', '') = '' then
       v_count := coalesce((v_sel ->> 'count')::int, v_qty);
       if v_count < 1 or v_count > 5000 then
         raise exception 'bad_quantity';
@@ -301,8 +309,10 @@ begin
       v_count := 1;
     end if;
     v_addons := v_addons || jsonb_build_object(
-      'id', v_item ->> 'id', 'name', v_item ->> 'name', 'per', v_item ->> 'per',
-      'count', v_count, 'price', v_price, 'total', v_price::bigint * v_count);
+      'id', v_item ->> 'id', 'name', v_item ->> 'name',
+      'per', case when coalesce(v_item ->> 'digital', '') = '' then v_item ->> 'per' else 'order' end,
+      'count', v_count, 'price', v_price, 'total', v_price::bigint * v_count,
+      'digital', nullif(v_item ->> 'digital', ''));
     v_addons_total := v_addons_total + v_price::bigint * v_count;
   end loop;
 
@@ -316,7 +326,8 @@ begin
     if v_item is null then
       v_item := v_product.offer -> 'gifts' -> 0;
     end if;
-    v_gift := jsonb_build_object('name', v_item ->> 'name', 'count', (v_item ->> 'count')::int);
+    v_gift := jsonb_build_object('name', v_item ->> 'name', 'count', (v_item ->> 'count')::int,
+      'digital', nullif(v_item ->> 'digital', ''));
   end if;
 
   v_fee := case when v_design = 'custom' then v_product.design_fee_yer end;
@@ -331,12 +342,13 @@ begin
   insert into public.print_orders (
     product_id, product_name, product_image, unit_label, quantity, unit_price_yer,
     addons, gift, design_choice, design_fee_yer, total_yer, delivery_fee_yer,
-    customer_name, phone, occasion, needed_on, card_text
+    customer_name, phone, occasion, needed_on, card_text, digital
   ) values (
     v_product.id, v_product.name, v_product.images ->> 0,
     case when v_product.is_package then 'باكج' else 'حبة' end, v_qty, v_unit,
     v_addons, v_gift, v_design, v_fee, v_total::int, v_delivery,
-    v_name, v_phone, btrim(coalesce(p ->> 'occasion', '')), v_needed, btrim(coalesce(p ->> 'card_text', ''))
+    v_name, v_phone, btrim(coalesce(p ->> 'occasion', '')), v_needed, btrim(coalesce(p ->> 'card_text', '')),
+    v_product.digital
   )
   returning print_orders.id, print_orders.token into v_id, v_token;
 
@@ -353,7 +365,7 @@ as $$
   select jsonb_build_object(
     'order_no', o.id, 'status', o.status, 'product_name', o.product_name,
     'product_image', o.product_image, 'unit_label', o.unit_label, 'quantity', o.quantity,
-    'addons', o.addons, 'gift', o.gift, 'design_choice', o.design_choice,
+    'addons', o.addons, 'gift', o.gift, 'digital', o.digital, 'design_choice', o.design_choice,
     'total_yer', coalesce(o.agreed_total_yer, o.total_yer), 'agreed', o.agreed_total_yer is not null,
     'delivery_fee_yer', case when o.agreed_total_yer is null then o.delivery_fee_yer end,
     'deposit_yer', o.deposit_yer, 'needed_on', o.needed_on, 'proof_url', o.proof_url,

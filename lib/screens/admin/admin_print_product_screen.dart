@@ -40,11 +40,13 @@ class _AddonRow {
   final TextEditingController name;
   final TextEditingController price;
   bool perUnit;
+  String? digital;
   _AddonRow([PrintAddon? a])
       : id = a?.id.isNotEmpty == true ? a!.id : _uuid.v4(),
         name = TextEditingController(text: a?.name ?? ''),
         price = TextEditingController(text: a?.price.toString() ?? ''),
-        perUnit = a?.perUnit ?? false;
+        perUnit = a?.perUnit ?? false,
+        digital = a?.digital;
   void dispose() {
     name.dispose();
     price.dispose();
@@ -56,11 +58,13 @@ class _GiftRow {
   final TextEditingController name;
   final TextEditingController count;
   String? image;
+  String? digital;
   _GiftRow([PrintGift? g])
       : id = g?.id.isNotEmpty == true ? g!.id : _uuid.v4(),
         name = TextEditingController(text: g?.name ?? ''),
         count = TextEditingController(text: g?.count.toString() ?? ''),
-        image = g?.image;
+        image = g?.image,
+        digital = g?.digital;
   void dispose() {
     name.dispose();
     count.dispose();
@@ -87,6 +91,7 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
   late bool _isPackage = _initial.isPackage;
   late bool _offerActive = _initial.offer.active;
   late bool _visible = _initial.visible;
+  late String? _digital = _initial.digital;
 
   List<PrintGroup> _groups = [];
   bool _saving = false;
@@ -144,15 +149,25 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
         addons: [
           for (final r in _addons)
             if (r.name.text.trim().isNotEmpty || parsePrintNumber(r.price.text) != null)
-              PrintAddon(id: r.id, name: r.name.text.trim(), price: parsePrintNumber(r.price.text) ?? 0, perUnit: r.perUnit),
+              PrintAddon(
+                  id: r.id,
+                  name: r.name.text.trim(),
+                  price: parsePrintNumber(r.price.text) ?? 0,
+                  perUnit: r.perUnit && r.digital == null,
+                  digital: r.digital),
         ],
         offer: PrintOffer(
           active: _offerActive,
           from: parsePrintNumber(_offerFrom.text) ?? 0,
           gifts: [
             for (final r in _gifts)
-              if (r.name.text.trim().isNotEmpty || parsePrintNumber(r.count.text) != null)
-                PrintGift(id: r.id, name: r.name.text.trim(), count: parsePrintNumber(r.count.text) ?? 0, image: r.image),
+              if (r.name.text.trim().isNotEmpty || parsePrintNumber(r.count.text) != null || r.digital != null)
+                PrintGift(
+                    id: r.id,
+                    name: r.name.text.trim(),
+                    count: r.digital != null ? 1 : parsePrintNumber(r.count.text) ?? 0,
+                    image: r.image,
+                    digital: r.digital),
           ],
         ),
         occasions: _occasions.toList(),
@@ -160,6 +175,7 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
         packageContents: _isPackage ? _contents.text : '',
         visible: _visible,
         sortOrder: _initial.sortOrder,
+        digital: _digital,
       );
 
   String _encode() => jsonEncode(_build().toRow());
@@ -284,6 +300,26 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
         controller: c,
         keyboardType: TextInputType.number,
         decoration: InputDecoration(labelText: label, helperText: helper, helperMaxLines: 3),
+      );
+
+  /// «هل هذا دعوة إلكترونية؟» وأي باقة. لو الاسم فاضي أو اسم دعوة سابق،
+  /// نكتبه لحاله.
+  Widget _digitalPicker(String? value, TextEditingController name, ValueChanged<String?> onChanged) =>
+      DropdownButtonFormField<String>(
+        initialValue: value ?? '',
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'دعوة إلكترونية؟'),
+        items: [
+          const DropdownMenuItem(value: '', child: Text('لا، شي مطبوع')),
+          for (final plan in kDigitalPlans.entries)
+            DropdownMenuItem(value: plan.key, child: Text('باقة ${plan.value}')),
+        ],
+        onChanged: (v) {
+          final plan = v == null || v.isEmpty ? null : v;
+          final auto = name.text.trim().isEmpty || name.text.startsWith('دعوة إلكترونية');
+          if (auto) name.text = plan == null ? '' : 'دعوة إلكترونية (${digitalPlanLabel(plan)})';
+          setState(() => onChanged(plan));
+        },
       );
 
   Widget _remove(VoidCallback onPressed) => IconButton(
@@ -467,6 +503,28 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
               ],
             ),
             PrintFormSection(
+              title: 'دعوة إلكترونية ضمن السعر (عرض ورقية + إلكترونية)',
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final code in <String?>[null, ...kDigitalPlans.keys])
+                      ChoiceChip(
+                        label: Text(code == null ? 'بدون' : digitalPlanLabel(code)),
+                        selected: _digital == code,
+                        onSelected: (_) => setState(() => _digital = code),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'مرة وحدة لكل طلب. تقدر بدالها تحطها إضافة بفلوس أو هدية تحت.',
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+            PrintFormSection(
               title: 'السعر (ريال قديم)',
               children: [
                 _number(_price, 'سعر $unit', helper: 'اختياري. لو تركته فاضي يطلع «السعر حسب الطلب».'),
@@ -511,11 +569,13 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                   ),
                   const SizedBox(height: 10),
                   _number(_addons[i].price, 'سعرها'),
+                  const SizedBox(height: 10),
+                  _digitalPicker(_addons[i].digital, _addons[i].name, (v) => _addons[i].digital = v),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     children: [
-                      for (final perUnit in [false, true])
+                      for (final perUnit in _addons[i].digital == null ? [false, true] : <bool>[])
                         ChoiceChip(
                           label: Text(perUnit ? 'لكل حبة' : 'على الطلبية كلها'),
                           selected: _addons[i].perUnit == perUnit,
@@ -577,7 +637,11 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                                   decoration: const InputDecoration(labelText: 'اسم الهدية', counterText: ''),
                                 ),
                                 const SizedBox(height: 8),
-                                _number(_gifts[i].count, 'عددها'),
+                                _digitalPicker(_gifts[i].digital, _gifts[i].name, (v) => _gifts[i].digital = v),
+                                if (_gifts[i].digital == null) ...[
+                                  const SizedBox(height: 8),
+                                  _number(_gifts[i].count, 'عددها'),
+                                ],
                               ],
                             ),
                           ),
