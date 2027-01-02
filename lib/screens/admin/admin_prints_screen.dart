@@ -237,7 +237,7 @@ class _ProductCard extends StatelessWidget {
               ),
               Tooltip(
                 message: product.visible ? 'ظاهر في الموقع' : 'مخفي',
-                child: Switch(value: product.visible, onChanged: onVisible, activeThumbColor: AppColors.mulberry),
+                child: Switch(value: product.visible, onChanged: onVisible),
               ),
             ],
           ),

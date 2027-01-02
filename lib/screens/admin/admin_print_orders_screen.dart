@@ -89,7 +89,6 @@ class _AdminPrintOrdersScreenState extends State<AdminPrintOrdersScreen> {
                                   label: Text(
                                       s == null ? 'الكل (${_orders.length})' : '${printStatusLabel(s)} (${counts[s] ?? 0})'),
                                   selected: _filter == s,
-                                  selectedColor: AppColors.mulberryTint,
                                   onSelected: (_) => setState(() => _filter = s),
                                 ),
                               ),
@@ -397,7 +396,6 @@ class _OrderScreenState extends State<_OrderScreen> {
                           ChoiceChip(
                             label: Text(s.value),
                             selected: o.status == s.key,
-                            selectedColor: AppColors.mulberryTint,
                             onSelected: _busy ? null : (_) => _setStatus(s.key),
                           ),
                       ],

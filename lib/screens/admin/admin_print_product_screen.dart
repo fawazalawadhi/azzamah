@@ -419,7 +419,6 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                       ChoiceChip(
                         label: Text(g.name),
                         selected: _categoryId == g.id,
-                        selectedColor: AppColors.mulberryTint,
                         onSelected: (v) => setState(() => _categoryId = v ? g.id : null),
                       ),
                     ActionChip(
@@ -441,7 +440,11 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                         FilterChip(
                           label: Text(g.name),
                           selected: _occasions.contains(g.id),
-                          selectedColor: AppColors.mulberryTint,
+                          // الشريحة المختارة خلفيتها توتي، وثيم FilterChip ما يبيّض النص لحاله
+                          labelStyle: TextStyle(
+                              fontFamily: 'Tajawal',
+                              fontWeight: FontWeight.w700,
+                              color: _occasions.contains(g.id) ? Colors.white : AppColors.mulberryDeep),
                           onSelected: (v) => setState(() => v ? _occasions.add(g.id!) : _occasions.remove(g.id)),
                         ),
                     ],
@@ -451,7 +454,6 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('باكج (أكثر من شي بسعر واحد)'),
                   value: _isPackage,
-                  activeThumbColor: AppColors.mulberry,
                   onChanged: (v) => setState(() => _isPackage = v),
                 ),
                 if (_isPackage)
@@ -498,18 +500,17 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                     key: ObjectKey(_addons[i]),
                     children: [
                       Expanded(
-                        flex: 3,
                         child: TextField(
                           controller: _addons[i].name,
                           maxLength: 60,
-                          decoration: const InputDecoration(labelText: 'الإضافة', counterText: ''),
+                          decoration: const InputDecoration(labelText: 'اسم الإضافة', counterText: ''),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(flex: 2, child: _number(_addons[i].price, 'السعر')),
                       _remove(() => setState(() => _addons.removeAt(i).dispose())),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  _number(_addons[i].price, 'سعرها'),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -518,7 +519,6 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                         ChoiceChip(
                           label: Text(perUnit ? 'لكل حبة' : 'على الطلبية كلها'),
                           selected: _addons[i].perUnit == perUnit,
-                          selectedColor: AppColors.mulberryTint,
                           onSelected: (_) => setState(() => _addons[i].perUnit = perUnit),
                         ),
                     ],
@@ -536,7 +536,6 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                   secondary: const Icon(Icons.card_giftcard_rounded, color: AppColors.mulberry),
                   title: const Text('شغّل العرض', style: TextStyle(fontWeight: FontWeight.w800)),
                   value: _offerActive,
-                  activeThumbColor: AppColors.mulberry,
                   onChanged: (v) => setState(() {
                     _offerActive = v;
                     if (v && _gifts.isEmpty) _gifts.add(_GiftRow());
@@ -570,21 +569,24 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            flex: 3,
-                            child: TextField(
-                              controller: _gifts[i].name,
-                              maxLength: 60,
-                              decoration: const InputDecoration(labelText: 'الهدية', counterText: ''),
+                            child: Column(
+                              children: [
+                                TextField(
+                                  controller: _gifts[i].name,
+                                  maxLength: 60,
+                                  decoration: const InputDecoration(labelText: 'اسم الهدية', counterText: ''),
+                                ),
+                                const SizedBox(height: 8),
+                                _number(_gifts[i].count, 'عددها'),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(flex: 2, child: _number(_gifts[i].count, 'عددها')),
                           _remove(() => setState(() => _gifts.removeAt(i).dispose())),
                         ],
                       ),
                     ),
                   _addButton('أضف هدية', () => setState(() => _gifts.add(_GiftRow()))),
-                  const Text('عدد الهدية ثابت، ما يزيد مع الطلب.',
+                  const Text('عدد الهدية ثابت، ما يزيد مع الطلب. اضغط المربع جنبها لو تشتي صورة لها.',
                       style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                 ],
               ],
@@ -596,7 +598,6 @@ class _AdminPrintProductScreenState extends State<AdminPrintProductScreen> {
                 title: const Text('ظاهر في الموقع', style: TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: const Text('طفّيه عشان تخفيه بدون ما تحذفه', style: TextStyle(fontSize: 12)),
                 value: _visible,
-                activeThumbColor: AppColors.mulberry,
                 onChanged: (v) => setState(() => _visible = v),
               ),
             ),

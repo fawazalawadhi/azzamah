@@ -209,7 +209,6 @@ class _GroupListState extends State<_GroupList> with AutomaticKeepAliveClientMix
                           children: [
                             Switch(
                               value: g.visible,
-                              activeThumbColor: AppColors.mulberry,
                               onChanged: _busy
                                   ? null
                                   : (v) => _run(() async {
