@@ -1761,7 +1761,7 @@ String _sectionCInner(InvitationDraft draft, _Sty st) {
 
   if (hasVenue) {
     blocks.add(_buildEventInfoCard(icon: _ico(st, _iconLocation, '📍'), label: 'القاعة', value: draft.locationText!));
-    final mapUrl = (draft.locationMapUrl ?? '').trim();
+    final mapUrl = _mapLink(draft.locationMapUrl);
     if (mapUrl.isNotEmpty) {
       blocks.add('<a class="map-button" href="${_esc(mapUrl)}" target="_blank" rel="noopener">'
           '${_ico(st, _iconMap, '🗺️')} فتح الموقع على الخريطة</a>');
@@ -1808,7 +1808,7 @@ String _addToCalendarButton(InvitationDraft draft, {String label = 'أضف لل�
   String stamp(DateTime d) => '${d.year.toString().padLeft(4, '0')}${two(d.month)}${two(d.day)}T${two(d.hour)}${two(d.minute)}${two(d.second)}';
   final title = draft.titleText.trim().isEmpty ? 'دعوة' : draft.titleText.trim();
   final location = (draft.locationText ?? '').trim();
-  final mapUrl = (draft.locationMapUrl ?? '').trim();
+  final mapUrl = _mapLink(draft.locationMapUrl);
   final slug = (draft.slug ?? '').trim();
   final pageUrl = slug.isEmpty ? '' : PublicEndpoints.guestUrlForSlug(slug);
   final details = [if (pageUrl.isNotEmpty) pageUrl, if (mapUrl.isNotEmpty) mapUrl].join('\n');
@@ -2142,7 +2142,7 @@ String _rsvpInner(InvitationDraft draft, _Sty st) {
   </form>
   <div class="rsvp-success" id="rsvp-success">
     $_iconCheckCircle
-    <div>تم تأكيد حضوركم، شكراً لكم</div>
+    <div id="rsvp-success-text">تم تأكيد حضوركم، شكراً لكم</div>
     <div class="rsvp-confetti" id="rsvp-confetti"></div>
   </div>
   <div class="rsvp-saved" id="rsvp-saved">
@@ -2174,7 +2174,7 @@ String _rsvpInner(InvitationDraft draft, _Sty st) {
 /// (فواصل صفحات، دقة الصور) يعتمد على إعدادات طباعة كل متصفح، مو نسخة
 /// بكسل-طبق-الأصل من التصميم زي ملف فلاتر. --------
 String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits, _Sty st) {
-  final hasWhatsapp = (draft.whatsappNumber ?? '').trim().isNotEmpty;
+  final hasWhatsapp = _whatsappDigits(draft.whatsappNumber).isNotEmpty;
   // allowGifts هنا لنفس سبب allowParticles/allowMusic أعلاه: نص حسابات
   // هدايا محفوظ فوق حد الباقة الحالية ما لازم يظهر للضيف (بند 9).
   final hasGifts = (draft.giftAccountsText ?? '').trim().isNotEmpty && limits.allowGifts;
@@ -2192,7 +2192,7 @@ String _buildFloatingButtons(InvitationDraft draft, PlanLimits limits, _Sty st) 
 
   final buttons = <String>[];
   if (hasWhatsapp) {
-    final digits = draft.whatsappNumber!.replaceAll(RegExp(r'[^0-9]'), '');
+    final digits = _whatsappDigits(draft.whatsappNumber);
     buttons.add('<a class="fab fab-whatsapp" href="https://wa.me/$digits" target="_blank" '
         'rel="noopener" title="تواصل عبر واتساب" aria-label="تواصل عبر واتساب">$_iconWhatsappLine</a>');
   }
@@ -2859,6 +2859,7 @@ String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool pr
           b.classList.toggle('active', (b.dataset.value === 'yes') === val);
         });
         document.getElementById('rsvp-form').style.display = 'flex';
+        document.getElementById('rsvp-submit-btn').textContent = val ? 'تأكيد الحضور' : 'إرسال الاعتذار';
         __rsvpRevealSequence();
       };
 
@@ -2933,7 +2934,10 @@ String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool pr
         var errBox = document.getElementById('rsvp-error');
         errBox.style.display = 'none';
         var name = document.getElementById('rsvp-name').value.trim();
-        var phone = document.getElementById('rsvp-phone').value.trim();
+        // لوحة المفاتيح العربية تكتب ٧٧٧… وهي أرقام صحيحة.
+        var phone = document.getElementById('rsvp-phone').value.trim()
+          .replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+          .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); });
         if (name.length < 2) {
           errBox.textContent = 'اكتب اسمك كامل';
           errBox.style.display = 'block';
@@ -3004,9 +3008,11 @@ String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool pr
           document.getElementById('rsvp-form').style.display = 'none';
           document.getElementById('rsvp-choices').style.display = 'none';
           var successBox = document.getElementById('rsvp-success');
+          document.getElementById('rsvp-success-text').textContent =
+            attending ? 'تم تأكيد حضوركم، شكراً لكم' : 'وصلنا اعتذاركم، شكراً لكم';
           successBox.style.display = 'flex';
           successBox.classList.add('play');
-          __rsvpConfetti();
+          if (attending) __rsvpConfetti();
           setTimeout(function () { __rsvpShowSaved(name, phone, attending, payload.guest_count); }, 2000);
         } catch (err) {
           // رسالة عربية بسيطة للزائر + تفاصيل تقنية بالـ Console فقط
@@ -3017,7 +3023,7 @@ String _buildRsvpAndFabScript(InvitationDraft draft, PlanLimits limits, {bool pr
           errBox.style.display = 'block';
         } finally {
           btn.disabled = false;
-          btn.textContent = 'تأكيد الحضور';
+          btn.textContent = attending === false ? 'إرسال الاعتذار' : 'تأكيد الحضور';
         }
         return false;
       };
@@ -3488,6 +3494,35 @@ String _accentRgba(int colorValue, double opacity) {
 
 String _jsEsc(String input) {
   return input.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n').replaceAll('"', '\\"');
+}
+
+/// رقم واتساب صاحب الدعوة بصيغة wa.me: يقبل الأرقام العربية، ويضيف مفتاح
+/// الدولة للرقم المحلي (اليمني 7xxxxxxxx، والسعودي 05xxxxxxxx أو 5xxxxxxxx).
+String _whatsappDigits(String? raw) {
+  var d = (raw ?? '')
+      .replaceAllMapped(RegExp('[٠-٩۰-۹]'), (m) {
+        final c = m[0]!.codeUnitAt(0);
+        return '${c >= 0x06F0 ? c - 0x06F0 : c - 0x0660}';
+      })
+      .replaceAll(RegExp(r'[^0-9]'), '');
+  if (d.startsWith('00')) d = d.substring(2);
+  if (d.length == 10 && d.startsWith('05')) return '966${d.substring(1)}';
+  if (d.length == 9 && d.startsWith('5')) return '966$d';
+  if (d.length == 9 && d.startsWith('7')) return '967$d';
+  return d;
+}
+
+/// رابط الخريطة كما يفتحه المتصفح. الملصوق من «مشاركة» ممكن يكون معه اسم
+/// المكان، والمكتوب بدون https:// كان يفتح صفحة غير موجودة على نطاق الدعوة.
+/// '' = ما فيه رابط صالح (الزر ما يظهر).
+String _mapLink(String? raw) {
+  final t = (raw ?? '').trim();
+  if (t.isEmpty) return '';
+  final full = RegExp(r'https?://\S+', caseSensitive: false).firstMatch(t);
+  if (full != null) return full[0]!;
+  if (t.startsWith('geo:')) return t;
+  if (RegExp(r'^[A-Za-z0-9.-]+\.[A-Za-z]{2,}(/\S*)?$').hasMatch(t)) return 'https://$t';
+  return '';
 }
 
 String _esc(String input) {

@@ -98,14 +98,19 @@ class _AccountSidebarState extends State<AccountSidebar> {
       // كل دعوات المستخدم مع باقة كل وحدة (باقة الحساب القديمة ما عاد
       // لها أي أثر).
       // rejected_at من phase32: لو الملف ما انشغّل نقرأ بدونه.
-      const columns = 'id, plan_tier, payment_status, requested_plan_tier, reference_code, issued_by_partner, names:draft_json->>closingNamesText, published:draft_json->>isPublished';
+      const columns = 'id, plan_tier, payment_status, requested_plan_tier, reference_code, issued_by_partner, names:draft_json->>closingNamesText, title:draft_json->>titleText, published:draft_json->>isPublished';
       Future<List<dynamic>> readInvitations(String select) =>
           supabase.from('invitations').select(select).eq('owner_user_id', user.id);
       List<dynamic> invitationRows;
       try {
-        invitationRows = await readInvitations('$columns, rejected_at');
+        // requested_gate من phase25: لو مو موجود نقرأ بدونه.
+        invitationRows = await readInvitations('$columns, rejected_at, requested_gate');
       } catch (_) {
-        invitationRows = await readInvitations(columns);
+        try {
+          invitationRows = await readInvitations('$columns, rejected_at');
+        } catch (_) {
+          invitationRows = await readInvitations(columns);
+        }
       }
 
       final rowsList = invitationRows.cast<Map<String, dynamic>>();
@@ -116,9 +121,12 @@ class _AccountSidebarState extends State<AccountSidebar> {
             id: rowsList[i]['id'] as String,
             name: ((rowsList[i]['names'] as String?)?.trim().isNotEmpty ?? false)
                 ? (rowsList[i]['names'] as String).trim()
-                : 'دعوة رقم ${i + 1}',
+                : ((rowsList[i]['title'] as String?)?.trim().isNotEmpty ?? false)
+                    ? (rowsList[i]['title'] as String).trim()
+                    : 'دعوة رقم ${i + 1}',
             tier: invitationShownTier(rowsList[i]),
             requestedTier: rowsList[i]['requested_plan_tier'] as String?,
+            requestedGate: rowsList[i]['requested_gate'] == true,
             referenceCode: rowsList[i]['reference_code'] as String?,
             status: _statusOf(rowsList[i]),
             rejectedDeleteAt: rejectedDeletionTime(rowsList[i]),
@@ -210,7 +218,12 @@ class _AccountSidebarState extends State<AccountSidebar> {
     navigator.pop();
     navigator.push(
       MaterialPageRoute(
-        builder: (_) => ManualPaymentScreen(referenceCode: p.referenceCode, initialTier: p.requestedTier),
+        builder: (_) => ManualPaymentScreen(
+          referenceCode: p.referenceCode,
+          initialTier: p.requestedTier,
+          initialGate: p.requestedGate,
+          invitationId: p.id,
+        ),
       ),
     );
   }
@@ -610,6 +623,7 @@ class _InvitationPlan {
   final String name;
   final String tier;
   final String? requestedTier;
+  final bool requestedGate;
   final String? referenceCode;
   final _InvitationStatus status;
   final DateTime? rejectedDeleteAt;
@@ -618,6 +632,7 @@ class _InvitationPlan {
     required this.name,
     required this.tier,
     required this.requestedTier,
+    this.requestedGate = false,
     required this.referenceCode,
     required this.status,
     this.rejectedDeleteAt,

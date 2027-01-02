@@ -113,7 +113,11 @@ class AuthProvider extends ChangeNotifier {
     return _run(() async {
       // رابط التفعيل يرجع للتطبيق نفسه (ويب: /app/، أندرويد: الرابط العميق)
       // بدل Site URL، فيدخل العميل مباشرة بعد ما يضغطه.
-      await supabase.auth.signUp(email: email, password: password, emailRedirectTo: _oauthRedirect);
+      final res = await supabase.auth.signUp(email: email, password: password, emailRedirectTo: _oauthRedirect);
+      // البريد المسجّل من قبل يرجّع نجاح بدون هويات وما توصله أي رسالة.
+      if (res.session == null && (res.user?.identities?.isEmpty ?? false)) {
+        throw const AuthException('User already registered', code: 'user_already_exists');
+      }
     });
   }
 

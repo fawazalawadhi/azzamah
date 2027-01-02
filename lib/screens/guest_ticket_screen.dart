@@ -68,6 +68,21 @@ class _GuestTicketScreenState extends State<GuestTicketScreen> {
   }
 
   Future<void> _confirmReduce() async {
+    // صفر = اعتذار، والتذكرة ما ترجع بعده: نتأكد أول (نفس صفحة /g).
+    if (_selectedCount == 0) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('ما راح تحضرون؟'),
+          content: const Text('التذكرة بتوقف وما ترجع.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد')),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+    }
     setState(() => _saving = true);
 
     try {

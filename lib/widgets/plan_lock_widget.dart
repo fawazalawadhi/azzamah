@@ -157,6 +157,7 @@ class PlanLockedAction {
   /// تغيير بالمحتوى، فقط توحيد الشكل).
   /// [referenceCode]: رقم الدعوة المرجعي إن كان معروفاً بسياق الشاشة
   /// (يفتح شاشة الدفع معبّأة به مباشرة)، أو `null` لمسار عام.
+  /// [onUpgrade]: بديل عن فتح شاشة الدفع العامة (ترقية دعوة بعينها).
   /// [showUpgradeButton] = false لو الباقة الحالية أعلى باقة أصلاً (وصلت
   /// لحد الباقة الاحترافية) - عندها ما فيه ترقية تالية تُعرض، فقط "حسناً".
   static Future<void> show(
@@ -164,6 +165,7 @@ class PlanLockedAction {
     required String title,
     required String body,
     String? referenceCode,
+    VoidCallback? onUpgrade,
     bool showUpgradeButton = true,
   }) {
     if (isPartnerAccount(context)) {
@@ -186,7 +188,11 @@ class PlanLockedAction {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                _openUpgradeScreen(context, referenceCode);
+                if (onUpgrade != null) {
+                  onUpgrade();
+                } else {
+                  _openUpgradeScreen(context, referenceCode);
+                }
               },
               child: const Text('ترقية الآن'),
             ),

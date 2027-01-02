@@ -1093,6 +1093,11 @@ class _ReferenceCodeBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final design = context.watch<DesignProvider>();
+    final isAdmin = context.watch<AuthProvider>().isAdmin;
+    // قبل الدفع: ندفع قيمة الباقة المطلوبة. بعده: ترقية بالفرق بس (مو السعر كامل).
+    final unpaid = design.canChangeOrderFreely;
+    final canUpgrade = !unpaid && design.order.rank < const OrderChoice('plus', gate: true).rank;
     return Material(
       color: Colors.white.withOpacity(0.92),
       borderRadius: BorderRadius.circular(24),
@@ -1120,17 +1125,30 @@ class _ReferenceCodeBanner extends StatelessWidget {
                 child: Icon(Icons.copy, size: 16, color: AppColors.blueDeep),
               ),
             ),
-            InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => ManualPaymentScreen(referenceCode: referenceCode)),
+            if (!isAdmin && (unpaid || canUpgrade))
+              Tooltip(
+                message: unpaid ? 'طريقة الدفع' : 'ترقية الباقة',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => unpaid
+                      ? Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ManualPaymentScreen(
+                              referenceCode: referenceCode,
+                              initialTier: design.order.tier,
+                              initialGate: design.order.gate,
+                              invitationId: design.editingInvitationId,
+                            ),
+                          ),
+                        )
+                      : changeOrderFromEditor(context),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(unpaid ? Icons.payments_outlined : Icons.workspace_premium_outlined, size: 16, color: AppColors.blueDeep),
+                  ),
+                ),
               ),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.workspace_premium_outlined, size: 16, color: AppColors.blueDeep),
-              ),
-            ),
           ],
         ),
       ),
@@ -1617,7 +1635,7 @@ class _ControlsPanel extends StatelessWidget {
           if (!design.planLimits.allowParticles) ...[
             PlanLockNotice(
               compact: true,
-              referenceCode: design.referenceCode,
+              onUpgrade: () => _showPlanLockDialog(context, design, body: 'التأثير المتساقط لباقة الزفاف'),
               message: 'التأثير المتساقط لباقة الزفاف',
             ),
             const SizedBox(height: 8),
@@ -1785,7 +1803,7 @@ class _ControlsPanel extends StatelessWidget {
           if (!design.planLimits.allowMusic) ...[
             PlanLockNotice(
               compact: true,
-              referenceCode: design.referenceCode,
+              onUpgrade: () => _showPlanLockDialog(context, design, body: 'الموسيقى الخلفية غير متاحة بباقتك الحالية'),
               message: 'الموسيقى الخلفية غير متاحة بباقتك الحالية',
             ),
             const SizedBox(height: 8),
@@ -1874,7 +1892,7 @@ class _ControlsPanel extends StatelessWidget {
           if (!design.planLimits.allowGifts) ...[
             PlanLockNotice(
               compact: true,
-              referenceCode: design.referenceCode,
+              onUpgrade: () => _showPlanLockDialog(context, design, body: 'حسابات الهدايا غير متاحة بباقتك الحالية'),
               message: 'حسابات الهدايا غير متاحة بباقتك الحالية',
             ),
             const SizedBox(height: 16),
@@ -2094,7 +2112,7 @@ class SectionStylesCard extends StatelessWidget {
         if (!allow) ...[
           PlanLockNotice(
             compact: true,
-            referenceCode: design.referenceCode,
+            onUpgrade: () => _showPlanLockDialog(context, design, body: 'اختيار شكل الأقسام متاح بباقة الزفاف والبوابة'),
             message: 'اختيار شكل الأقسام متاح بباقة الزفاف والبوابة',
           ),
           const SizedBox(height: 12),
@@ -2344,7 +2362,7 @@ class _RulesEditorState extends State<_RulesEditor> {
         if (atCap) ...[
           PlanLockNotice(
             compact: true,
-            referenceCode: widget.design.referenceCode,
+            onUpgrade: () => _showPlanLockDialog(context, widget.design, body: 'وصلت لحد قواعد الحفل ($max) بباقتك الحالية'),
             message: 'وصلت لحد قواعد الحفل ($max) بباقتك الحالية',
           ),
           const SizedBox(height: 10),
@@ -2555,7 +2573,7 @@ class _ProgramTimelineEditorState extends State<_ProgramTimelineEditor> {
         if (atCap) ...[
           PlanLockNotice(
             compact: true,
-            referenceCode: widget.design.referenceCode,
+            onUpgrade: () => _showPlanLockDialog(context, widget.design, body: 'وصلت لحد برنامج الحفل ($max) بباقتك الحالية'),
             message: 'وصلت لحد برنامج الحفل ($max) بباقتك الحالية',
           ),
           const SizedBox(height: 10),
@@ -2919,7 +2937,7 @@ class _SlideshowEditor extends StatelessWidget {
         Text('صور مستقلة عن معرض الصور، تتقلب تلقائياً بالدعوة (حتى $kMaxSlideshowImages صور)', style: TextStyle(fontSize: 12, color: AppColors.textSoft)),
         const SizedBox(height: 10),
         if (locked) ...[
-          PlanLockNotice(compact: true, referenceCode: design.referenceCode, message: lockMessage),
+          PlanLockNotice(compact: true, onUpgrade: () => _showPlanLockDialog(context, design, body: lockMessage), message: lockMessage),
           const SizedBox(height: 10),
         ],
         TextField(
@@ -3047,7 +3065,7 @@ class _GalleryEditor extends StatelessWidget {
           const SizedBox(height: 10),
           PlanLockNotice(
             compact: true,
-            referenceCode: design.referenceCode,
+            onUpgrade: () => _showPlanLockDialog(context, design, body: 'معرض الصور غير متاح بباقتك الحالية'),
             message: 'معرض الصور غير متاح بباقتك الحالية',
           ),
         ] else if (atCap) ...[

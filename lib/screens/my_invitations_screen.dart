@@ -29,6 +29,7 @@ class MyInvitationsScreen extends StatefulWidget {
 class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
   bool loading = true;
   bool _notLoggedIn = false;
+  bool _loadFailed = false;
   List invitations = [];
 
   // نظام الباقات (باقة لكل دعوة) - بند 3 بالمرحلة 3 بخطة التنفيذ: كل
@@ -80,6 +81,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       if (!mounted) return;
       setState(() {
         _notLoggedIn = false;
+        _loadFailed = false;
         invitations = rows;
         loading = false;
       });
@@ -87,8 +89,13 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
       debugPrint(e.toString());
 
       if (!mounted) return;
+      // لو القائمة ظاهرة (سحب للتحديث) نخليها ونكتفي برسالة.
+      if (invitations.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر تحديث الدعوات')));
+      }
       setState(() {
         loading = false;
+        _loadFailed = invitations.isEmpty;
       });
     }
   }
@@ -531,6 +538,8 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
     if (draftJson is Map) {
       final names = (draftJson['closingNamesText'] as String?)?.trim();
       if (names != null && names.isNotEmpty) return names;
+      final title = (draftJson['titleText'] as String?)?.trim();
+      if (title != null && title.isNotEmpty) return title;
     }
     return "دعوة رقم ${index + 1}";
   }
@@ -646,18 +655,44 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
         ),
       );
     }
+    if (_loadFailed) {
+      // خطأ الاتصال مو معناه إن ما عندك دعوات.
+      return _CenteredMessage(
+        icon: Icons.wifi_off_rounded,
+        title: "تعذّر تحميل دعواتك، تأكد من الاتصال",
+        action: FilledButton(
+          onPressed: () {
+            setState(() {
+              loading = true;
+              _loadFailed = false;
+            });
+            loadInvitations();
+          },
+          child: const Text('إعادة المحاولة'),
+        ),
+      );
+    }
     if (invitations.isEmpty) {
-      return const _CenteredMessage(
+      return _CenteredMessage(
         icon: Icons.mail_outline_rounded,
-        title: "ليس لديك أي دعوات منشورة",
+        title: "ما عندك دعوات للحين",
+        action: Navigator.canPop(context)
+            ? FilledButton(onPressed: () => Navigator.maybePop(context), child: const Text('اختر قالب وصمّم دعوتك'))
+            : null,
       );
     }
 
     final awaitingCount = invitations.where((e) => invitationAwaitingPayment(e as Map)).length;
     final pendingCount = awaitingCount - invitations.where((e) => invitationRejected(e as Map)).length;
-    final publishedCount = invitations.length - awaitingCount;
+    final publishedCount = invitations.where((e) {
+      final m = e as Map;
+      return !invitationAwaitingPayment(m) && !invitationReadyToPublish(m, published: _draftOf(m)?['isPublished'] == true);
+    }).length;
 
-    return ListView.separated(
+    return RefreshIndicator(
+      onRefresh: loadInvitations,
+      child: ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       itemCount: invitations.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 14),
@@ -677,6 +712,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
         final invitation = invitations[index];
         return _buildInvitationCard(invitation, index);
       },
+    ),
     );
   }
 
@@ -722,7 +758,7 @@ class _MyInvitationsScreenState extends State<MyInvitationsScreen> {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          _StatusChip(pending: isPending, rejected: isRejected),
+                          _StatusChip(pending: isPending, rejected: isRejected, ready: readyToPublish),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -929,7 +965,8 @@ class _InvitationThumb extends StatelessWidget {
 class _StatusChip extends StatelessWidget {
   final bool pending;
   final bool rejected;
-  const _StatusChip({required this.pending, this.rejected = false});
+  final bool ready;
+  const _StatusChip({required this.pending, this.rejected = false, this.ready = false});
 
   @override
   Widget build(BuildContext context) {
@@ -948,7 +985,9 @@ class _StatusChip extends StatelessWidget {
             ? 'مرفوضة'
             : pending
                 ? 'بانتظار الدفع'
-                : 'منشورة',
+                : ready
+                    ? 'جاهزة للنشر'
+                    : 'منشورة',
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,

@@ -6,6 +6,7 @@ import '../services/invitation_overrides.dart';
 import '../services/csv_export.dart';
 import '../services/supabase_config.dart';
 import '../theme/app_theme.dart';
+import '../widgets/customer_plan_bar.dart';
 import '../widgets/plan_lock_widget.dart';
 
 /// شاشة "قائمة الضيوف" - يديرها صاحب الدعوة من "دعواتي". يضيف كل ضيف
@@ -173,7 +174,13 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
       ),
     );
 
-    if (result != true || nameController.text.trim().isEmpty) return;
+    if (result != true) return;
+    if (nameController.text.trim().isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب اسم الضيف عشان ينضاف')));
+      }
+      return;
+    }
 
     try {
       await supabase.from('invitation_guests').insert({
@@ -233,6 +240,11 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
       title: title,
       body: body,
       referenceCode: _referenceCode,
+      // ترقية هذي الدعوة بالذات: المدفوعة تدفع الفرق مو السعر كامل.
+      onUpgrade: () async {
+        await openPayOrUpgrade(context, widget.invitationId);
+        if (mounted) _load();
+      },
       showUpgradeButton: showUpgradeButton,
     );
   }
@@ -244,7 +256,25 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
 
   bool get _anyTickets => _guests.any(_ticketActive);
 
-  Future<void> _deleteGuest(String guestId) async {
+  Future<void> _deleteGuest(Map<String, dynamic> guest) async {
+    final name = (guest['guest_name'] as String?)?.trim() ?? '';
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الضيف؟'),
+        content: Text('${name.isEmpty ? 'هذا الضيف' : name} ينحذف من القائمة${_ticketActive(guest) ? '، وتذكرته توقف عند البوابة' : ''}.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    final guestId = guest['id'] as String;
     try {
       await supabase.from('invitation_guests').delete().eq('id', guestId);
       _load();
@@ -300,7 +330,16 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
-                ? Center(child: Text(_error!))
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_error!),
+                        const SizedBox(height: 12),
+                        OutlinedButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+                      ],
+                    ),
+                  )
                 : _withClient
                 ? _ClientGuestCounts(summary: _summary!)
                 : Column(
@@ -323,7 +362,7 @@ class _GuestListManagerScreenState extends State<GuestListManagerScreen> {
                             itemBuilder: (_, i) => _GuestTile(
                               guest: _guests[i],
                               withTicket: _ticketActive(_guests[i]),
-                              onDelete: () => _deleteGuest(_guests[i]['id']),
+                              onDelete: () => _deleteGuest(_guests[i]),
                             ),
                           ),
                         ),

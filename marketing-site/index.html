@@ -1670,7 +1670,7 @@
       if (present.length) {
         const url = new URL(a.getAttribute('href'), window.location.origin);
         present.forEach(k => url.searchParams.set(k, params.get(k)));
-        a.setAttribute('href', url.pathname + url.search);
+        a.setAttribute('href', url.pathname + url.search + url.hash);
       }
 
       a.addEventListener('click', function () {

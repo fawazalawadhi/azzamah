@@ -33,4 +33,29 @@ void main() {
     expect(StorageService.guestUrlForSlug('a'), PublicEndpoints.guestUrlForSlug('a'));
     expect(StorageService.publicFileUrl('b', 'c.png'), PublicEndpoints.publicFileUrl('b', 'c.png'));
   });
+
+  test('map button: keeps the link, fixes a bare address, and is dropped when there is no link', () async {
+    Future<String> page(String map) => generateInvitationHtml(draft()..locationMapUrl = map, limits: PlanLimits.free());
+    const button = 'class="map-button" href="';
+    expect(await page('https://maps.app.goo.gl/abc'), contains('${button}https://maps.app.goo.gl/abc"'));
+    expect(await page('القاعة هنا https://maps.app.goo.gl/abc'), contains('${button}https://maps.app.goo.gl/abc"'));
+    expect(await page('maps.app.goo.gl/abc'), contains('${button}https://maps.app.goo.gl/abc"'));
+    expect(await page('خلف المسجد الكبير'), isNot(contains(button)));
+  });
+
+  test('WhatsApp number typed in a local or Arabic form opens the international number', () async {
+    Future<String> page(String number) => generateInvitationHtml(draft()..whatsappNumber = number, limits: PlanLimits.free());
+    expect(await page('0551234567'), contains('wa.me/966551234567'));
+    expect(await page('٠٥٥١٢٣٤٥٦٧'), contains('wa.me/966551234567'));
+    expect(await page('00967771234567'), contains('wa.me/967771234567'));
+    expect(await page('771234567'), contains('wa.me/967771234567'));
+    expect(await page('+966 55 123 4567'), contains('wa.me/966551234567'));
+  });
+
+  test('declining the invitation is not answered as if attending', () async {
+    final html = await generateInvitationHtml(draft(), limits: PlanLimits.free());
+    expect(html, contains('وصلنا اعتذاركم'));
+    expect(html, contains('إرسال الاعتذار'));
+  });
+
 }
