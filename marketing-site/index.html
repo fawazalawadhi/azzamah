@@ -900,6 +900,19 @@
     .sc-inv{ position:relative; transition:none; transform:none !important; }
     .sc-chip, .sc-cta .btn{ animation:none; transition:none; }
   }
+  /* ---------- مدخل مطبوعات المناسبات ---------- */
+  .pt{ background:var(--maroon-deep); color:#fff; text-align:center; padding:44px 0; }
+  .pt[hidden]{ display:none; }
+  .pt-in{ max-width:620px; margin:0 auto; padding:0 16px; }
+  .pt-new{ display:inline-block; background:var(--accent-gold); color:#2E0B22; font-weight:700; font-size:12.5px; padding:3px 14px; border-radius:999px; }
+  .pt h2{ color:var(--accent-gold-soft); font-size:clamp(28px,4vw,40px); margin-top:8px; }
+  .pt p{ color:rgba(255,255,255,.86); margin-top:4px; }
+  .pt-tiles{ display:flex; justify-content:center; gap:10px; margin-top:18px; }
+  .pt-tiles a{ flex:1 1 0; max-width:180px; min-width:0; font-weight:700; font-size:14px; }
+  .pt-tiles img{ width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:14px; background:rgba(255,255,255,.08); margin-bottom:6px; }
+  .pt .pt-btn{ background:var(--accent-gold); color:#2E0B22; margin-top:18px; width:100%; max-width:340px; }
+  .pt small{ display:block; margin-top:10px; color:rgba(255,255,255,.7); font-size:12.5px; }
+
 </style>
 <!-- خط أسماء عرض الدعوة الحي: Amiri بالحروف المستخدمة بس -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -921,6 +934,7 @@
       <li><a href="#how">كيف تعمل</a></li>
       <li><a href="#guard">بوابة الحارس</a></li>
       <li><a href="#pricing">الأسعار</a></li>
+      <li id="nav-prints" hidden><a href="/prints/">المطبوعات</a></li>
       <li><a href="/download/" class="nav-app">حمّل التطبيق</a></li>
     </ul>
     <div class="nav-cta">
@@ -959,6 +973,19 @@
     <div class="hero-visual">
       <img src="assets/images/azzamah-hero-woman.png" alt="عزّامة — امرأة يمنية تحمل مبخرة بالزي التراثي" class="hero-woman-img">
     </div>
+  </div>
+</section>
+
+<!-- ======================= مطبوعات المناسبات ======================= -->
+<!-- يطلع بس لما يكون فيه منتجات بصور (الأدمن يضيفها من التطبيق) -->
+<section class="pt" id="prints-teaser" aria-labelledby="pt-title" hidden>
+  <div class="pt-in">
+    <span class="pt-new">جديد</span>
+    <h2 id="pt-title">مطبوعات المناسبات</h2>
+    <p>وتشتيها ورق في اليد؟ دعوات مطبوعة وتوزيعات وزينة باسم مناسبتكم.</p>
+    <div class="pt-tiles" id="pt-tiles"></div>
+    <a class="btn pt-btn" href="/prints/">تصفّح المطبوعات</a>
+    <small>التوصيل في صنعاء حالياً</small>
   </div>
 </section>
 
@@ -1814,5 +1841,49 @@
 })();
 </script>
 
+<script>
+  // ---- مدخل المطبوعات: يظهر لو الأدمن أضاف منتجات بصور ----
+  (function () {
+    const box = document.getElementById('prints-teaser');
+    if (!box) return;
+    const URL_ = 'https://sayhaiiirpecqioxhcke.supabase.co/rest/v1/';
+    const KEY = 'sb_publishable_buDG7DFhKGuB6n7qGyrn4A_JJO2kLTq';
+    const get = (path) => fetch(URL_ + path, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } })
+      .then((r) => (r.ok ? r.json() : []));
+    Promise.all([
+      get('print_products?select=name,images,category_id&visible=is.true&order=sort_order,created_at.desc&limit=40'),
+      get('print_categories?select=id,name&kind=eq.section&visible=is.true&order=sort_order,created_at')
+    ]).then(([products, sections]) => {
+      const pic = (p) => p && Array.isArray(p.images) && /^https:\/\//i.test(p.images[0] || '') ? p.images[0] : null;
+      const withPic = (products || []).filter(pic);
+      if (!withPic.length) return;
+      // صورة من كل قسم، وبعدها نكمّل من أحدث المنتجات
+      const picks = [];
+      (sections || []).forEach((s) => {
+        const p = withPic.find((x) => x.category_id === s.id);
+        if (p && picks.length < 3) picks.push({ label: s.name, src: pic(p) });
+      });
+      withPic.forEach((p) => {
+        if (picks.length < 3 && !picks.some((k) => k.src === pic(p))) picks.push({ label: p.name, src: pic(p) });
+      });
+      const tiles = document.getElementById('pt-tiles');
+      picks.forEach((k) => {
+        const a = document.createElement('a');
+        a.href = '/prints/';
+        const img = document.createElement('img');
+        img.src = k.src;
+        img.alt = '';
+        img.loading = 'lazy';
+        const t = document.createElement('span');
+        t.textContent = k.label;
+        a.append(img, t);
+        tiles.append(a);
+      });
+      box.hidden = false;
+      const nav = document.getElementById('nav-prints');
+      if (nav) nav.hidden = false;
+    }).catch(() => {});
+  })();
+</script>
 </body>
 </html>

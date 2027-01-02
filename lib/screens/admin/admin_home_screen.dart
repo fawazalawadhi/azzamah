@@ -8,7 +8,9 @@ import 'admin_awaiting_payment_screen.dart';
 import 'admin_discount_codes_screen.dart';
 import 'admin_partners_screen.dart';
 import 'admin_plans_screen.dart';
+import 'admin_print_orders_screen.dart';
 import 'admin_prices_screen.dart';
+import 'admin_prints_screen.dart';
 import 'admin_social_links_screen.dart';
 import 'admin_templates_screen.dart';
 
@@ -66,6 +68,18 @@ class AdminHomeScreen extends StatelessWidget {
                 context.read<TemplateProvider>().loadTemplates();
                 _go(context, const AdminTemplatesScreen());
               },
+            ),
+            _AdminCard(
+              icon: Icons.print_outlined,
+              title: 'مطبوعات المناسبات',
+              subtitle: 'المنتجات وأسعارها وعروضها، والأقسام والتوصيل',
+              onTap: () => _go(context, const AdminPrintsScreen()),
+            ),
+            _AdminCard(
+              icon: Icons.shopping_bag_outlined,
+              title: 'طلبات المطبوعات',
+              subtitle: 'الطلبات الجديدة وحالة كل طلب',
+              onTap: () => _go(context, const AdminPrintOrdersScreen()),
             ),
             _AdminCard(
               icon: Icons.library_music_outlined,
